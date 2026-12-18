@@ -47,13 +47,27 @@ export class LiteRtWorker {
     return this.call({ op: 'init', wasmDir, accelerator });
   }
 
-  load(model, onProgress) {
-    return this.call({ op: 'load', model }, [], onProgress);
+  load(model, onProgress, key = 'model') {
+    return this.call({ op: 'load', key, model }, [], onProgress);
   }
 
   /** inputs: {name: {data: TypedArray, shape: number[]}} */
-  run(inputs) {
-    return this.call({ op: 'run', inputs });
+  run(inputs, key = 'model') {
+    return this.call({ op: 'run', key, inputs });
+  }
+
+  unload(key = 'model') {
+    return this.call({ op: 'unload', key });
+  }
+
+  /** Free the model and GPU memory, then stop the worker. */
+  async close() {
+    try {
+      await this.call({ op: 'dispose' });
+    } catch {
+      // stopping anyway
+    }
+    this.terminate();
   }
 
   terminate() {

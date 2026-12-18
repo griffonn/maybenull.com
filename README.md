@@ -23,7 +23,7 @@ npm run build    # production build into dist/
 - `src/layouts/Base.astro`: shared HTML head, styles and footer.
 - `src/content/posts/`: posts in Markdown.
 - `src/pages/gmr.astro` and `src/gmr/`: the `/gmr/` page, which runs Google's GMR v4 head-mesh model on your own photos in the browser (WebGPU, via LiteRT.js).
-- `public/gmr/`: the GMR v4 graph split into five pieces, plus `manifest.json`. Made by `scripts/gmr/make_pieces.py`; the page reads each piece's weights out of the original model file from Hugging Face.
+- `public/gmr/`: the GMR v4 graph split into 13 pieces, plus `manifest.json`. Made by `scripts/gmr/make_pieces.py`; the page reads each piece's weights out of the original model file from Hugging Face.
 - `scripts/copy-litert-wasm.mjs`: copies the LiteRT.js Wasm runtime into `public/litert/` before `dev` and `build` (not committed).
 - `public/`: copied as-is. `CNAME` keeps the custom domain.
 - `.github/workflows/deploy.yml`: builds and deploys the site.

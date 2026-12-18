@@ -8,7 +8,7 @@ unmodified file (pinned Hugging Face revision) behind the graph.
 usage: make_pieces.py ORIGINAL.tflite OUT_DIR SIGNATURE MAX_PIECE_BYTES SOURCE_URL
 
 The site's pieces in public/gmr/ were made with:
-  make_pieces.py model.tflite public/gmr inference_with_camera_to_image 420000000 \
+  make_pieces.py model.tflite public/gmr inference_with_camera_to_image 150000000 \
     https://huggingface.co/google/gmr-v4/resolve/d035e2875e132e7b82924862c5e05974b041364c/v4_0/tflite/gmr_head/model.tflite
 
 Needs: pip install ai-edge-litert flatbuffers numpy
@@ -48,10 +48,13 @@ def load(head, signature):
   return model, sig
 
 
-def tensor_info(sg, t, name):
-  tt = sg.tensors[t]
+def tensor_info_t(tt, t, name):
   return {'name': name, 'tensor': int(t), 'shape': [int(x) for x in tt.shape],
           'dtype': DTYPES[tt.type]}
+
+
+def tensor_info(sg, t, name):
+  return tensor_info_t(sg.tensors[t], t, name)
 
 
 def main(src, out_dir, signature, max_chunk, source_url):
@@ -69,12 +72,12 @@ def main(src, out_dir, signature, max_chunk, source_url):
   total = sum(bufs[bi].size for bi in set().union(*op_bufs))
   n_chunks = math.ceil(total / max_chunk)
   target = total / n_chunks
-  # Greedy contiguous split close to `target` bytes each.
-  bounds, cur, cur_bytes, seen = [0], 0, 0, set()
+  # Contiguous split: cut where the running total passes each multiple of `target`.
+  bounds, cur_bytes, done, seen = [0], 0, 0, set()
   for i, ob in enumerate(op_bufs):
     add = sum(bufs[bi].size for bi in ob - seen)
-    if cur_bytes + add > target * 1.02 and cur_bytes > 0 and len(bounds) < n_chunks:
-      bounds.append(i); cur_bytes, seen = 0, set()
+    if done + cur_bytes + add > len(bounds) * target and cur_bytes > 0 and len(bounds) < n_chunks:
+      bounds.append(i); done += cur_bytes; cur_bytes, seen = 0, set()
     cur_bytes += add; seen |= ob
   bounds.append(len(sg.operators))
 
@@ -110,25 +113,40 @@ def main(src, out_dir, signature, max_chunk, source_url):
           ins.append(t)
     outs = [t for t in sorted(produced)
             if t in sig_out.values() or any(j >= e for j in consumers.get(t, []))]
+    # Keep only the tensors and buffers this piece uses, renumbered. Signature
+    # names keep the ORIGINAL tensor ids (in_<t>, out_<t>) so pieces chain up.
+    old_tensors = sg.tensors
+    used = sorted({int(t) for op in ops for t in list(op.inputs) + list(op.outputs) if t >= 0}
+                  | set(ins) | set(outs))
+    remap = {old: new for new, old in enumerate(used)}
+    sg.tensors = [old_tensors[t] for t in used]
+    for op in ops:
+      op.inputs = [remap[int(t)] if t >= 0 else -1 for t in op.inputs]
+      op.outputs = [remap[int(t)] for t in op.outputs]
+      assert op.intermediates is None or len(op.intermediates) == 0
     sg.operators = ops
-    sg.inputs = ins
-    sg.outputs = outs
+    sg.inputs = [remap[t] for t in ins]
+    sg.outputs = [remap[t] for t in outs]
 
     def tmap(prefix, ts):
       res = []
       for t in ts:
-        x = s.TensorMapT(); x.name = f'{prefix}{t}'; x.tensorIndex = t; res.append(x)
+        x = s.TensorMapT(); x.name = f'{prefix}{t}'; x.tensorIndex = remap[t]; res.append(x)
       return res
     sig.inputs, sig.outputs = tmap('in_', ins), tmap('out_', outs)
 
-    used = {int(t) for op in ops for t in op.inputs if t >= 0} | set(ins) | set(outs)
-    used_bufs = {sg.tensors[t].buffer for t in used if sg.tensors[t].buffer}
-    used_bufs |= {md.buffer for md in (model.metadata or [])}
+    old_buffers = model.buffers
+    used_bufs = sorted({t.buffer for t in sg.tensors if t.buffer} | {md.buffer for md in (model.metadata or [])})
+    bmap = {old: new for new, old in enumerate(used_bufs, start=1)}
+    model.buffers = [s.BufferT()] + [old_buffers[b] for b in used_bufs]
+    for t in sg.tensors:
+      if t.buffer:
+        t.buffer = bmap[t.buffer]
+    for md in (model.metadata or []):
+      md.buffer = bmap[md.buffer]
     ranges = []  # [src_offset, length, buffer_index]
     for bi, buf in enumerate(model.buffers):
-      if bi == 0 or bi not in used_bufs:
-        model.buffers[bi] = s.BufferT()
-      elif buf.offset and buf.offset > 1:
+      if buf.offset and buf.offset > 1:
         ranges.append([int(buf.offset), int(buf.size), bi])
     ranges.sort()
 
@@ -145,7 +163,8 @@ def main(src, out_dir, signature, max_chunk, source_url):
     graph, _ = pack(1 << 40)  # placeholder offsets: same field layout, final size
     graph2, total_size = pack(len(graph))
     assert len(graph2) == len(graph), (len(graph2), len(graph))
-    name = f'gmr_part{c}.tflite'
+    # Content hash in the name: browsers may cache old pieces, never mix them up.
+    name = f'gmr_part{c}_{hashlib.sha256(graph2).hexdigest()[:8]}.tflite'
     open(f'{out_dir}/{name}', 'wb').write(graph2)
     dst_ranges, pos = [], align(len(graph2))
     for src_off, length, _ in ranges:
@@ -154,10 +173,10 @@ def main(src, out_dir, signature, max_chunk, source_url):
         'graph': name, 'graphBytes': len(graph2), 'totalBytes': total_size,
         'weightBytes': sum(r[2] for r in dst_ranges), 'ops': [a, e],
         'ranges': dst_ranges,
-        'inputs': [tensor_info(sg, t, f'in_{t}') for t in ins],
-        'outputs': [tensor_info(sg, t, f'out_{t}') for t in outs]})
+        'inputs': [tensor_info_t(old_tensors[t], t, f'in_{t}') for t in ins],
+        'outputs': [tensor_info_t(old_tensors[t], t, f'out_{t}') for t in outs]})
     print(f'part {c}: ops {a}-{e}, graph {len(graph2)} B, weights {sum(r[2] for r in dst_ranges)/1e6:.1f} MB, '
-          f'{len(ranges)} ranges, in {[ (t, list(map(int, sg.tensors[t].shape))) for t in ins]}, out {len(outs)}')
+          f'{len(ranges)} ranges, {len(ins)} in, {len(outs)} out')
   json.dump(manifest, open(f'{out_dir}/manifest.json', 'w'), separators=(',', ':'))
 
 

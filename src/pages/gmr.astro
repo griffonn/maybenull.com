@@ -15,6 +15,7 @@ import Base from '../layouts/Base.astro';
   <section class="step">
     <h2>1. models</h2>
     <p id="gpu-status" class="note">Checking for WebGPU…</p>
+    <p id="crash-note" class="note warn" hidden></p>
     <div class="row">
       <button id="load" class="primary" disabled>Download and load the models</button>
       <label class="inline"
@@ -22,6 +23,13 @@ import Base from '../layouts/Base.astro';
         <select id="accel">
           <option value="webgpu">GPU (WebGPU)</option>
           <option value="wasm">CPU (slower)</option>
+        </select>
+      </label>
+      <label class="inline"
+        >memory
+        <select id="memory">
+          <option value="one">one piece at a time (~2 GB)</option>
+          <option value="all">all loaded (~8 GB, faster)</option>
         </select>
       </label>
     </div>
@@ -76,16 +84,21 @@ import Base from '../layouts/Base.astro';
   <h2>notes</h2>
   <ul class="notes">
     <li>
-      You need a browser with WebGPU (current Chrome or Edge on a desktop works best), about 2 GB of
-      GPU memory, and about 4 GB of free RAM while the models load. The first visit downloads 1.96 GB
-      from Hugging Face. After that the files stay in this browser's storage.
+      You need a browser with WebGPU; current Chrome or Edge works best. The first visit downloads
+      1.96 GB from Hugging Face. After that the files stay in this browser's storage.
+    </li>
+    <li>
+      Memory: by default each photo loads the model's pieces one at a time and frees each one after
+      use, which peaks at about 2 GB, so it fits on a phone. Keeping the whole model loaded makes
+      every photo after the first one quicker, but it takes about 8 GB.
     </li>
     <li>
       GMR v4 is a 1.87 GB file, and LiteRT.js, the runtime that runs it, can't hold more than 2 GB in
-      one WebAssembly heap. So this page splits the network into five pieces of about 375 MB of
-      weights each. Each piece runs in its own worker with its own heap, and the page passes the
-      activations from one piece to the next. The pieces' graphs are small files served by this
-      site. Their weights are read straight out of the original file, unchanged.
+      one WebAssembly heap. Compiling for the GPU also needs a few times a model's size in that heap.
+      So this page splits the network into 13 pieces of about 150 MB of weights each, runs them in
+      background workers, and passes the activations from one piece to the next. The pieces' graphs
+      are small files served by this site. Their weights are read straight out of the original file,
+      unchanged.
     </li>
     <li>
       The pipeline follows Google's reference code. GLR v4 small finds the face, zooming in over up
@@ -134,10 +147,11 @@ import Base from '../layouts/Base.astro';
   .step { margin-bottom: 8px; }
   .note { color: var(--muted); font-size: 0.92rem; margin: 8px 0; }
   .note[data-kind='ok'] { color: var(--fg); }
-  .note[data-kind='warn'] { color: var(--accent); }
+  .note[data-kind='warn'], .note.warn { color: var(--accent); }
   .mono { font-family: var(--mono); font-size: 0.82rem; }
   .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
-  .inline { display: inline-flex; gap: 6px; align-items: center; font-size: 0.92rem; color: var(--muted); }
+  .inline { display: inline-flex; gap: 6px; align-items: center; font-size: 0.92rem; color: var(--muted); max-width: 100%; }
+  .inline select { min-width: 0; max-width: 100%; }
   button, select {
     font: inherit;
     font-size: 0.92rem;

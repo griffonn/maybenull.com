@@ -13,6 +13,8 @@ const $ = (id) => document.getElementById(id);
 const ui = {
   gpu: $('gpu-status'),
   accel: $('accel'),
+  memory: $('memory'),
+  crashNote: $('crash-note'),
   load: $('load'),
   loadNote: $('load-note'),
   bar: $('bar'),
@@ -84,6 +86,51 @@ function setStatus(text, kind = '') {
   ui.status.dataset.kind = kind;
 }
 
+// Mobile browsers kill a tab that uses too much memory, with no error the page
+// can catch. Note each memory-heavy step in localStorage and clear it when the
+// step ends or the page is closed normally. A note still there on the next
+// visit means the tab died during that step.
+const GUARD_KEY = 'gmr-unfinished-step';
+
+function guard(stage) {
+  try {
+    localStorage.setItem(GUARD_KEY, JSON.stringify({ stage, memory: ui.memory.value, accel: ui.accel.value }));
+  } catch {
+    // storage unavailable
+  }
+}
+
+function unguard() {
+  try {
+    localStorage.removeItem(GUARD_KEY);
+  } catch {
+    // storage unavailable
+  }
+}
+
+function checkPreviousCrash() {
+  let prev = null;
+  try {
+    prev = JSON.parse(localStorage.getItem(GUARD_KEY) || 'null');
+  } catch {
+    // ignore
+  }
+  unguard();
+  if (!prev?.stage) return;
+  let change;
+  if (prev.memory === 'all') {
+    ui.memory.value = 'one';
+    change = 'Switched back to loading one piece at a time, which needs much less memory.';
+  } else if (prev.accel === 'webgpu') {
+    ui.accel.value = 'wasm';
+    change = 'It was already loading one piece at a time, so it now runs on the CPU instead of the GPU.';
+  } else {
+    change = 'Close other tabs and apps to free memory, then try again.';
+  }
+  ui.crashNote.textContent = `Last time, the page stopped while ${prev.stage}, probably because the tab ran out of memory. ${change}`;
+  ui.crashNote.hidden = false;
+}
+
 const fmtMs = (ms) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`);
 
 async function checkGpu() {
@@ -131,7 +178,9 @@ async function loadModels() {
   state.loading = true;
   ui.load.disabled = true;
   ui.accel.disabled = true;
+  ui.memory.disabled = true;
   const accelerator = ui.accel.value;
+  const keepLoaded = ui.memory.value === 'all';
   const wasmDir = new URL('/litert/', location.href).href;
   const list = sources(state.manifest);
   const blobs = {};
@@ -153,7 +202,8 @@ async function loadModels() {
     // 2. Load them.
     progress(0.5, 'Loading the head model');
     const gnm = await Gnm.load(blobs['gnm-v4-head-e79c193']);
-    progress(0.52, 'Loading the face landmark model');
+    progress(keepLoaded ? 0.52 : 0.9, 'Loading the face landmark model');
+    guard('loading the face landmark model');
     detector = await FaceDetector.create({ blob: blobs['glr-v4-small-e7139c9'], wasmDir });
     gmr = await GmrModel.create({
       manifest: state.manifest,
@@ -161,8 +211,11 @@ async function loadModels() {
       source: blobs['gmr-v4-d035e28'],
       wasmDir,
       accelerator,
+      keepLoaded,
+      onStage: guard,
       onProgress: (f, text) => progress(0.55 + 0.45 * f, `Loading the mesh regressor. ${text}`),
     });
+    unguard();
     state.models = { detector, gnm, gmr };
     progress(null, '');
     ui.load.textContent = 'Models loaded';
@@ -177,7 +230,9 @@ async function loadModels() {
     setStatus(explain(e), 'error');
     ui.load.disabled = false;
     ui.accel.disabled = false;
+    ui.memory.disabled = false;
   } finally {
+    unguard();
     state.loading = false;
     refreshCacheInfo();
   }
@@ -186,7 +241,9 @@ async function loadModels() {
 function explain(e) {
   const msg = String(e?.message || e);
   if (/out of memory|Aborted|allocation|RangeError/i.test(msg)) {
-    return `Ran out of memory (${msg}). This model needs about 2 GB of GPU memory and 4 GB of free RAM while loading. Close other tabs and try again, or use a desktop browser.`;
+    return ui.memory.value === 'all'
+      ? `Ran out of memory (${msg}). Reload the page, choose "one piece at a time" under step 1, and try again.`
+      : `Ran out of memory (${msg}). Close other tabs and apps, reload the page, and try again.`;
   }
   if (/lost/i.test(msg)) return `The GPU stopped responding (${msg}). Reload the page and try again.`;
   return msg;
@@ -238,6 +295,7 @@ async function run() {
   const img = state.photo.data;
   try {
     setStatus('Finding the face…', 'busy');
+    guard('finding the face');
     let t = performance.now();
     const det = await detector.detect(img, state.region);
     const tDetect = performance.now() - t;
@@ -256,7 +314,7 @@ async function run() {
     const K = defaultIntrinsics(img.width, img.height);
     const cropK = cropIntrinsics(K, roi);
     t = performance.now();
-    const out = await gmr.run(crop, cropK);
+    const out = await gmr.run(crop, cropK, (text) => setStatus(`Fitting the mesh: ${text}…`, 'busy'));
     const tGmr = performance.now() - t;
 
     t = performance.now();
@@ -292,6 +350,7 @@ async function run() {
     console.error(e);
     setStatus(explain(e), 'error');
   } finally {
+    unguard();
     state.busy = false;
     ui.pick.disabled = false;
     ui.auto.disabled = !state.region;
@@ -416,11 +475,14 @@ function setupRegionDrag() {
 
 async function main() {
   const [manifest, landmarks] = await Promise.all(
-    ['/gmr/manifest.json', '/gmr/glr-landmarks.json'].map(async (u) => (await fetch(u)).json()),
+    ['/gmr/manifest.json', '/gmr/glr-landmarks.json'].map(async (u) => (await fetch(u, { cache: 'no-cache' })).json()),
   );
   state.manifest = manifest;
   state.landmarkVertices = landmarks.vertex_indices;
   await Promise.all([checkGpu(), refreshCacheInfo()]);
+  checkPreviousCrash();
+  // A normal close or navigation is not a crash.
+  addEventListener('pagehide', unguard);
   ui.load.disabled = false;
   ui.load.addEventListener('click', loadModels);
   ui.pick.addEventListener('click', () => ui.file.click());
