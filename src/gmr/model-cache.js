@@ -140,3 +140,14 @@ export async function clearCache() {
 }
 
 export const gb = (n) => `${(n / 1e9).toFixed(2)} GB`;
+
+/** Delete just these cached files, leaving the rest of the cache. */
+export async function clearKeys(keys) {
+  let root;
+  try {
+    root = await cacheDir(false);
+  } catch {
+    return;
+  }
+  for (const key of keys) await root.removeEntry(key, { recursive: true }).catch(() => {});
+}
