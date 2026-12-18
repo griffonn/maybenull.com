@@ -3,11 +3,15 @@
   "type": "module",
   "private": true,
   "scripts": {
+    "predev": "node scripts/copy-litert-wasm.mjs",
     "dev": "astro dev",
+    "prebuild": "node scripts/copy-litert-wasm.mjs",
     "build": "astro build",
     "preview": "astro preview"
   },
   "dependencies": {
-    "astro": "^7.4.0"
+    "@litertjs/core": "2.6.0",
+    "astro": "^7.4.0",
+    "three": "^0.187.0"
   }
 }
