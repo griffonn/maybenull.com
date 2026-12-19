@@ -8,19 +8,21 @@ import Base from '../layouts/Base.astro';
 >
   <h1 class="title">chat<span class="q">/</span>faces</h1>
   <p class="lede">
-    Give this page a WhatsApp chat export. It reads the messages, pulls out the photos that were sent,
-    and groups them by the main face in each one. It all runs in this tab. Your chats and photos never
-    leave your device.
+    Give this page a WhatsApp chat export, or pick photos from your phone's gallery. It reads the
+    messages, pulls out the photos that were sent, and groups them by the main face in each one. It all
+    runs in this tab. Your chats and photos never leave your device.
   </p>
 
   <section class="step">
-    <h2>1. chats</h2>
+    <h2>1. chats or photos</h2>
     <div id="drop" class="drop">
       <button id="pick-files" class="primary">Choose export .zip files</button>
+      <button id="pick-photos" class="primary">Choose photos</button>
       <button id="pick-folder">Choose a folder</button>
       <span class="note">or drop them here</span>
     </div>
     <input id="files" type="file" multiple accept=".zip,.txt,image/*" hidden />
+    <input id="photos" type="file" multiple accept="image/*" hidden />
     <input id="folder" type="file" webkitdirectory hidden />
     <details class="howto">
       <summary>how to export a chat</summary>
@@ -41,6 +43,24 @@ import Base from '../layouts/Base.astro';
       <p class="note">
         WhatsApp has no way for a web page to read your chats directly, so the export is the way in.
         WhatsApp may leave out older media from very long chats.
+      </p>
+    </details>
+    <details class="howto">
+      <summary>how to pick photos from your gallery</summary>
+      <ol>
+        <li>
+          On a phone, <i>Choose photos</i> opens your gallery. Select as many as you like. To add more, choose
+          again: photos you already added are skipped.
+        </li>
+        <li>
+          <b>iPhone:</b> WhatsApp photos are in the gallery only if WhatsApp's <i>Save to Photos</i> setting
+          was on when they arrived (WhatsApp → Settings → Chats).
+        </li>
+        <li><b>Android:</b> WhatsApp photos are in the gallery's <i>WhatsApp Images</i> album.</li>
+      </ol>
+      <p class="note">
+        Picked photos don't say who sent them or in which chat. Their date comes from the photo itself, when
+        it has one.
       </p>
     </details>
     <ul id="chats" class="chats"></ul>
@@ -115,7 +135,7 @@ import Base from '../layouts/Base.astro';
         <p id="v-faces" class="note"></p>
         <label class="inline">main face goes to <select id="v-move"></select></label>
         <p><button id="v-download">Download this photo</button></p>
-        <h3>around it in the chat</h3>
+        <h3 id="v-context-head">around it in the chat</h3>
         <ol id="v-context" class="messages small"></ol>
       </div>
     </div>
@@ -150,7 +170,9 @@ import Base from '../layouts/Base.astro';
       tab. Nothing is saved, and nothing is sent anywhere.
     </li>
     <li>
-      Stickers and videos are skipped. HEIC photos only open in browsers that can show HEIC, such as Safari.
+      Stickers and videos are skipped. Big camera photos are shrunk to 2,560 pixels on the long side before
+      faces are found. HEIC photos only open in browsers that can show HEIC, such as Safari. (A phone's
+      gallery usually hands them over as JPEG.)
     </li>
     <li><span id="storage"></span> <button id="clear" class="link">Delete the stored model files</button></li>
   </ul>
