@@ -28,6 +28,8 @@ const ui = {
   drop: $('drop'),
   pickFiles: $('pick-files'),
   pickFolder: $('pick-folder'),
+  pickPhotos: $('pick-photos'),
+  photos: $('photos'),
   files: $('files'),
   folder: $('folder'),
   chats: $('chats'),
@@ -71,6 +73,7 @@ const ui = {
   vMove: $('v-move'),
   vDownload: $('v-download'),
   vContext: $('v-context'),
+  vContextHead: $('v-context-head'),
   storage: $('storage'),
   clear: $('clear'),
 };
@@ -155,8 +158,12 @@ async function addFiles(files) {
   try {
     const sources = await openSources(files);
     let added = 0;
+    let repeats = 0;
     for (const source of sources) {
-      if (state.sourceKeys.has(source.key)) continue;
+      if (state.sourceKeys.has(source.key)) {
+        repeats++;
+        continue;
+      }
       state.sourceKeys.add(source.key);
       const { chat, photos, skipped } = await readSource(source);
       state.skipped.videos += skipped.videos;
@@ -166,13 +173,16 @@ async function addFiles(files) {
         chatRec = { id: state.chats.length, ...chat, photoByFile: new Map() };
         state.chats.push(chatRec);
       }
+      let fresh = 0;
       for (const p of photos) {
-        // The same file from two exports (or an export and its unzipped folder) counts once.
+        // The same file from two exports (or an export and its unzipped folder,
+        // or two picks from a gallery) counts once.
         const dupe = state.byFile.get(`${p.entry.name}|${p.entry.size}`);
         if (dupe) {
           chatRec?.photoByFile.set(dupe.name, dupe);
           continue;
         }
+        fresh++;
         const rec = {
           id: state.photos.length,
           chat: chatRec,
@@ -181,6 +191,7 @@ async function addFiles(files) {
           name: p.entry.name,
           sender: p.sender,
           date: p.date,
+          fallbackDate: p.fallbackDate || null,
           caption: p.caption,
           source: source.label,
           status: 'new',
@@ -193,11 +204,16 @@ async function addFiles(files) {
         state.byFile.set(`${rec.name}|${rec.entry.size}`, rec);
         chatRec?.photoByFile.set(rec.name, rec);
       }
-      if (chat || photos.length) added++;
-      renderChat(source, chatRec, photos.length);
+      if (!chat && !fresh) {
+        if (photos.length) repeats++;
+        continue;
+      }
+      added++;
+      renderChat(source, chatRec, photos.length, fresh);
     }
     const waiting = state.photos.filter((p) => p.status === 'new').length;
-    if (!added && sources.length) setStatus(ui.loadStatus, 'Nothing new in that: no chat text and no photos, or already added.', 'error');
+    if (!added && repeats) setStatus(ui.loadStatus, 'Those are already here.');
+    else if (!added && sources.length) setStatus(ui.loadStatus, 'Nothing to use in that: no chat text and no photos.', 'error');
     else setStatus(ui.loadStatus, waiting ? `${plural(waiting, 'photo')} ready for step 2.` : '');
     if (state.skipped.videos || state.skipped.stickers) {
       ui.loadStatus.textContent += ` Skipping ${plural(state.skipped.videos, 'video')} and ${plural(state.skipped.stickers, 'sticker')}.`;
@@ -210,7 +226,7 @@ async function addFiles(files) {
   renderReaderControls();
 }
 
-function renderChat(source, chat, nPhotos) {
+function renderChat(source, chat, nPhotos, fresh) {
   let main;
   let sub;
   if (chat) {
@@ -223,13 +239,14 @@ function renderChat(source, chat, nPhotos) {
     }
   } else {
     main = source.label;
-    sub = `no chat text, ${plural(nPhotos, 'photo')}`;
+    sub = `${plural(fresh, 'photo')}${nPhotos > fresh ? ` (${num(nPhotos - fresh)} already added)` : ''}`;
   }
   ui.chats.append(h('li', {}, h('span', { text: main }), ' ', h('span', { class: 'sub', text: `· ${sub}` })));
 }
 
 for (const [btn, input] of [
   [ui.pickFiles, ui.files],
+  [ui.pickPhotos, ui.photos],
   [ui.pickFolder, ui.folder],
 ]) {
   btn.addEventListener('click', () => input.click());
@@ -287,7 +304,9 @@ async function loadModels() {
 
 function poolSize() {
   const cores = navigator.hardwareConcurrency || 4;
-  const cap = navigator.deviceMemory && navigator.deviceMemory <= 4 ? 2 : 4;
+  // Each worker holds its own copy of the models; phones get fewer.
+  const phone = matchMedia('(pointer: coarse)').matches;
+  const cap = phone || (navigator.deviceMemory && navigator.deviceMemory <= 4) ? 2 : 4;
   return Math.max(1, Math.min(cap, cores - 1));
 }
 
@@ -327,6 +346,7 @@ async function run() {
             p.h = r.h;
             p.thumbUrl = URL.createObjectURL(r.thumb);
             p.faces = r.faces.map((f) => ({ ...f, thumb: undefined, thumbUrl: f.thumb ? URL.createObjectURL(f.thumb) : null }));
+            if (!p.date) p.date = r.taken ? new Date(r.taken) : p.fallbackDate;
             p.main = pickMain(p.faces, p.w, p.h);
             p.status = 'done';
             faces += p.faces.length;
@@ -453,8 +473,14 @@ function render() {
   const done = state.photos.filter((p) => p.status !== 'new');
   const withFace = done.filter((p) => p.main >= 0).length;
   const inPeople = view.people.reduce((n, g) => n + g.photos.length, 0);
+  const fromChats = done.filter((p) => p.chat).length;
+  const where = !state.chats.length
+    ? ''
+    : fromChats === done.length
+      ? ` from ${plural(state.chats.length, 'chat')}`
+      : ` (${num(fromChats)} from ${plural(state.chats.length, 'chat')}, ${num(done.length - fromChats)} other)`;
   ui.summary.textContent =
-    `${plural(done.length, 'photo')} from ${plural(state.chats.length, 'chat')}. ` +
+    `${plural(done.length, 'photo')}${where}. ` +
     `${num(withFace)} have a face: ${num(inPeople)} in ${plural(view.people.length, 'group')}, ` +
     `${num(view.unsorted.length)} of someone seen only once. ${num(view.noFace.length)} without a face` +
     (view.failed.length ? `, ${num(view.failed.length)} that wouldn't open.` : '.');
@@ -615,7 +641,9 @@ async function showViewerPhoto() {
   ui.vPos.textContent = `${num(v.index + 1)} / ${num(v.list.length)} · ${p.name}`;
   ui.vPrev.disabled = v.index === 0;
   ui.vNext.disabled = v.index === v.list.length - 1;
-  const who = [p.sender ? `Sent by ${p.sender}` : 'Sender unknown', p.chat ? `in ${p.chat.name}` : `from ${p.source}`, fmtDate(p.date)];
+  const who = p.chat
+    ? [p.sender ? `Sent by ${p.sender}` : 'Sender unknown', `in ${p.chat.name}`, fmtDate(p.date)]
+    : [`From ${p.source}`, fmtDate(p.date)];
   ui.vWho.textContent = who.join(', ');
   ui.vCaption.textContent = p.caption || '';
 
@@ -668,12 +696,13 @@ async function showViewerPhoto() {
 
   // the messages around it
   ui.vContext.replaceChildren();
+  ui.vContext.hidden = ui.vContextHead.hidden = !p.chat;
   if (p.chat && p.msgIndex >= 0) {
     const ms = p.chat.messages;
     for (let i = Math.max(0, p.msgIndex - 4); i <= Math.min(ms.length - 1, p.msgIndex + 4); i++) {
       ui.vContext.append(messageItem(p.chat, ms[i], i === p.msgIndex));
     }
-  } else {
+  } else if (p.chat) {
     ui.vContext.append(h('li', { class: 'm-sys', text: 'This photo is not mentioned in the chat text.' }));
   }
 }

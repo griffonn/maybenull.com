@@ -80,13 +80,14 @@ export async function openSources(files) {
         path,
         name: file.name,
         size: file.size,
+        modified: file.lastModified,
         blob: async () => file,
         text: () => file.text(),
       });
     }
   }
   for (const [dir, entries] of loose) {
-    const label = dir ? baseName(dir) : entries.length === 1 ? entries[0].name : 'loose files';
+    const label = dir ? baseName(dir) : entries.length === 1 ? entries[0].name : 'photos you picked';
     sources.push({ label, key: `${dir}|${entries.length}|${entries.reduce((n, e) => n + e.size, 0)}`, entries });
   }
   return sources;
@@ -112,24 +113,35 @@ export async function readSource(source) {
     if (parsed.messages.length && (!best || parsed.messages.length > best.parsed.messages.length)) best = { e, parsed };
   }
 
-  const byName = new Map(images.map((e) => [e.name, e]));
   const photos = [];
+  const linked = new Set();
   let chat = null;
   if (best) {
+    const byName = new Map();
+    for (const e of images) if (!byName.has(e.name)) byName.set(e.name, e);
     const name = chatName(source.label.endsWith('.zip') ? source.label : best.e.name);
     chat = { name, label: source.label, messages: best.parsed.messages, authors: best.parsed.authors };
     best.parsed.messages.forEach((m, i) => {
       for (const f of m.files) {
         const entry = byName.get(f);
-        if (!entry) continue;
-        byName.delete(f);
+        if (!entry || linked.has(entry)) continue;
+        linked.add(entry);
         photos.push({ entry, msgIndex: i, sender: m.author, date: m.date || dateFromFileName(f), caption: m.text });
       }
     });
   }
-  // Photos the chat text doesn't mention (or no chat text at all).
-  for (const entry of byName.values()) {
-    photos.push({ entry, msgIndex: -1, sender: null, date: dateFromFileName(entry.name), caption: '' });
+  // Photos the chat text doesn't mention, or no chat text at all (photos picked
+  // from a gallery, where several can share a name like "image.jpg").
+  for (const entry of images) {
+    if (linked.has(entry)) continue;
+    photos.push({ entry, msgIndex: -1, sender: null, date: dateFromFileName(entry.name), fallbackDate: fileDate(entry), caption: '' });
   }
   return { chat, photos, skipped };
+}
+
+// A file's modification time, unless it is just the moment it was picked
+// (phones hand over gallery photos as fresh copies).
+function fileDate(entry) {
+  if (!entry.modified || Date.now() - entry.modified < 10 * 60 * 1000) return null;
+  return new Date(entry.modified);
 }

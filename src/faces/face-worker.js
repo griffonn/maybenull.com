@@ -5,9 +5,11 @@
 
 import * as ort from 'onnxruntime-web/wasm';
 import { CROP, drawAligned, toSfaceInput } from './align.js';
+import { takenAt } from './exif.js';
 import { DET_SIZE, decode, toInput, unletterbox } from './yunet.js';
 
-const MIN_FACE = 28; // faces smaller than this (in photo pixels) are counted but not embedded
+const MAX_SIDE = 2560; // bigger photos (phone cameras) are shrunk to this first
+const MIN_FACE = 28; // faces smaller than this, in the pixels they are cut from, are counted but not embedded
 const MAX_EMBED = 8; // the biggest faces in a photo that get embedded
 const THUMB = 240; // short side of a photo thumbnail
 const FACE_THUMB = 96;
@@ -49,15 +51,26 @@ async function processPhoto(blob) {
   }
   const W = bitmap.width;
   const H = bitmap.height;
+  // A 12–48 megapixel camera photo gains nothing past this size, and costs memory.
+  const k = Math.min(1, MAX_SIDE / Math.max(W, H));
+  if (k < 1) {
+    const c = new OffscreenCanvas(Math.round(W * k), Math.round(H * k));
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bitmap, 0, 0, c.width, c.height);
+    bitmap.close();
+    bitmap = c.transferToImageBitmap();
+  }
+  const taken = await takenAt(blob);
   const t1 = performance.now();
 
   // Letterbox into 640×640, photo at the top left, black elsewhere.
-  const s = DET_SIZE / Math.max(W, H);
+  const s = DET_SIZE / Math.max(bitmap.width, bitmap.height);
   detCtx.fillStyle = '#000';
   detCtx.fillRect(0, 0, DET_SIZE, DET_SIZE);
   detCtx.imageSmoothingEnabled = true;
   detCtx.imageSmoothingQuality = 'high';
-  detCtx.drawImage(bitmap, 0, 0, W * s, H * s);
+  detCtx.drawImage(bitmap, 0, 0, bitmap.width * s, bitmap.height * s);
   const pixels = detCtx.getImageData(0, 0, DET_SIZE, DET_SIZE).data;
   const out = await det.run({ input: new ort.Tensor('float32', toInput(pixels), [1, 3, DET_SIZE, DET_SIZE]) });
   const raw = {};
@@ -90,7 +103,9 @@ async function processPhoto(blob) {
   return {
     w: W,
     h: H,
-    faces,
+    // boxes and landmarks in the original photo's pixels
+    faces: k < 1 ? faces.map((f) => ({ ...unletterbox(f, k), emb: f.emb, thumb: f.thumb })) : faces,
+    taken,
     thumb,
     ms: { decode: t1 - t0, detect: t2 - t1, embed: t3 - t2, total: performance.now() - t0 },
   };
