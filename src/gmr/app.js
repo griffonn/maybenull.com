@@ -4,7 +4,6 @@ import { FaceDetector } from './detector.js';
 import { GmrModel } from './gmr-model.js';
 import { Gnm } from './gnm.js';
 import { cachedFile, cachedKeys, clearCache, gb } from './model-cache.js';
-import { Portrait } from './portrait.js';
 import { cropIntrinsics, defaultIntrinsics, extractCrop, roiFromBox } from './roi.js';
 import { MeshViewer } from './viewer.js';
 
@@ -28,16 +27,6 @@ const ui = {
   stage: $('stage'),
   drag: $('drag'),
   mode: $('mode'),
-  haunt: $('haunt'),
-  overlayControls: $('overlay-controls'),
-  hauntControls: $('haunt-controls'),
-  hauntNote: $('haunt-note'),
-  faces: $('faces'),
-  copyFace: $('copy-face'),
-  faceFile: $('face-file'),
-  shape: $('shape'),
-  headMoves: $('head-moves'),
-  clip: $('clip'),
   opacity: $('opacity'),
   wire: $('wire'),
   landmarks: $('landmarks'),
@@ -61,9 +50,7 @@ const state = {
   result: null,
   busy: false,
   viewer: null,
-  face: 'photo', // the portrait's expression: 'photo', a name from FACES, or {coeffs, name} from another photo
 };
-window.__gmr = state;
 
 function sources(manifest) {
   return [
@@ -234,7 +221,6 @@ async function loadModels() {
     ui.load.textContent = 'Models loaded';
     setStatus(state.photo ? '' : 'Ready. Pick a photo.', 'ok');
     ui.pick.disabled = false;
-    ui.copyFace.disabled = false;
     if (state.photo) run();
   } catch (e) {
     detector?.dispose();
@@ -263,11 +249,10 @@ function explain(e) {
   return msg;
 }
 
-/** The image in a file as {bitmap, data}, scaled down to MAX_SIDE; null (with a message) if it can't be read. */
-async function decodeImage(file) {
+async function openPhoto(file) {
   if (!file || !file.type.startsWith('image/')) {
     setStatus('That file is not an image.', 'error');
-    return null;
+    return;
   }
   let bitmap;
   try {
@@ -280,18 +265,12 @@ async function decodeImage(file) {
     }
   } catch {
     setStatus('This browser could not decode that image. Try a JPEG or PNG.', 'error');
-    return null;
+    return;
   }
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.drawImage(bitmap, 0, 0);
-  return { bitmap, data: ctx.getImageData(0, 0, bitmap.width, bitmap.height) };
-}
-
-async function openPhoto(file) {
-  const image = await decodeImage(file);
-  if (!image) return;
-  const { bitmap, data } = image;
+  const data = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
   state.photo?.bitmap.close();
   state.photo = { bitmap, data, name: file.name.replace(/\.[^.]+$/, '') || 'photo' };
   state.region = null;
@@ -301,38 +280,10 @@ async function openPhoto(file) {
   state.viewer ||= new MeshViewer(ui.stage);
   state.viewer.setPhoto(bitmap);
   setDownloads(false);
-  ui.haunt.disabled = true;
   ui.times.textContent = '';
   ui.crop.getContext('2d').clearRect(0, 0, 252, 252);
   if (state.models) run();
   else setStatus('Photo ready. Load the models to run it.', '');
-}
-
-/**
- * Finds the face in an image and fits GMR to it.
- * @returns {Promise<null | {det, roi, K, params, tDetect, tGmr}>} null if no face was found
- */
-async function fitFace(img, region, { onDetected, onStatus } = {}) {
-  const { detector, gmr } = state.models;
-  let t = performance.now();
-  const det = await detector.detect(img, region);
-  const tDetect = performance.now() - t;
-  if (!det) return null;
-  const roi = roiFromBox(det.box, 252, 252, 0.2);
-  const crop = extractCrop(img, roi, { replicate: true });
-  onDetected?.(det, crop);
-  const K = defaultIntrinsics(img.width, img.height);
-  const cropK = cropIntrinsics(K, roi);
-  t = performance.now();
-  const out = await gmr.run(crop, cropK, (text) => onStatus?.(text));
-  const tGmr = performance.now() - t;
-  const params = {
-    identity: out['identity.coefficients'],
-    expression: out['expression.coefficients'],
-    rotmats: out['rotations.rotmats'],
-    translation: out['translation.camera'],
-  };
-  return { det, roi, K, params, tDetect, tGmr };
 }
 
 async function run() {
@@ -340,34 +291,43 @@ async function run() {
   state.busy = true;
   ui.pick.disabled = true;
   ui.auto.disabled = true;
-  ui.copyFace.disabled = true;
-  const { gnm } = state.models;
+  const { detector, gmr, gnm } = state.models;
   const img = state.photo.data;
   try {
     setStatus('Finding the face…', 'busy');
     guard('finding the face');
-    const fitted = await fitFace(img, state.region, {
-      onDetected: (det, crop) => {
-        state.viewer.setDetection(det);
-        drawCrop(crop);
-        setStatus('Fitting the mesh…', 'busy');
-      },
-      onStatus: (text) => setStatus(`Fitting the mesh: ${text}…`, 'busy'),
-    });
-    if (!fitted) {
+    let t = performance.now();
+    const det = await detector.detect(img, state.region);
+    const tDetect = performance.now() - t;
+    if (!det) {
       state.viewer.setDetection(null);
       state.viewer.clearMesh();
       setStatus('No face found. Drag a box around the face on the photo to point at it.', 'error');
       return;
     }
-    const { det, roi, K, params, tDetect, tGmr } = fitted;
-    const t = performance.now();
+    state.viewer.setDetection(det);
+
+    setStatus('Fitting the mesh…', 'busy');
+    const roi = roiFromBox(det.box, 252, 252, 0.2);
+    const crop = extractCrop(img, roi, { replicate: true });
+    drawCrop(crop);
+    const K = defaultIntrinsics(img.width, img.height);
+    const cropK = cropIntrinsics(K, roi);
+    t = performance.now();
+    const out = await gmr.run(crop, cropK, (text) => setStatus(`Fitting the mesh: ${text}…`, 'busy'));
+    const tGmr = performance.now() - t;
+
+    t = performance.now();
+    const params = {
+      identity: out['identity.coefficients'],
+      expression: out['expression.coefficients'],
+      rotmats: out['rotations.rotmats'],
+      translation: out['translation.camera'],
+    };
     const verts = gnm.vertices(params);
     const tGnm = performance.now() - t;
     state.viewer.setMesh(verts, gnm.triangles, K);
     state.result = { params, verts, K, det, roi };
-    ui.haunt.disabled = false;
-    if (state.viewer.mode.startsWith('portrait')) ensurePortrait();
     const fit = landmarkAgreement(verts, K, det);
     ui.times.textContent =
       `Face box ${fmtMs(tDetect)} (${det.steps} passes) · GMR ${fmtMs(tGmr)} · mesh ${fmtMs(tGnm)}. ` +
@@ -383,12 +343,7 @@ async function run() {
         'error',
       );
     } else {
-      setStatus(
-        state.viewer.mode.startsWith('portrait')
-          ? 'Done.'
-          : 'Done. Press "bring it to life" under the picture, or drag a box on the photo to point at a different face.',
-        'ok',
-      );
+      setStatus('Done. Drag a box on the photo to point at a different face.', 'ok');
     }
     window.__gmrResult = { box: det.box, confidence: det.confidence, fit, params: Object.fromEntries(Object.entries(params).map(([k, v]) => [k, Array.from(v)])), tDetect, tGmr, tGnm };
   } catch (e) {
@@ -399,141 +354,7 @@ async function run() {
     state.busy = false;
     ui.pick.disabled = false;
     ui.auto.disabled = !state.region;
-    ui.copyFace.disabled = false;
   }
-}
-
-// ---- the haunted portrait ----------------------------------------------------
-
-function setMode(mode) {
-  ui.mode.value = mode;
-  const haunted = mode.startsWith('portrait');
-  ui.overlayControls.hidden = haunted;
-  ui.hauntControls.hidden = !haunted;
-  ui.haunt.hidden = haunted;
-  state.viewer?.setMode(mode);
-  if (haunted) ensurePortrait();
-}
-
-function ensurePortrait() {
-  const viewer = state.viewer;
-  if (!viewer || viewer.portrait || !state.result || !state.models) return;
-  const { params, verts, K } = state.result;
-  try {
-    const portrait = new Portrait({
-      viewer,
-      gnm: state.models.gnm,
-      params,
-      verts,
-      K,
-      bitmap: state.photo.bitmap,
-      imageData: state.photo.data,
-    });
-    portrait.headMoves = ui.headMoves.checked;
-    portrait.setCaricature(+ui.shape.value);
-    if (typeof state.face === 'string') {
-      if (state.face !== 'photo') portrait.setFace(state.face);
-    } else portrait.setExpression(state.face.coeffs);
-    viewer.setPortrait(portrait);
-  } catch (e) {
-    console.error(e);
-    setStatus(`The portrait could not start: ${e.message || e}`, 'error');
-  }
-}
-
-function showFace() {
-  for (const b of ui.faces.querySelectorAll('button[data-face]')) b.setAttribute('aria-pressed', String(b.dataset.face === state.face));
-  const copied = typeof state.face !== 'string';
-  ui.copyFace.setAttribute('aria-pressed', String(copied));
-  ui.copyFace.textContent = copied ? `face from ${state.face.name}` : 'face from another photo…';
-}
-
-/** Reads the expression off the face in another photo and puts it on this one. */
-async function copyFace(file) {
-  if (!state.models || state.busy) return;
-  const image = await decodeImage(file);
-  if (!image) return;
-  const name = file.name.replace(/\.[^.]+$/, '') || 'photo';
-  state.busy = true;
-  ui.pick.disabled = true;
-  ui.copyFace.disabled = true;
-  try {
-    setStatus(`Reading the face in ${name}…`, 'busy');
-    guard('reading the face in a second photo');
-    const fit = await fitFace(image.data, null, {
-      onStatus: (text) => setStatus(`Reading the face in ${name}: ${text}…`, 'busy'),
-    });
-    if (!fit) {
-      setStatus(`No face found in ${name}.`, 'error');
-      return;
-    }
-    state.face = { coeffs: Float32Array.from(fit.params.expression), name };
-    showFace();
-    state.viewer?.portrait?.setExpression(state.face.coeffs);
-    setStatus(`Now pulling the face from ${name}.`, 'ok');
-  } catch (e) {
-    console.error(e);
-    setStatus(explain(e), 'error');
-  } finally {
-    image.bitmap.close();
-    unguard();
-    state.busy = false;
-    ui.pick.disabled = false;
-    ui.copyFace.disabled = false;
-  }
-}
-
-/** Records a few seconds of the portrait as a video file. */
-async function recordClip() {
-  const canvas = state.viewer?.gl;
-  const type = ['video/webm;codecs=vp9', 'video/webm', 'video/mp4'].find((t) => window.MediaRecorder?.isTypeSupported(t));
-  if (!canvas?.captureStream || !type) {
-    setStatus('This browser cannot record the picture.', 'error');
-    return;
-  }
-  const stream = canvas.captureStream(30);
-  const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 6e6 });
-  const chunks = [];
-  recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-  const stopped = new Promise((resolve) => (recorder.onstop = resolve));
-  ui.clip.disabled = true;
-  recorder.start();
-  for (let s = 5; s > 0; s--) {
-    setStatus(`Recording, ${s} s left. Move the pointer and pull some faces.`, 'busy');
-    await new Promise((r) => setTimeout(r, 1000));
-  }
-  recorder.stop();
-  await stopped;
-  for (const track of stream.getTracks()) track.stop();
-  download(new Blob(chunks, { type }), `${state.photo.name}-haunted.${type.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
-  setStatus('Saved the clip.', 'ok');
-  ui.clip.disabled = false;
-}
-
-function setupPortraitControls() {
-  ui.haunt.addEventListener('click', () => setMode('portrait'));
-  ui.faces.addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-face]');
-    if (!b) return;
-    state.face = b.dataset.face;
-    showFace();
-    state.viewer?.portrait?.setFace(state.face);
-    if (!state.busy) setStatus('', '');
-  });
-  ui.clip.addEventListener('click', recordClip);
-  ui.copyFace.addEventListener('click', () => ui.faceFile.click());
-  ui.faceFile.addEventListener('change', () => {
-    copyFace(ui.faceFile.files[0]);
-    ui.faceFile.value = '';
-  });
-  ui.shape.addEventListener('input', () => state.viewer?.portrait?.setCaricature(+ui.shape.value));
-  ui.headMoves.addEventListener('change', () => {
-    if (state.viewer?.portrait) state.viewer.portrait.headMoves = ui.headMoves.checked;
-  });
-  ui.hauntNote.textContent = matchMedia('(pointer: coarse)').matches
-    ? 'It watches your finger: drag on the picture. Or tilt the phone.'
-    : 'It watches your pointer, anywhere on the page.';
-  showFace();
 }
 
 /**
@@ -683,7 +504,7 @@ async function main() {
     const item = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith('image/'));
     if (item) openPhoto(item.getAsFile());
   });
-  ui.mode.addEventListener('change', () => setMode(ui.mode.value));
+  ui.mode.addEventListener('change', () => state.viewer?.setMode(ui.mode.value));
   ui.opacity.addEventListener('input', () => state.viewer?.setOpacity(+ui.opacity.value));
   ui.wire.addEventListener('change', () => state.viewer?.setWireframe(ui.wire.checked));
   ui.landmarks.addEventListener('change', () => state.viewer?.setShowLandmarks(ui.landmarks.checked));
@@ -700,7 +521,6 @@ async function main() {
     refreshCacheInfo();
   });
   setupRegionDrag();
-  setupPortraitControls();
   ui.pick.disabled = false;
 }
 

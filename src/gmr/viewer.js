@@ -1,7 +1,5 @@
 // Draws the photo, the detector's box and landmarks, and the GNM mesh, either
-// overlaid through the photo's camera (pinhole K) or as a free 3D view. The
-// haunted portrait (portrait.js) draws through the same two cameras: modes
-// 'portrait' (in the photo) and 'portrait-3d'.
+// overlaid through the photo's camera (pinhole K) or as a free 3D view.
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -42,7 +40,6 @@ export class MeshViewer {
     this.controls.addEventListener('change', () => this.render());
 
     this.mode = 'overlay';
-    this.portrait = null;
     this.opacity = 0.85;
     this.wireframe = false;
     this.showLandmarks = true;
@@ -54,7 +51,6 @@ export class MeshViewer {
   }
 
   setPhoto(bitmap) {
-    this.setPortrait(null);
     this.bitmap = bitmap;
     this.detection = null;
     const { width: w, height: h } = bitmap;
@@ -75,10 +71,6 @@ export class MeshViewer {
     if (!this.bitmap) return;
     const ctx = this.photo.getContext('2d');
     const { width: w, height: h } = this.photo;
-    if (this.mode === 'portrait' && this.portrait) {
-      ctx.drawImage(this.portrait.background, 0, 0);
-      return;
-    }
     ctx.drawImage(this.bitmap, 0, 0);
     const d = this.detection;
     if (!d || !this.showLandmarks || this.mode !== 'overlay') return;
@@ -98,7 +90,6 @@ export class MeshViewer {
   }
 
   clearMesh() {
-    this.setPortrait(null);
     if (this.mesh) {
       this.scene.remove(this.mesh, this.wire);
       this.mesh.geometry.dispose();
@@ -113,7 +104,6 @@ export class MeshViewer {
    * @param {number[]} K 3x3 row-major intrinsics of the photo
    */
   setMesh(verts, triangles, K) {
-    this.setPortrait(null);
     if (this.mesh) {
       this.scene.remove(this.mesh, this.wire);
       this.mesh.geometry.dispose();
@@ -160,31 +150,12 @@ export class MeshViewer {
     this.apply();
   }
 
-  get is3d() {
-    return this.mode === 'orbit' || this.mode === 'portrait-3d';
-  }
-
-  get haunted() {
-    return this.mode.startsWith('portrait') && !!this.portrait;
-  }
-
   setMode(mode) {
     this.mode = mode;
-    this.controls.enabled = this.is3d;
-    this.stage.classList.toggle('orbit', this.is3d);
-    this.stage.classList.toggle('portrait', mode === 'portrait');
-    if (this.haunted) this.portrait.start();
-    else this.portrait?.stop();
+    this.controls.enabled = mode === 'orbit';
+    this.stage.classList.toggle('orbit', mode === 'orbit');
     this.drawPhoto();
     this.apply();
-  }
-
-  /** Hands over the haunted portrait for this mesh (or null), disposing the old one. */
-  setPortrait(portrait) {
-    if (this.portrait === portrait) return;
-    this.portrait?.dispose();
-    this.portrait = portrait;
-    this.setMode(this.mode);
   }
 
   setOpacity(v) {
@@ -204,7 +175,6 @@ export class MeshViewer {
 
   apply() {
     this.gl.style.opacity = this.mode === 'overlay' ? String(this.opacity) : '1';
-    this.stage.classList.toggle('haunted', this.haunted);
     // Wireframe: draw the surface into the depth buffer only, so hidden edges stay hidden.
     this.material.colorWrite = !this.wireframe;
     if (this.wire) this.wire.visible = this.wireframe;
@@ -222,11 +192,7 @@ export class MeshViewer {
   }
 
   render() {
-    const camera = this.is3d ? this.orbitCamera : this.overlayCamera;
-    if (this.haunted) {
-      this.renderer.render(this.portrait.scene, camera);
-      return;
-    }
+    const camera = this.mode === 'orbit' ? this.orbitCamera : this.overlayCamera;
     // Key light from just above the viewer.
     this.light.position.copy(camera.position).add(new THREE.Vector3(0, 0.3, 0).applyQuaternion(camera.quaternion));
     if (this.mesh) this.light.target.position.copy(this.mesh.geometry.boundingSphere.center);
@@ -236,12 +202,12 @@ export class MeshViewer {
   /** PNG of what's on screen: photo plus overlay, at the photo's resolution. */
   async snapshot() {
     const c = document.createElement('canvas');
-    if (!this.is3d) {
+    if (this.mode === 'overlay') {
       c.width = this.photo.width;
       c.height = this.photo.height;
       const ctx = c.getContext('2d');
       ctx.drawImage(this.photo, 0, 0);
-      ctx.globalAlpha = this.mode === 'overlay' ? this.opacity : 1;
+      ctx.globalAlpha = this.opacity;
       ctx.drawImage(this.gl, 0, 0, c.width, c.height);
     } else {
       c.width = this.gl.width;

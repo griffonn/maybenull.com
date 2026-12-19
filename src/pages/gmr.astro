@@ -8,8 +8,7 @@ import Base from '../layouts/Base.astro';
 >
   <h1 class="title">gmr<span class="q">/</span>v4</h1>
   <p class="lede">
-    Fit Google's <a href="https://huggingface.co/google/gmr-v4">GMR v4</a> 3D head mesh to your own photos,
-    then bring it to life: the haunted portrait watches your pointer and pulls faces.
+    Fit Google's <a href="https://huggingface.co/google/gmr-v4">GMR v4</a> 3D head mesh to your own photos.
     It all runs in this tab on WebGPU. Your photos never leave your device.
   </p>
 
@@ -57,39 +56,14 @@ import Base from '../layouts/Base.astro';
       <label class="inline"
         >view
         <select id="mode">
-          <option value="overlay">mesh on the photo</option>
-          <option value="orbit">mesh in 3D</option>
-          <option value="portrait">haunted portrait</option>
-          <option value="portrait-3d">haunted head in 3D</option>
+          <option value="overlay">on the photo</option>
+          <option value="orbit">3D, drag to turn</option>
         </select>
       </label>
-      <button id="haunt" class="primary" disabled>bring it to life</button>
-      <span id="overlay-controls">
-        <label class="inline">opacity <input id="opacity" type="range" min="0" max="1" step="0.05" value="0.85" /></label>
-        <label class="inline"><input id="wire" type="checkbox" /> wireframe</label>
-        <label class="inline"><input id="landmarks" type="checkbox" checked /> box and landmarks</label>
-        <button id="auto" disabled>find the face again</button>
-      </span>
-    </div>
-    <div id="haunt-controls" hidden>
-      <p id="haunt-note" class="note"></p>
-      <div id="faces" class="row">
-        <button data-face="photo">as in the photo</button>
-        <button data-face="smile">smile</button>
-        <button data-face="surprise">surprise</button>
-        <button data-face="scream">scream</button>
-        <button data-face="wink">wink</button>
-        <button data-face="kiss">kiss</button>
-        <button data-face="grumpy">grumpy</button>
-        <button data-face="tongue">tongue</button>
-        <button id="copy-face" disabled>face from another photo…</button>
-      </div>
-      <input id="face-file" type="file" accept="image/*" hidden />
-      <div class="row">
-        <label class="inline">average <input id="shape" type="range" min="0" max="2.5" step="0.05" value="1" /> caricature</label>
-        <label class="inline"><input id="head-moves" type="checkbox" checked /> head follows too</label>
-        <button id="clip">record a 5 s clip</button>
-      </div>
+      <label class="inline">opacity <input id="opacity" type="range" min="0" max="1" step="0.05" value="0.85" /></label>
+      <label class="inline"><input id="wire" type="checkbox" /> wireframe</label>
+      <label class="inline"><input id="landmarks" type="checkbox" checked /> box and landmarks</label>
+      <button id="auto" disabled>find the face again</button>
     </div>
     <p id="times" class="note mono"></p>
     <div class="row">
@@ -139,19 +113,6 @@ import Base from '../layouts/Base.astro';
       a pixel and the head position within half a millimeter. Fed the identical crop, GMR's outputs
       agreed to 0.0002. The small differences that remain come from the browser decoding the JPEG a
       little differently.
-    </li>
-    <li>
-      The haunted portrait poses the GNM head again on every frame, with its eyes and head turned
-      towards your pointer, and paints it with your photo: each point of the moving head takes the
-      colour it had in the photo. Parts the photo didn't show, like the far side of the face, the
-      inside of the mouth and the eyeballs under the lids, come from the other side of the face or
-      are filled with a plain colour. The area behind the head is filled in from around it. GNM's
-      head is bald, so hair is painted onto the scalp, which is why the head only turns a little.
-    </li>
-    <li>
-      GNM's expressions are principal components per region of the face (each eye, the lower face,
-      the tongue), not named expressions. The faces here are mixes of the strongest ones, picked by
-      eye. "Face from another photo" copies the whole expression GMR reads off a second photo.
     </li>
     <li>
       Each model looks for one face. For a group photo, drag a box around the face you want.
@@ -259,11 +220,6 @@ import Base from '../layouts/Base.astro';
     pointer-events: none;
   }
   .controls { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; margin: 16px 0 8px; }
-  #overlay-controls { display: contents; }
-  #overlay-controls[hidden] { display: none; }
-  #faces { gap: 8px; }
-  button[aria-pressed='true'] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
-  .stage:global(.haunted):not(:global(.orbit)) { cursor: default; }
   input[type='range'] { accent-color: var(--accent); width: 110px; }
   input[type='checkbox'] { accent-color: var(--accent); }
   details { margin: 16px 0; }

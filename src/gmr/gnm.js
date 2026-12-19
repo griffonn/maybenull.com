@@ -11,10 +11,6 @@ const NEEDED = [
   'skinning_weights', // J,V
   'triangles', // T,3
   'pose_correctives_regressor', // J*9, V*3
-  'mirror_indices', // V: the vertex on the other side of the face
-  'vertex_groups', // G,V membership weights (skin, teeth, irises, ...)
-  'vertex_group_names', // G
-  'expression_names', // E
 ];
 
 /** Read the arrays we need from an .npz (a zip of .npy files). */
@@ -91,22 +87,12 @@ function parseNpy(buf, name) {
   else if (descr === '<i4') data = new Int32Array(buf, offset, n);
   else if (descr === '<i8') data = Int32Array.from(new BigInt64Array(buf, offset, n), Number);
   else if (descr === '<f8') data = Float32Array.from(new Float64Array(buf, offset, n));
-  else if (/^<U\d+$/.test(descr)) {
-    // Fixed-width UTF-32 strings, padded with NULs.
-    const width = Number(descr.slice(2));
-    const codes = new Uint32Array(buf.slice(offset, offset + n * width * 4));
-    data = [];
-    for (let i = 0; i < n; i++) {
-      let str = '';
-      for (let k = 0; k < width && codes[i * width + k]; k++) str += String.fromCodePoint(codes[i * width + k]);
-      data.push(str);
-    }
-  } else throw new Error(`${name}: unsupported dtype ${descr}`);
+  else throw new Error(`${name}: unsupported dtype ${descr}`);
   return { data, shape };
 }
 
 /** Nearest rotation (polar decomposition by Newton iteration), row-major 3x3. */
-export function orthonormalize(m) {
+function orthonormalize(m) {
   let r = Array.from(m);
   for (let it = 0; it < 8; it++) {
     const [a, b, c, d, e, f, g, h, i] = r;
@@ -137,44 +123,46 @@ export class Gnm {
     this.weights = a.skinning_weights.data;
     this.triangles = Uint32Array.from(a.triangles.data);
     this.regressor = a.pose_correctives_regressor.data;
-    this.mirror = a.mirror_indices.data;
-    this.expressionNames = a.expression_names.data;
-    const V = this.V, groups = a.vertex_groups.data;
-    this.groups = new Map(a.vertex_group_names.data.map((name, g) => [name, groups.subarray(g * V, (g + 1) * V)]));
-  }
-
-  /** out += scale * sum_i coeffs[i] * basis[i], over V*3 values; zero coefficients are skipped. */
-  addBasis(out, coeffs, basis, scale = 1) {
-    const n = this.V * 3;
-    for (let i = 0; i < coeffs.length; i++) {
-      const c = coeffs[i] * scale;
-      if (c === 0) continue;
-      const off = i * n;
-      for (let k = 0; k < n; k++) out[k] += c * basis[off + k];
-    }
-    return out;
-  }
-
-  /** Joint positions before posing: the template moved by scale * identity. */
-  bindJoints(identity, scale = 1) {
-    const J3 = this.J * 3;
-    const joints = Float64Array.from(this.jointTemplate);
-    for (let i = 0; i < identity.length; i++) {
-      const c = identity[i] * scale;
-      for (let k = 0; k < J3; k++) joints[k] += c * this.jointIdBasis[i * J3 + k];
-    }
-    return joints;
   }
 
   /**
-   * World transforms (3x4, row-major) of the joints, and the translation that
-   * takes a bind-pose point to the world for each.
-   * @param {Float64Array} joints bind-pose joint positions, J*3
-   * @param {number[][]} R local rotation of each joint, row-major 3x3, orthonormal
+   * @param {{identity: Float32Array, expression: Float32Array,
+   *          rotmats: Float32Array, translation: Float32Array}} p
+   *   GMR outputs: rotmats is J*9 row-major, translation in meters.
+   * @returns {Float32Array} V*3 vertices in camera coordinates (OpenCV axes:
+   *   x right, y down, z forward), meters.
    */
-  worldTransforms(joints, R, translation) {
+  vertices({ identity, expression, rotmats, translation }) {
+    const { V, J } = this;
+    const n = V * 3;
+    const v = new Float32Array(this.template);
+    const addBasis = (coeffs, basis) => {
+      for (let i = 0; i < coeffs.length; i++) {
+        const c = coeffs[i];
+        if (c === 0) continue;
+        const off = i * n;
+        for (let k = 0; k < n; k++) v[k] += c * basis[off + k];
+      }
+    };
+    addBasis(identity, this.idBasis);
+    addBasis(expression, this.expBasis);
+
+    const R = [];
+    for (let j = 0; j < J; j++) R.push(orthonormalize(rotmats.subarray(j * 9, j * 9 + 9)));
+    // Pose correctives from (R - I), joint-major, row-major.
+    const feat = new Float32Array(J * 9);
+    for (let j = 0; j < J; j++) for (let k = 0; k < 9; k++) feat[j * 9 + k] = R[j][k] - (k % 4 === 0 ? 1 : 0);
+    addBasis(feat, this.regressor);
+
+    // Bind-pose joints.
+    const joints = new Float64Array(this.jointTemplate);
+    for (let i = 0; i < identity.length; i++) {
+      const c = identity[i];
+      for (let k = 0; k < J * 3; k++) joints[k] += c * this.jointIdBasis[i * J * 3 + k];
+    }
+    // World transforms, 3x4 row-major.
     const world = [];
-    for (let j = 0; j < this.J; j++) {
+    for (let j = 0; j < J; j++) {
       const p = this.parents[j];
       const t =
         p < 0
@@ -194,35 +182,18 @@ export class Gnm {
       }
     }
     // Translation taking bind-pose points to world: t_world - R_world @ joint.
-    const bind = world.map((m, j) =>
+    const tb = world.map((m, j) =>
       [0, 1, 2].map((r) => m[r * 4 + 3] - (m[r * 4] * joints[j * 3] + m[r * 4 + 1] * joints[j * 3 + 1] + m[r * 4 + 2] * joints[j * 3 + 2])),
     );
-    return { world, bind };
-  }
-
-  /**
-   * Poses unposed vertices: adds the pose correctives, then skins them.
-   * @param {Float32Array} rest V*3 template + identity + expression
-   * @param {Float32Array} [out] V*3 result, camera coordinates
-   * @param {Float32Array} [work] V*3 scratch space
-   */
-  pose(rest, joints, R, translation, out = new Float32Array(this.V * 3), work = new Float32Array(this.V * 3)) {
-    const { V, J } = this;
-    work.set(rest);
-    // Pose correctives from (R - I), joint-major, row-major.
-    const feat = new Float32Array(J * 9);
-    for (let j = 0; j < J; j++) for (let k = 0; k < 9; k++) feat[j * 9 + k] = R[j][k] - (k % 4 === 0 ? 1 : 0);
-    this.addBasis(work, feat, this.regressor);
-
-    const { world, bind } = this.worldTransforms(joints, R, translation);
+    const out = new Float32Array(n);
     const W = this.weights;
     for (let vi = 0; vi < V; vi++) {
-      const x = work[vi * 3], y = work[vi * 3 + 1], z = work[vi * 3 + 2];
+      const x = v[vi * 3], y = v[vi * 3 + 1], z = v[vi * 3 + 2];
       let ox = 0, oy = 0, oz = 0;
       for (let j = 0; j < J; j++) {
         const w = W[j * V + vi];
         if (w === 0) continue;
-        const m = world[j], t = bind[j];
+        const m = world[j], t = tb[j];
         ox += w * (m[0] * x + m[1] * y + m[2] * z + t[0]);
         oy += w * (m[4] * x + m[5] * y + m[6] * z + t[1]);
         oz += w * (m[8] * x + m[9] * y + m[10] * z + t[2]);
@@ -232,21 +203,5 @@ export class Gnm {
       out[vi * 3 + 2] = oz;
     }
     return out;
-  }
-
-  /**
-   * @param {{identity: Float32Array, expression: Float32Array,
-   *          rotmats: Float32Array, translation: Float32Array}} p
-   *   GMR outputs: rotmats is J*9 row-major, translation in meters.
-   * @returns {Float32Array} V*3 vertices in camera coordinates (OpenCV axes:
-   *   x right, y down, z forward), meters.
-   */
-  vertices({ identity, expression, rotmats, translation }) {
-    const rest = new Float32Array(this.template);
-    this.addBasis(rest, identity, this.idBasis);
-    this.addBasis(rest, expression, this.expBasis);
-    const R = [];
-    for (let j = 0; j < this.J; j++) R.push(orthonormalize(rotmats.subarray(j * 9, j * 9 + 9)));
-    return this.pose(rest, this.bindJoints(identity), R, translation);
   }
 }
