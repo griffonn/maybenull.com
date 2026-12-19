@@ -40,6 +40,14 @@ const fmt = (d: Date) => d.toISOString().slice(0, 10);
       </ul>
     )
   }
+
+  <h2 class="next">in your browser</h2>
+  <ul class="posts">
+    <li>
+      <span class="path">/faces/</span>
+      <a href="/faces/">Group the photos in your WhatsApp chats by face</a>
+    </li>
+  </ul>
 </Base>
 
 <style>
@@ -75,5 +83,7 @@ const fmt = (d: Date) => d.toISOString().slice(0, 10);
   .empty { font-family: var(--mono); color: var(--muted); }
   .posts { list-style: none; padding: 0; margin: 0; }
   .posts li { display: flex; gap: 16px; padding: 6px 0; }
-  .posts time { font-family: var(--mono); color: var(--muted); font-size: 0.9rem; flex-shrink: 0; padding-top: 2px; }
+  .posts time, .posts .path { font-family: var(--mono); color: var(--muted); font-size: 0.9rem; flex-shrink: 0; padding-top: 2px; }
+  .posts .path { min-width: 10ch; }
+  h2.next { margin-top: 40px; }
 </style>

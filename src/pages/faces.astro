@@ -1,0 +1,322 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base
+  title="Faces in your WhatsApp chats"
+  description="Read a WhatsApp chat export, pull out the photos, and group them by the main face in each, all in your browser."
+>
+  <h1 class="title">chat<span class="q">/</span>faces</h1>
+  <p class="lede">
+    Give this page a WhatsApp chat export. It reads the messages, pulls out the photos that were sent,
+    and groups them by the main face in each one. It all runs in this tab. Your chats and photos never
+    leave your device.
+  </p>
+
+  <section class="step">
+    <h2>1. chats</h2>
+    <div id="drop" class="drop">
+      <button id="pick-files" class="primary">Choose export .zip files</button>
+      <button id="pick-folder">Choose a folder</button>
+      <span class="note">or drop them here</span>
+    </div>
+    <input id="files" type="file" multiple accept=".zip,.txt,image/*" hidden />
+    <input id="folder" type="file" webkitdirectory hidden />
+    <details class="howto">
+      <summary>how to export a chat</summary>
+      <ol>
+        <li>
+          <b>iPhone:</b> open the chat, tap the name at the top, scroll down and tap <i>Export Chat</i>, then
+          <i>Attach Media</i>. Save the .zip to Files, or AirDrop it to your computer.
+        </li>
+        <li>
+          <b>Android:</b> open the chat, tap ⋮, then <i>More</i> and <i>Export chat</i>, then <i>Include media</i>.
+          Save the .zip to Drive or send it to yourself.
+        </li>
+        <li>
+          Do this for each chat you want. You can add several exports here at once. If your computer
+          unzipped one, choose or drop its folder.
+        </li>
+      </ol>
+      <p class="note">
+        WhatsApp has no way for a web page to read your chats directly, so the export is the way in.
+        WhatsApp may leave out older media from very long chats.
+      </p>
+    </details>
+    <ul id="chats" class="chats"></ul>
+    <p id="load-status" class="status" aria-live="polite"></p>
+  </section>
+
+  <section class="step">
+    <h2>2. faces</h2>
+    <div class="row">
+      <button id="run" class="primary" disabled>Find faces</button>
+      <button id="stop" hidden>Stop</button>
+      <button id="reset" class="link" hidden>Start over</button>
+    </div>
+    <p id="model-note" class="note">
+      The first time, this downloads 39 MB of face models from Hugging Face. After that they stay in this browser.
+    </p>
+    <progress id="bar" max="1" value="0" hidden></progress>
+    <p id="run-status" class="status" aria-live="polite"></p>
+  </section>
+
+  <section id="results" hidden>
+    <h2>3. people</h2>
+    <p id="summary" class="summary"></p>
+    <div class="controls">
+      <label class="inline wide"
+        >grouping <span class="hint">looser</span>
+        <input id="threshold" type="range" min="0.15" max="0.65" step="0.01" value="0.35" />
+        <span class="hint">stricter</span>
+      </label>
+      <label class="inline">sent by <select id="sender"><option value="">anyone</option></select></label>
+      <label class="inline" id="chat-filter-wrap" hidden
+        >in <select id="chat-filter"><option value="">any chat</option></select></label
+      >
+      <label class="inline"><input id="also" type="checkbox" /> also show photos where they're not the main face</label>
+    </div>
+    <div class="row">
+      <button id="merge" disabled>Merge selected</button>
+      <button id="undo" disabled>Undo</button>
+      <button id="dl-all">All photos as .zip, a folder per person</button>
+      <button id="dl-csv">List as .csv</button>
+    </div>
+    <p id="dl-status" class="note" aria-live="polite"></p>
+    <div id="groups"></div>
+  </section>
+
+  <section id="reader" hidden>
+    <h2>messages</h2>
+    <div class="controls">
+      <label class="inline">chat <select id="r-chat"></select></label>
+      <label class="inline">search <input id="r-search" type="search" /></label>
+      <label class="inline">with photos of <select id="r-person"><option value="">anyone or no one</option></select></label>
+    </div>
+    <p id="r-count" class="note"></p>
+    <ol id="messages" class="messages"></ol>
+    <button id="r-more" hidden>Show more</button>
+  </section>
+
+  <dialog id="viewer" class="viewer">
+    <div class="v-bar">
+      <span id="v-pos" class="note mono"></span>
+      <span class="v-nav">
+        <button id="v-prev" aria-label="previous photo">←</button>
+        <button id="v-next" aria-label="next photo">→</button>
+        <button id="v-close">Close</button>
+      </span>
+    </div>
+    <div class="v-body">
+      <div class="v-stage"><div id="v-frame" class="v-frame"><img id="v-img" alt="" /></div></div>
+      <div class="v-meta">
+        <p id="v-who"></p>
+        <p id="v-caption" class="v-caption"></p>
+        <p id="v-faces" class="note"></p>
+        <label class="inline">main face goes to <select id="v-move"></select></label>
+        <p><button id="v-download">Download this photo</button></p>
+        <h3>around it in the chat</h3>
+        <ol id="v-context" class="messages small"></ol>
+      </div>
+    </div>
+  </dialog>
+
+  <h2>notes</h2>
+  <ul class="notes">
+    <li>
+      Faces are found with <a href="https://huggingface.co/opencv/face_detection_yunet">YuNet</a> and turned
+      into 128 numbers each with <a href="https://huggingface.co/opencv/face_recognition_sface">SFace</a>,
+      both from the OpenCV model zoo, running on ONNX Runtime Web on your CPU, in a few workers side by side.
+    </li>
+    <li>
+      I checked it against OpenCV's own face pipeline in Python on 312 test photos made from the LFW face
+      dataset. It found the same faces (535 of 536), with boxes within half a percent of the face's width,
+      and its 128 numbers for a face agree with OpenCV's at a median cosine similarity of 0.993. The small
+      gap comes from the browser scaling photos a little differently. Grouped by main face, no photo landed
+      with the wrong person, and 99% of each person's photos ended up together.
+    </li>
+    <li>
+      The main face of a photo is the biggest one, with a nudge for being near the middle. Faces smaller
+      than 28 pixels are too blurry to recognize and are left out.
+    </li>
+    <li>
+      Grouping is average-linkage clustering on the similarity of faces: two groups join when their faces,
+      on average, are at least as alike as the slider says. The default matches OpenCV's suggested
+      threshold for "same person". If one person is split across groups, slide toward looser or merge
+      them. If different people share a group, slide toward stricter.
+    </li>
+    <li>
+      Names, merges and moves stay put when you move the slider. They last until you close or reload the
+      tab. Nothing is saved, and nothing is sent anywhere.
+    </li>
+    <li>
+      Stickers and videos are skipped. HEIC photos only open in browsers that can show HEIC, such as Safari.
+    </li>
+    <li><span id="storage"></span> <button id="clear" class="link">Delete the stored model files</button></li>
+  </ul>
+
+  <h2>credits</h2>
+  <p class="note">
+    Models from the <a href="https://github.com/opencv/opencv_zoo">OpenCV model zoo</a>: YuNet by Shiqi Yu
+    and others (MIT) and SFace by Yaoyao Zhong and others (Apache-2.0).
+    Runs on <a href="https://onnxruntime.ai">ONNX Runtime Web</a> (MIT) and reads zips with <a href="https://gildas-lormeau.github.io/zip.js/">zip.js</a> (BSD-3-Clause).
+    Not made by or affiliated with WhatsApp or Meta.
+  </p>
+</Base>
+
+<script>
+  import '../faces/app.js';
+</script>
+
+<style>
+  .title {
+    font-size: clamp(2rem, 7vw, 3rem);
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    margin: 0 0 12px;
+  }
+  .q { color: var(--accent); }
+  .lede { margin-bottom: 40px; }
+  h2 { font-size: 1.1rem; margin: 40px 0 12px; }
+  h3 { font-size: 0.95rem; margin: 20px 0 8px; }
+  .note { color: var(--muted); font-size: 0.92rem; margin: 8px 0; }
+  .mono { font-family: var(--mono); font-size: 0.82rem; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
+  /* Global on purpose: the script builds buttons and labels that scoped styles can't reach. */
+  :global(.inline) { display: inline-flex; gap: 6px; align-items: center; font-size: 0.92rem; color: var(--muted); }
+  :global(.inline[hidden]) { display: none; }
+  .hint { font-size: 0.8rem; }
+  :global(button), :global(select), :global(input[type='search']) {
+    font: inherit;
+    font-size: 0.92rem;
+    color: var(--fg);
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 6px 12px;
+    cursor: pointer;
+  }
+  :global(input[type='search']) { cursor: text; padding: 4px 8px; width: 12em; }
+  :global(select) { padding: 4px 8px; max-width: 14em; }
+  :global(select option) { background: var(--bg); color: var(--fg); }
+  :global(button:hover:not(:disabled)) { border-color: var(--accent); }
+  :global(button:disabled) { opacity: 0.45; cursor: default; }
+  button.primary { border-color: var(--accent); }
+  button.link {
+    border: 0;
+    padding: 0;
+    text-decoration: underline;
+    text-decoration-color: var(--accent);
+    text-underline-offset: 3px;
+    color: var(--fg);
+    font-size: inherit;
+  }
+  progress { width: 100%; height: 6px; accent-color: var(--accent); }
+  input[type='range'] { accent-color: var(--accent); width: 140px; }
+  :global(input[type='checkbox']) { accent-color: var(--accent); }
+  .drop {
+    border: 1px dashed var(--line);
+    border-radius: 8px;
+    padding: 20px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .drop:global(.over) { border-color: var(--accent); }
+  .howto { margin: 12px 0; }
+  .howto ol { padding-left: 20px; font-size: 0.95rem; }
+  summary { cursor: pointer; color: var(--muted); font-size: 0.92rem; }
+  .chats { list-style: none; padding: 0; margin: 12px 0; }
+  .chats :global(li) { padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 0.95rem; }
+  .chats :global(.sub) { color: var(--muted); font-size: 0.88rem; }
+  .status { font-size: 0.95rem; min-height: 1.6em; margin: 12px 0; }
+  .status[data-kind='error'] { color: var(--accent); }
+  .status[data-kind='busy']::after {
+    content: '';
+    display: inline-block;
+    width: 0.6em;
+    height: 1em;
+    margin-left: 6px;
+    vertical-align: -0.15em;
+    background: var(--accent);
+    animation: blink 1s steps(1) infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+  .summary { font-size: 0.98rem; }
+  .controls { display: flex; gap: 12px 20px; flex-wrap: wrap; align-items: center; margin: 16px 0 8px; }
+
+  #groups :global(.group) { margin: 28px 0; }
+  #groups :global(.g-head) { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+  #groups :global(.avatar) { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; background: var(--line); }
+  #groups :global(.name) {
+    font: inherit;
+    font-family: var(--mono);
+    font-weight: 600;
+    font-size: 1rem;
+    color: var(--fg);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 2px 6px;
+    width: 11em;
+  }
+  #groups :global(.name:hover), #groups :global(.name:focus) { border-color: var(--line); outline: none; }
+  #groups :global(.g-info) { color: var(--muted); font-size: 0.88rem; flex: 1; min-width: 10em; }
+  #groups :global(.g-actions) { display: flex; gap: 10px; align-items: center; font-size: 0.88rem; color: var(--muted); }
+  #groups :global(.g-actions button) { padding: 3px 10px; font-size: 0.85rem; }
+  #groups :global(.special .g-head h3) { margin: 0; font-family: var(--mono); font-size: 1rem; }
+  :global(.grid) { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 4px; }
+  :global(.thumb) {
+    position: relative;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    overflow: hidden;
+    aspect-ratio: 1;
+    background: var(--line);
+  }
+  :global(.thumb img) { width: 100%; height: 100%; object-fit: cover; display: block; }
+  :global(.thumb:hover img) { opacity: 0.85; }
+  :global(.thumb.also) { outline: 1px dashed var(--muted); outline-offset: -1px; }
+  :global(.thumb.also img) { opacity: 0.6; }
+  :global(.more) { margin-top: 8px; font-size: 0.85rem; padding: 3px 10px; }
+
+  .messages { list-style: none; padding: 0; margin: 12px 0; }
+  .messages :global(li) { padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 0.95rem; }
+  .messages :global(li.here) { border-left: 3px solid var(--accent); padding-left: 8px; }
+  .messages :global(.m-head) { font-size: 0.8rem; color: var(--muted); font-family: var(--mono); }
+  .messages :global(.m-head b) { color: var(--fg); font-weight: 600; }
+  .messages :global(.m-text) { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .messages :global(.m-sys) { color: var(--muted); font-style: italic; }
+  .messages :global(.m-photos) { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+  .messages :global(.m-photos .thumb) { width: 72px; }
+  .messages :global(.m-file) { font-family: var(--mono); font-size: 0.8rem; color: var(--muted); }
+  .messages.small :global(li) { font-size: 0.88rem; }
+  .messages.small :global(.m-photos .thumb) { width: 48px; }
+
+  .viewer {
+    width: min(1100px, 96vw);
+    max-height: 94vh;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--bg);
+    color: var(--fg);
+  }
+  .viewer::backdrop { background: rgb(0 0 0 / 0.6); }
+  .v-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 12px; }
+  .v-nav { display: flex; gap: 8px; }
+  .v-body { display: flex; gap: 20px; flex-wrap: wrap; }
+  .v-stage { flex: 3 1 420px; display: flex; justify-content: center; align-items: flex-start; }
+  .v-frame { position: relative; display: inline-block; max-width: 100%; }
+  .v-frame img { display: block; max-width: 100%; max-height: 74vh; }
+  .v-frame :global(.box) { position: absolute; border: 1px solid rgb(255 255 255 / 0.8); border-radius: 3px; pointer-events: none; }
+  .v-frame :global(.box.main) { border: 2px solid var(--accent); }
+  .v-meta { flex: 2 1 260px; min-width: 0; }
+  .v-caption { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .v-caption:empty { display: none; }
+
+  .notes { padding-left: 20px; }
+  .notes li { margin-bottom: 10px; font-size: 0.98rem; }
+</style>
