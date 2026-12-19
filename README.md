@@ -23,7 +23,7 @@ npm run build    # production build into dist/
 - `src/layouts/Base.astro`: shared HTML head, styles and footer.
 - `src/content/posts/`: posts in Markdown.
 - `src/pages/gmr.astro` and `src/gmr/`: the `/gmr/` page, which runs Google's GMR v4 head-mesh model on your own photos in the browser (WebGPU, via LiteRT.js).
-- `public/gmr/`: the GMR v4 graph split into five pieces, plus `manifest.json`. Made by `scripts/gmr/make_pieces.py`; the page reads each piece's weights out of the original model file from Hugging Face.
+- `public/gmr/`: the GMR v4 graph split into 13 pieces, plus `manifest.json`. Made by `scripts/gmr/make_pieces.py`; the page reads each piece's weights out of the original model file from Hugging Face.
 - `src/pages/faces.astro` and `src/faces/`: the `/faces/` page. It reads WhatsApp "Export chat" zips (or their unzipped folders), parses the messages, pulls out the photos and groups them by the main face in each, all in the browser. Faces are found with OpenCV's YuNet and embedded with SFace, both fetched from Hugging Face at pinned revisions and run on ONNX Runtime Web in a few workers; grouping is average-linkage clustering (`cluster.js`) with a live threshold slider. Vite bundles ONNX Runtime's Wasm file on its own. `node scripts/faces/test-chat.mjs` checks the chat parser.
 - `scripts/copy-litert-wasm.mjs`: copies the LiteRT.js Wasm runtime into `public/litert/` before `dev` and `build` (not committed).
 - `public/`: copied as-is. `CNAME` keeps the custom domain.

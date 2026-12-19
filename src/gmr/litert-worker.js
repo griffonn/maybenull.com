@@ -4,9 +4,11 @@
 // heap each, and every piece lives in its own worker.
 //
 // Messages in:  {id, op: 'init', wasmDir, accelerator}
-//               {id, op: 'load', model}   model = {url}, {blob} or
+//               {id, op: 'load', key, model}  model = {url}, {blob} or
 //                                         {graphUrl, totalBytes, ranges, source}
-//               {id, op: 'run', inputs}   inputs = {name: {data, shape, dtype}}
+//               {id, op: 'run', key, inputs}  inputs = {name: {data, shape}}
+//               {id, op: 'unload', key}
+//               {id, op: 'dispose'}       free all models and the GPU device
 // Messages out: {id, result} or {id, error}; {op: 'progress', id, loaded, total}
 
 import * as lrt from '@litertjs/core';
@@ -34,7 +36,9 @@ self.importScripts = (...urls) => {
   }
 };
 
-let model = null;
+const models = new Map();
+let device = null;
+let scratch = null; // reused buffer for assembling pieces
 let accelerator = 'webgpu';
 
 async function init({ wasmDir, accelerator: accel }) {
@@ -47,14 +51,15 @@ async function init({ wasmDir, accelerator: accel }) {
   if (accelerator === 'webgpu') {
     const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
     if (!adapter) throw new Error('No WebGPU adapter available in this browser.');
-    const device = await adapter.requestDevice({
+    device = await adapter.requestDevice({
       requiredLimits: {
         maxBufferSize: adapter.limits.maxBufferSize,
         maxStorageBufferBindingSize: adapter.limits.maxStorageBufferBindingSize,
       },
     });
     device.lost.then((info) => {
-      self.postMessage({ op: 'lost', message: info.message || info.reason || 'GPU device lost' });
+      if (info.reason === 'destroyed') return;
+      self.postMessage({ op: 'lost', message: info.message || 'GPU device lost' });
     });
     lrt.setWebGpuDevice(device);
   }
@@ -65,7 +70,11 @@ async function init({ wasmDir, accelerator: accel }) {
 // byte ranges it needs, copied out of the original model file.
 async function assemble({ graphUrl, totalBytes, ranges, source }, id) {
   const graph = new Uint8Array(await (await fetch(graphUrl)).arrayBuffer());
-  const bytes = new Uint8Array(totalBytes);
+  if (!scratch || scratch.byteLength < totalBytes) {
+    scratch = null;
+    scratch = new Uint8Array(totalBytes);
+  }
+  const bytes = scratch.subarray(0, totalBytes);
   bytes.set(graph, 0);
   const weightBytes = ranges.reduce((n, r) => n + r[2], 0);
   let done = 0;
@@ -77,18 +86,16 @@ async function assemble({ graphUrl, totalBytes, ranges, source }, id) {
   return bytes;
 }
 
-async function load(spec, id) {
-  if (model) {
-    model.delete();
-    model = null;
-  }
+async function load(key, spec, id) {
+  unload(key);
   let bytes;
   if (spec.blob) bytes = new Uint8Array(await spec.blob.arrayBuffer());
   else if (spec.url) bytes = new Uint8Array(await (await fetch(spec.url)).arrayBuffer());
   else bytes = await assemble(spec, id);
   const options = { accelerator };
   if (accelerator === 'webgpu') options.gpuOptions = { precision: 'fp32' };
-  model = await lrt.loadAndCompile(bytes, options);
+  const model = await lrt.loadAndCompile(bytes, options);
+  models.set(key, model);
   const signatures = {};
   for (const [name, sig] of Object.entries(model.signatures)) {
     const details = (list) =>
@@ -98,7 +105,15 @@ async function load(spec, id) {
   return { signatures, fullyAccelerated: model.isFullyAccelerated };
 }
 
-async function run({ inputs }) {
+function unload(key) {
+  models.get(key)?.delete();
+  models.delete(key);
+  return {};
+}
+
+async function run({ key, inputs }) {
+  const model = models.get(key);
+  if (!model) throw new Error(`No model loaded as ${key}`);
   const tensors = {};
   const results = {};
   try {
@@ -117,12 +132,22 @@ async function run({ inputs }) {
   return results;
 }
 
+function dispose() {
+  for (const key of [...models.keys()]) unload(key);
+  scratch = null;
+  device?.destroy();
+  device = null;
+  return {};
+}
+
 self.onmessage = async ({ data: msg }) => {
   try {
     let result;
     if (msg.op === 'init') result = await init(msg);
-    else if (msg.op === 'load') result = await load(msg.model, msg.id);
+    else if (msg.op === 'load') result = await load(msg.key, msg.model, msg.id);
+    else if (msg.op === 'unload') result = unload(msg.key);
     else if (msg.op === 'run') result = await run(msg);
+    else if (msg.op === 'dispose') result = dispose();
     else throw new Error(`Unknown op ${msg.op}`);
     const transfer = msg.op === 'run' ? Object.values(result).map((r) => r.data.buffer) : [];
     self.postMessage({ id: msg.id, result }, transfer);
