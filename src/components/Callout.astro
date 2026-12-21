@@ -1,0 +1,17 @@
+---
+/**
+ * A boxed aside. kind picks the color; label is the bold lead-in word.
+ * Usage: <Callout kind="info" label="Note.">Text, may contain links.</Callout>
+ * In a Markdown post, write the same HTML by hand:
+ *   <div class="callout" data-kind="info"><p><span class="callout-label">Note.</span> Text.</p></div>
+ */
+interface Props {
+  kind?: 'accent' | 'info' | 'warn' | 'danger' | 'success';
+  label?: string;
+}
+const { kind = 'accent', label } = Astro.props;
+---
+
+<div class="callout" data-kind={kind === 'accent' ? undefined : kind}>
+  <p>{label && <span class="callout-label">{label}</span>}<slot /></p>
+</div>

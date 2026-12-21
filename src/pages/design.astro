@@ -1,0 +1,300 @@
+---
+/*
+ * The living style guide. Every token and shared component, rendered with the
+ * real CSS. Update it when you add or change a token or component (see DESIGN.md).
+ */
+import { Code } from 'astro:components';
+import Base from '../layouts/Base.astro';
+import Wordmark from '../components/Wordmark.astro';
+import Callout from '../components/Callout.astro';
+
+const groups: [string, [string, string][]][] = [
+  ['paper and ink', [
+    ['--bg', 'page'], ['--surface', 'sunken panels, code'], ['--surface-2', 'hover, placeholders'],
+    ['--raised', 'dialogs'], ['--line', 'hairlines'], ['--line-strong', 'hover borders, axes'],
+    ['--fg', 'text'], ['--muted', 'secondary text'], ['--faint', 'disabled'],
+  ]],
+  ['ember (brand)', [
+    ['--accent', 'punctuation, links, focus, primary'], ['--accent-strong', 'hover, pressed'],
+    ['--accent-soft', 'selection, highlight'], ['--on-accent', 'text on accent'],
+  ]],
+  ['ink blue (second voice)', [['--secondary', 'info'], ['--secondary-soft', 'info background']]],
+  ['status', [
+    ['--success', 'ok'], ['--success-soft', ''], ['--warning', 'careful'], ['--warning-soft', ''],
+    ['--danger', 'error'], ['--danger-soft', ''],
+  ]],
+];
+const charts = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `--chart-${i}`);
+const chartNames = ['blue', 'orange', 'teal', 'ochre', 'pink', 'green', 'violet', 'red'];
+
+const type: [string, string, string][] = [
+  ['--text-display', 'mono 600', 'maybe?null'],
+  ['--text-2xl', 'mono 600', 'A post title'],
+  ['--text-xl', 'mono 600', 'A section'],
+  ['--text-lg', 'mono 600', 'A subsection'],
+  ['--text-prose', 'sans 400', 'Paragraph text, the default for reading.'],
+  ['--text-base', 'sans 400', 'Lists and UI body text.'],
+  ['--text-sm', 'sans 400', 'Controls, notes, captions, meta.'],
+  ['--text-xs', 'sans 400', 'Fine print and hints.'],
+];
+const space = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 18];
+const radii = ['--radius-sm', '--radius', '--radius-md', '--radius-lg', '--radius-full'];
+
+const sample = `def ns(G, q):
+    """Newton-Schulz, q steps."""
+    X = G / (G.norm() + 1e-7)   # normalize first
+    for _ in range(q):
+        S = X @ X.T
+        X = 3.4445 * X - 4.7750 * S @ X + 2.0315 * S @ S @ X
+    return X`;
+---
+
+<Base title="Design system" description="The maybenull design system: tokens and components." noindex>
+  <Wordmark before="design" punct="/" after="system" />
+  <p class="lede">
+    Every color, type size and component on maybenull, drawn with the site's own CSS. Flip your
+    OS between light and dark to see both modes. The rules live in <code>DESIGN.md</code>.
+  </p>
+
+  <h2 class="index-heading">color</h2>
+  {
+    groups.map(([name, tokens]) => (
+      <>
+        <h3 class="group-title meta">{name}</h3>
+        <ul class="swatches">
+          {tokens.map(([tok, use]) => (
+            <li>
+              <span class="chip" style={`background: var(${tok})`} />
+              <code>{tok}</code>
+              <span class="hint" data-value={tok} />
+              <span class="hint">{use}</span>
+            </li>
+          ))}
+        </ul>
+      </>
+    ))
+  }
+  <h3 class="group-title meta">charts: categorical, in this order, never cycled</h3>
+  <ul class="swatches">
+    {
+      charts.map((tok, i) => (
+        <li>
+          <span class="chip" style={`background: var(${tok})`} />
+          <code>{tok}</code>
+          <span class="hint" data-value={tok} />
+          <span class="hint">{chartNames[i]}</span>
+        </li>
+      ))
+    }
+    <li>
+      <span class="chip" style="background: var(--chart-ref)"></span>
+      <code>--chart-ref</code>
+      <span class="hint" data-value="--chart-ref"></span>
+      <span class="hint">reference lines</span>
+    </li>
+  </ul>
+
+  <h2 class="index-heading">type</h2>
+  <p class="note">
+    Inter for reading, JetBrains Mono for headings, titles, dates, paths and code. Self-hosted through
+    Astro's font API.
+  </p>
+  <ul class="type-scale">
+    {
+      type.map(([tok, face, text]) => (
+        <li>
+          <span class="meta">
+            {tok} · {face}
+          </span>
+          <span
+            class={face.startsWith('mono') ? 'mono-sample' : ''}
+            style={`font-size: var(${tok}); line-height: 1.25`}
+          >
+            {text === 'maybe?null' ? (
+              <>
+                maybe<span class="punct">?</span>null
+              </>
+            ) : (
+              text
+            )}
+          </span>
+        </li>
+      ))
+    }
+  </ul>
+
+  <h2 class="index-heading">space and shape</h2>
+  <ul class="space-scale">
+    {
+      space.map((n) => (
+        <li>
+          <code>--space-{n}</code>
+          <span class="bar" style={`width: var(--space-${n})`} />
+          <span class="hint" data-value={`--space-${n}`} />
+        </li>
+      ))
+    }
+  </ul>
+  <div class="row">
+    {
+      radii.map((r) => (
+        <div class="radius" style={`border-radius: var(${r})`}>
+          <code>{r}</code>
+        </div>
+      ))
+    }
+  </div>
+
+  <h2 class="index-heading">text</h2>
+  <p class="meta">2026-10-24 · meta: dates, paths, signatures</p>
+  <p class="note">A note: secondary explanation under a control.</p>
+  <p class="note" data-kind="warn">A warning note: WebGPU isn't available, so this runs on the CPU.</p>
+  <p class="status" data-kind="busy">A live status line while something runs</p>
+  <p class="status" data-kind="error">A status line after an error.</p>
+  <p>
+    Body text with <a href="#">a link</a>, <strong>bold</strong>, <em>italics</em>, <code>inline code</code>,
+    <kbd>⌘</kbd> <kbd>K</kbd> and <mark>a highlight</mark>.
+  </p>
+  <blockquote><p>A quotation from a paper or a person, set off by the accent rule.</p></blockquote>
+
+  <h2 class="index-heading">buttons and controls</h2>
+  <div class="row">
+    <button class="primary">Primary action</button>
+    <button>Secondary</button>
+    <button class="link">Text button</button>
+    <button class="small">Small</button>
+    <button class="primary" disabled>Disabled</button>
+    <a class="button" href="#">Link as button</a>
+  </div>
+  <div class="controls">
+    <label class="inline">sent by <select><option>anyone</option><option>Anna</option></select></label>
+    <label class="inline">search <input type="search" placeholder="text" /></label>
+    <label class="inline"><input type="checkbox" checked /> a checkbox</label>
+    <label class="inline">grouping <span class="hint">looser</span><input type="range" /><span class="hint">stricter</span></label>
+  </div>
+  <progress max="1" value="0.62"></progress>
+  <div class="drop" style="margin-top: var(--space-6)">
+    <button class="primary">Choose files</button>
+    <span class="note">or drop them here</span>
+  </div>
+  <details>
+    <summary>a disclosure for optional detail</summary>
+    <p class="note">Hidden until asked for.</p>
+  </details>
+  <div class="row">
+    <button id="open-dialog">Open a dialog</button>
+  </div>
+  <dialog id="demo-dialog">
+    <p>A dialog sits on <code>--raised</code> with the overlay shadow.</p>
+    <button class="primary" id="close-dialog">Close</button>
+  </dialog>
+
+  <h2 class="index-heading">panels</h2>
+  <div class="panel readout">
+    <b>status:</b> still converging<br />
+    <b>loss:</b> NaN, probably fine <span class="cursor" aria-hidden="true"></span>
+  </div>
+  <Callout label="Note.">The default callout uses the accent. Use it for the one thing a reader must not miss.</Callout>
+  <Callout kind="info" label="Context.">Background a reader can skip.</Callout>
+  <Callout kind="success" label="Reproduced.">The number matched within noise.</Callout>
+  <Callout kind="warn" label="Caveat.">Ran on a shared CPU; read timings as a ranking.</Callout>
+  <Callout kind="danger" label="Broken.">This used to work and doesn't any more.</Callout>
+  <p>
+    <span class="tag">draft</span>
+    <span class="tag" data-kind="accent">new</span>
+    <span class="tag" data-kind="info">WebGPU</span>
+    <span class="tag" data-kind="success">passes</span>
+    <span class="tag" data-kind="warn">slow</span>
+    <span class="tag" data-kind="danger">fails</span>
+  </p>
+
+  <h2 class="index-heading">lists</h2>
+  <ul class="index-list">
+    <li><time class="meta">2026-10-24</time><a href="#">An index entry: a meta column, then the link</a></li>
+    <li><span class="meta">/faces/</span><a href="#">An in-browser tool</a></li>
+  </ul>
+
+  <h2 class="index-heading">long-form</h2>
+  <article class="prose">
+    <h2>A post section</h2>
+    <p>Posts wrap their body in <code>.prose</code>, which hangs a <code>#</code> before each section heading.</p>
+    <table>
+      <thead><tr><th>update</th><th>LR</th><th>val loss</th><th>ms/step</th></tr></thead>
+      <tbody>
+        <tr><td>AdamW (reference)</td><td>0.004</td><td>1.774 ± 0.010</td><td>7</td></tr>
+        <tr><td>NS, 5 steps</td><td>0.02</td><td>1.686 ± 0.006</td><td>39</td></tr>
+        <tr><td>exact polar (SVD)</td><td>0.02</td><td>1.690 ± 0.011</td><td>93</td></tr>
+      </tbody>
+    </table>
+    <Code code={sample} lang="python" theme="css-variables" />
+    <div id="demo-chart" style="width:100%;min-height:340px" role="img" aria-label="Demo chart: three made-up loss curves over 100 steps that fall from about 2.0 to 1.6, with a dashed reference line at 1.75."></div>
+    <p><em>A caption: an all-italic paragraph right after a chart. Made-up data.</em></p>
+  </article>
+</Base>
+
+<script is:inline src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script is:inline src="/js/chart-theme.js"></script>
+<script is:inline>
+  (function () {
+    function values() {
+      var cs = getComputedStyle(document.documentElement);
+      document.querySelectorAll('[data-value]').forEach(function (el) {
+        el.textContent = cs.getPropertyValue(el.dataset.value).trim();
+      });
+    }
+    function chart() {
+      var el = document.getElementById('demo-chart'), t = mnChart.theme(), tr = [];
+      var names = ['NS, 3 steps', 'NS, 5 steps', 'exact polar'];
+      names.forEach(function (n, k) {
+        var x = [], y = [];
+        for (var i = 0; i <= 100; i += 2) { x.push(i); y.push(1.6 + (0.4 - k * 0.03) * Math.exp(-i / (18 + k * 6))); }
+        tr.push({ x: x, y: y, mode: 'lines', name: n, line: { color: t.series[k], width: 2 }, hovertemplate: '%{y:.3f}<extra>' + n + '</extra>' });
+      });
+      var lay = mnChart.layout(t, { height: 340, title: 'Validation loss (made up)', bottom: 90 });
+      lay.xaxis = mnChart.axis(t, { title: mnChart.axisTitle(t, 'step') });
+      lay.yaxis = mnChart.axis(t, { title: mnChart.axisTitle(t, 'loss') });
+      mnChart.refLine(t, lay, 1.75, 'baseline 1.75');
+      Plotly.react(el, tr, lay, mnChart.config);
+    }
+    function all() { values(); chart(); }
+    all();
+    mnChart.onThemeChange(all);
+    var dlg = document.getElementById('demo-dialog');
+    document.getElementById('open-dialog').addEventListener('click', function () { dlg.showModal(); });
+    document.getElementById('close-dialog').addEventListener('click', function () { dlg.close(); });
+  })();
+</script>
+
+<style>
+  .group-title { font-weight: 400; margin: var(--space-6) 0 var(--space-2); letter-spacing: 0; }
+  .swatches { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-1); }
+  .swatches li {
+    display: grid;
+    grid-template-columns: 2rem 9.5rem 5rem 1fr;
+    gap: var(--space-3);
+    align-items: center;
+    margin: 0;
+  }
+  .chip { width: 2rem; height: 1.5rem; border-radius: var(--radius-sm); border: var(--border); }
+  .swatches code, .space-scale code { font-size: var(--text-xs); background: none; padding: 0; }
+  .type-scale { list-style: none; padding: 0; margin: var(--space-4) 0; }
+  .type-scale li { display: grid; gap: var(--space-1); margin-bottom: var(--space-4); }
+  .type-scale .meta { font-size: var(--text-xs); }
+  .mono-sample { font-family: var(--mono); font-weight: 600; letter-spacing: var(--tracking-tight); }
+  .space-scale { list-style: none; padding: 0; margin: var(--space-4) 0; }
+  .space-scale li { display: grid; grid-template-columns: 6rem auto 1fr; gap: var(--space-3); align-items: center; margin: 0 0 var(--space-1); }
+  .bar { height: 0.75rem; background: var(--accent); border-radius: 2px; }
+  .radius {
+    width: 7rem;
+    height: 4rem;
+    border: var(--border);
+    background: var(--surface);
+    display: grid;
+    place-items: center;
+  }
+  .radius code { font-size: var(--text-xs); background: none; }
+  @media (max-width: 34rem) {
+    .swatches li { grid-template-columns: 2rem 1fr auto; }
+    .swatches li > .hint:last-child { display: none; }
+  }
+</style>

@@ -131,7 +131,7 @@ The paper's numbers at N=100, for reference: pairwise 13.9, MSE 22.6.
   function axis(t, extra) { return Object.assign({gridcolor: t.grid, linecolor: t.muted, zerolinecolor: t.muted, tickfont: {color: t.muted}}, extra); }
   function base(t, narrow, h) {
     return {height: h, paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', hovermode: 'closest',
-      font: {family: 'Inter, system-ui, sans-serif', color: t.fg, size: 12}, annotations: [], shapes: [],
+      font: {family: getComputedStyle(document.documentElement).getPropertyValue('--sans').trim() || 'system-ui, sans-serif', color: t.fg, size: 12}, annotations: [], shapes: [],
       legend: {orientation: 'h', x: 0, y: narrow ? -0.16 : -0.2, yanchor: 'top', font: {color: t.fg}}};
   }
   function drawMae(d) {

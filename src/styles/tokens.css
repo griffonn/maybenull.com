@@ -1,0 +1,174 @@
+/*
+ * maybenull design tokens. The single source of truth for color, type, space,
+ * shape and motion. See DESIGN.md for when to use which.
+ *
+ * Rules:
+ * - Pages and components use the semantic tokens (--bg, --fg, --accent, ...),
+ *   never raw hex.
+ * - Color values stay plain hex: post charts read them with getComputedStyle
+ *   and hand them to Plotly, which can't parse oklch() or light-dark().
+ * - Dark mode follows the OS (prefers-color-scheme). Every color token has a
+ *   dark value below; add both when you add one.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* ---------- Color: paper and ink (neutrals, warm) ---------- */
+  --bg: #faf9f6;            /* page: warm paper */
+  --surface: #f3f1ec;       /* sunken panels: code, table heads, callouts */
+  --surface-2: #ebe8e1;     /* hover on surface, image placeholders */
+  --raised: #ffffff;        /* dialogs and popovers that sit above the page */
+  --line: #e4e2dc;          /* hairlines, control borders, chart grid */
+  --line-strong: #cfccc4;   /* hover borders, axis lines */
+  --fg: #1c1c1a;            /* body text, 16.2:1 on --bg */
+  --muted: #6b6a66;         /* secondary text, meta, 5.1:1 on --bg */
+  --faint: #9a9892;         /* disabled, placeholders: never for text that must be read */
+
+  /* ---------- Color: ember (brand accent, warm) ---------- */
+  --accent: #c2410c;        /* punctuation, underlines, focus, primary action. 4.9:1 */
+  --accent-strong: #9a3412; /* hover / pressed */
+  --accent-soft: #fbe7da;   /* tinted backgrounds: selection, highlight */
+  --on-accent: #ffffff;     /* text on a filled --accent */
+
+  /* ---------- Color: ink blue (second voice, cool) ---------- */
+  --secondary: #2a64b0;     /* info callouts, "null" moments. 5.6:1 */
+  --secondary-soft: #e3ecf7;
+
+  /* ---------- Color: status (reserved meanings, always with a word) ---------- */
+  --success: #137236;
+  --success-soft: #e2f1e6;
+  --warning: #8f560a;
+  --warning-soft: #f7eed6;
+  --danger: #b91c1c;
+  --danger-soft: #f8e1df;
+
+  /* ---------- Color: charts (validated categorical order: never cycle) ---------- */
+  --chart-1: #2f6fc0;       /* blue */
+  --chart-2: #dd6a1f;       /* orange */
+  --chart-3: #0d9a86;       /* teal */
+  --chart-4: #b08600;       /* ochre */
+  --chart-5: #d3609e;       /* pink */
+  --chart-6: #3f8f2f;       /* green */
+  --chart-7: #7a5bd8;       /* violet */
+  --chart-8: #d8473f;       /* red */
+  --chart-ref: #8f8d87;     /* baselines, reference lines ("AdamW", "chance") */
+
+  /* ---------- Color: code (Shiki css-variables theme) ---------- */
+  --astro-code-foreground: var(--fg);
+  --astro-code-background: var(--surface);
+  --astro-code-token-comment: #6f6c66;
+  --astro-code-token-keyword: #b5410f;
+  --astro-code-token-constant: #2a64b0;
+  --astro-code-token-string: #2a7247;
+  --astro-code-token-string-expression: #2a7247;
+  --astro-code-token-function: #7a4fc4;
+  --astro-code-token-parameter: #9a5a00;
+  --astro-code-token-punctuation: #6b6a66;
+  --astro-code-token-link: var(--accent);
+
+  /* ---------- Type ---------- */
+  --sans: var(--font-sans), Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: var(--font-mono), 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  --text-xs: 0.8rem;        /* 12.8px: fine print, chart notes */
+  --text-sm: 0.9rem;        /* 14.4px: UI controls, meta, captions, code */
+  --text-base: 1rem;        /* 16px: lists, UI body */
+  --text-prose: 1.05rem;    /* 16.8px: paragraphs */
+  --text-lg: 1.2rem;        /* h3 */
+  --text-xl: 1.5rem;        /* h2 in posts */
+  --text-2xl: clamp(1.8rem, 6vw, 2.4rem);  /* page h1 */
+  --text-display: clamp(2.2rem, 8vw, 3.4rem); /* the wordmark */
+
+  --leading-tight: 1.2;
+  --leading: 1.6;
+  --tracking-tight: -0.02em;
+  --tracking-tighter: -0.03em;
+
+  /* ---------- Space (4px grid) ---------- */
+  --space-1: 0.25rem;  /* 4 */
+  --space-2: 0.5rem;   /* 8 */
+  --space-3: 0.75rem;  /* 12 */
+  --space-4: 1rem;     /* 16 */
+  --space-5: 1.25rem;  /* 20 */
+  --space-6: 1.5rem;   /* 24 */
+  --space-8: 2rem;     /* 32 */
+  --space-10: 2.5rem;  /* 40 */
+  --space-12: 3rem;    /* 48 */
+  --space-16: 4rem;    /* 64 */
+  --space-18: 4.5rem;  /* 72 */
+
+  /* ---------- Layout ---------- */
+  --measure: 40rem;    /* 640px: the one column everything lives in */
+
+  /* ---------- Shape ---------- */
+  --radius-sm: 4px;    /* thumbnails, inline code, tags */
+  --radius: 6px;       /* controls */
+  --radius-md: 8px;    /* panels, code blocks, drop zones */
+  --radius-lg: 12px;   /* dialogs */
+  --radius-full: 999px;
+  --border: 1px solid var(--line);
+  --shadow-overlay: 0 1px 2px rgb(28 28 26 / 0.06), 0 12px 32px rgb(28 28 26 / 0.12);
+  --backdrop: rgb(20 20 19 / 0.6);
+
+  /* ---------- Focus ---------- */
+  --focus-ring: 2px solid var(--accent);
+  --focus-offset: 2px;
+
+  /* ---------- Motion ---------- */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --blink: 1.1s;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141413;
+    --surface: #1c1c1a;
+    --surface-2: #252522;
+    --raised: #1f1f1d;
+    --line: #2a2a27;
+    --line-strong: #3d3c38;
+    --fg: #ecebe6;
+    --muted: #9a9892;
+    --faint: #6b6a66;
+
+    --accent: #fb923c;
+    --accent-strong: #fdba74;
+    --accent-soft: #301d11;
+    --on-accent: #141413;
+
+    --secondary: #7cb0ec;
+    --secondary-soft: #172538;
+
+    --success: #4ade80;
+    --success-soft: #11261a;
+    --warning: #e6b422;
+    --warning-soft: #2a2410;
+    --danger: #f87171;
+    --danger-soft: #2f1716;
+
+    --chart-1: #4a8fe0;
+    --chart-2: #e9772c;
+    --chart-3: #14a893;
+    --chart-4: #c0920c;
+    --chart-5: #e070ac;
+    --chart-6: #4fa63c;
+    --chart-7: #9a83ee;
+    --chart-8: #e8615a;
+    --chart-ref: #7d7b75;
+
+    --astro-code-token-comment: #7d7b75;
+    --astro-code-token-keyword: #fb923c;
+    --astro-code-token-constant: #7cb0ec;
+    --astro-code-token-string: #86c79a;
+    --astro-code-token-string-expression: #86c79a;
+    --astro-code-token-function: #b9a2f2;
+    --astro-code-token-parameter: #e8b86a;
+    --astro-code-token-punctuation: #9a9892;
+
+    --shadow-overlay: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.5);
+    --backdrop: rgb(0 0 0 / 0.65);
+  }
+}

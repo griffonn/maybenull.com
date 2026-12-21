@@ -126,7 +126,7 @@ N = 10M unless noted.
   function base(t, el, nPanels, ytitle, ytype) {
     var narrow = el.clientWidth < 560;
     var lay = {height: narrow ? 760 : 460, paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)',
-      font: {family: 'Inter, system-ui, sans-serif', color: t.fg, size: 12},
+      font: {family: getComputedStyle(document.documentElement).getPropertyValue('--sans').trim() || 'system-ui, sans-serif', color: t.fg, size: 12},
       margin: {l: 56, r: 10, t: 28, b: narrow ? 150 : 110}, hovermode: 'closest', annotations: [],
       grid: narrow ? {rows: nPanels, columns: 1, pattern: 'independent', ygap: 0.28} : {rows: 1, columns: nPanels, pattern: 'independent', xgap: 0.08},
       legend: {orientation: 'h', x: 0, y: narrow ? -0.12 : -0.22, yanchor: 'top', font: {color: t.fg}}};

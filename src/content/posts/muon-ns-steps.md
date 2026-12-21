@@ -186,7 +186,7 @@ Plainly:
   function title(t, s) { return {text: s, font: {color: t.muted}, standoff: 6}; }
   function base(t, narrow, h, b) {
     return {height: h, paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', hovermode: 'closest',
-      font: {family: 'Inter, system-ui, sans-serif', color: t.fg, size: 12}, annotations: [], shapes: [],
+      font: {family: getComputedStyle(document.documentElement).getPropertyValue('--sans').trim() || 'system-ui, sans-serif', color: t.fg, size: 12}, annotations: [], shapes: [],
       margin: {l: 56, r: 10, t: 34, b: b},
       legend: {orientation: 'h', x: 0, y: narrow ? -0.2 : -0.22, yanchor: 'top', font: {color: t.fg}}};
   }

@@ -1,12 +1,13 @@
 ---
 import Base from '../layouts/Base.astro';
+import Wordmark from '../components/Wordmark.astro';
 ---
 
 <Base
   title="GMR v4 in your browser"
   description="Fit Google's GMR v4 3D head mesh to your own photos, on WebGPU, without uploading them anywhere."
 >
-  <h1 class="title">gmr<span class="q">/</span>v4</h1>
+  <Wordmark before="gmr" punct="/" after="v4" />
   <p class="lede">
     Fit Google's <a href="https://huggingface.co/google/gmr-v4">GMR v4</a> 3D head mesh to your own photos.
     It all runs in this tab on WebGPU. Your photos never leave your device.
@@ -135,77 +136,16 @@ import Base from '../layouts/Base.astro';
 </script>
 
 <style>
-  .title {
-    font-size: clamp(2rem, 7vw, 3rem);
-    font-weight: 600;
-    letter-spacing: -0.03em;
-    margin: 0 0 12px;
-  }
-  .q { color: var(--accent); }
-  .lede { margin-bottom: 40px; }
-  h2 { font-size: 1.1rem; margin: 40px 0 12px; }
-  .step { margin-bottom: 8px; }
-  .note { color: var(--muted); font-size: 0.92rem; margin: 8px 0; }
-  .note[data-kind='ok'] { color: var(--fg); }
-  .note[data-kind='warn'], .note.warn { color: var(--accent); }
-  .mono { font-family: var(--mono); font-size: 0.82rem; }
-  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
-  .inline { display: inline-flex; gap: 6px; align-items: center; font-size: 0.92rem; color: var(--muted); max-width: 100%; }
-  .inline select { min-width: 0; max-width: 100%; }
-  button, select {
-    font: inherit;
-    font-size: 0.92rem;
-    color: var(--fg);
-    background: transparent;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    padding: 6px 12px;
-    cursor: pointer;
-  }
-  select { padding: 4px 8px; }
-  button:hover:not(:disabled) { border-color: var(--accent); }
-  button:disabled { opacity: 0.45; cursor: default; }
-  button.primary { border-color: var(--accent); }
-  button.link {
-    border: 0;
-    padding: 0;
-    text-decoration: underline;
-    text-decoration-color: var(--accent);
-    text-underline-offset: 3px;
-    color: var(--fg);
-    font-size: inherit;
-  }
-  progress { width: 100%; height: 6px; accent-color: var(--accent); }
-  .drop {
-    border: 1px dashed var(--line);
-    border-radius: 8px;
-    padding: 20px;
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    flex-wrap: wrap;
-  }
-  .drop:global(.over) { border-color: var(--accent); }
-  .status { font-size: 0.95rem; min-height: 1.6em; margin: 12px 0; }
-  .status[data-kind='error'] { color: var(--accent); }
-  .status[data-kind='busy']::after {
-    content: '';
-    display: inline-block;
-    width: 0.6em;
-    height: 1em;
-    margin-left: 6px;
-    vertical-align: -0.15em;
-    background: var(--accent);
-    animation: blink 1s steps(1) infinite;
-  }
-  @keyframes blink { 50% { opacity: 0; } }
+  /* Page-only styles. Buttons, controls, .note, .status, .drop, .row, .controls,
+     .inline and .notes come from src/styles/components.css. */
+  h2 { font-size: 1.1rem; margin: var(--space-10) 0 var(--space-3); }
   .stage-wrap { display: flex; justify-content: center; }
   .stage {
     position: relative;
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     overflow: hidden;
     touch-action: none;
-    background: var(--line);
+    background: var(--surface-2);
     cursor: crosshair;
   }
   .stage:global(.orbit) { cursor: grab; }
@@ -219,12 +159,7 @@ import Base from '../layouts/Base.astro';
     z-index: 2;
     pointer-events: none;
   }
-  .controls { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; margin: 16px 0 8px; }
-  input[type='range'] { accent-color: var(--accent); width: 110px; }
-  input[type='checkbox'] { accent-color: var(--accent); }
-  details { margin: 16px 0; }
-  summary { cursor: pointer; color: var(--muted); font-size: 0.92rem; }
-  #crop { display: block; margin-top: 12px; border-radius: 6px; width: 252px; height: 252px; }
-  .notes { padding-left: 20px; }
-  .notes li { margin-bottom: 10px; font-size: 0.98rem; }
+  input[type='range'] { width: 110px; }
+  details { margin: var(--space-4) 0; }
+  #crop { display: block; margin-top: var(--space-3); border-radius: var(--radius); width: 252px; height: 252px; }
 </style>
