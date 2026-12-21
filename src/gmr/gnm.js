@@ -11,6 +11,7 @@ const NEEDED = [
   'skinning_weights', // J,V
   'triangles', // T,3
   'pose_correctives_regressor', // J*9, V*3
+  'identity_names', // I (strings)
 ];
 
 /** Read the arrays we need from an .npz (a zip of .npy files). */
@@ -87,12 +88,22 @@ function parseNpy(buf, name) {
   else if (descr === '<i4') data = new Int32Array(buf, offset, n);
   else if (descr === '<i8') data = Int32Array.from(new BigInt64Array(buf, offset, n), Number);
   else if (descr === '<f8') data = Float32Array.from(new Float64Array(buf, offset, n));
-  else throw new Error(`${name}: unsupported dtype ${descr}`);
+  else if (/^<U\d+$/.test(descr)) {
+    // Fixed-width UTF-32 strings, zero-padded.
+    const width = Number(descr.slice(2));
+    const codes = new Uint32Array(buf.slice(offset, offset + n * width * 4));
+    data = [];
+    for (let i = 0; i < n; i++) {
+      let str = '';
+      for (let k = 0; k < width && codes[i * width + k]; k++) str += String.fromCodePoint(codes[i * width + k]);
+      data.push(str);
+    }
+  } else throw new Error(`${name}: unsupported dtype ${descr}`);
   return { data, shape };
 }
 
 /** Nearest rotation (polar decomposition by Newton iteration), row-major 3x3. */
-function orthonormalize(m) {
+export function orthonormalize(m) {
   let r = Array.from(m);
   for (let it = 0; it < 8; it++) {
     const [a, b, c, d, e, f, g, h, i] = r;
@@ -123,6 +134,7 @@ export class Gnm {
     this.weights = a.skinning_weights.data;
     this.triangles = Uint32Array.from(a.triangles.data);
     this.regressor = a.pose_correctives_regressor.data;
+    this.identityNames = a.identity_names.data;
   }
 
   /**
