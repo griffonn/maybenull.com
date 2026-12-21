@@ -1,16 +1,25 @@
 ---
+import { Font } from 'astro:assets';
+import '../styles/tokens.css';
+import '../styles/base.css';
+import '../styles/components.css';
+
 interface Props {
   title?: string;
   description?: string;
+  /** Keep the page out of search results (e.g. the /design/ style guide). */
+  noindex?: boolean;
 }
 
 const {
   title,
   description = "Nora Nilsson's corner of the internet. Value may be null.",
+  noindex = false,
 } = Astro.props;
 
 const pageTitle = title ? `${title} · maybenull` : 'maybenull';
 const canonical = new URL(Astro.url.pathname, Astro.site);
+const isHome = Astro.url.pathname === '/';
 ---
 
 <!doctype html>
@@ -20,69 +29,33 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={canonical} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#faf9f6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#141413" media="(prefers-color-scheme: dark)" />
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;600&display=swap"
-      rel="stylesheet"
-    />
+    <Font cssVariable="--font-sans" preload={[{ subset: 'latin', style: 'normal' }]} />
+    <Font cssVariable="--font-mono" preload={[{ subset: 'latin' }]} />
   </head>
   <body>
     <main>
+      {
+        !isHome && (
+          <header class="site-header">
+            <a class="site-mark" href="/">
+              maybe<span class="punct">?</span>null
+            </a>
+          </header>
+        )
+      }
       <slot />
-      <footer>
-        <a href="/">home</a>
+      <footer class="site-footer">
+        {!isHome && <a href="/">home</a>}
+        <span class="meta">value may be null</span>
       </footer>
     </main>
   </body>
 </html>
-
-<style is:global>
-  :root {
-    --bg: #faf9f6;
-    --fg: #1c1c1a;
-    --muted: #6b6a66;
-    --accent: #c2410c;
-    --line: #e4e2dc;
-    --mono: 'JetBrains Mono', ui-monospace, monospace;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #141413;
-      --fg: #ecebe6;
-      --muted: #9a9892;
-      --accent: #fb923c;
-      --line: #2a2a27;
-    }
-  }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; }
-  body {
-    background: var(--bg);
-    color: var(--fg);
-    font-family: Inter, system-ui, -apple-system, sans-serif;
-    line-height: 1.6;
-    padding: 72px 16px 48px;
-  }
-  main { max-width: 640px; margin: 0 auto; }
-  p { margin: 0 0 16px; font-size: 1.05rem; }
-  a { color: var(--fg); text-decoration-color: var(--accent); text-underline-offset: 3px; }
-  a:hover { color: var(--accent); }
-  h1, h2, h3 { font-family: var(--mono); letter-spacing: -0.02em; line-height: 1.2; }
-  code, pre { font-family: var(--mono); font-size: 0.9em; }
-  pre { padding: 16px; border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
-  footer {
-    margin-top: 64px;
-    border-top: 1px solid var(--line);
-    padding-top: 16px;
-    display: flex;
-    gap: 20px;
-    flex-wrap: wrap;
-    font-size: 0.95rem;
-  }
-</style>

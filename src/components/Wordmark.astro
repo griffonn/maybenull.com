@@ -1,0 +1,17 @@
+---
+/**
+ * A page's big mono title with one accent character: maybe?null, chat/faces.
+ * Usage: <Wordmark before="chat" punct="/" after="faces" />
+ * The accent character is the separator. Use one per page, as its h1.
+ */
+interface Props {
+  before: string;
+  punct: string;
+  after: string;
+  as?: 'h1' | 'p' | 'div';
+  class?: string;
+}
+const { before, punct, after, as: Tag = 'h1', class: className } = Astro.props;
+---
+
+<Tag class:list={['wordmark', className]}>{before}<span class="punct">{punct}</span>{after}</Tag>

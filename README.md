@@ -20,7 +20,12 @@ npm run build    # production build into dist/
 
 - `src/pages/index.astro`: the home page.
 - `src/pages/posts/[...slug].astro`: the page template for each post.
-- `src/layouts/Base.astro`: shared HTML head, styles and footer.
+- `src/layouts/Base.astro`: shared HTML head, header and footer; loads the design system's CSS.
+- `DESIGN.md`: the design system (colors, type, spacing, components, charts, voice). Read it before changing how anything looks. `docs/design-decisions.md` says why it's built that way.
+- `src/styles/`: `tokens.css` (design tokens), `base.css` (element defaults), `components.css` (shared classes).
+- `src/components/`: `Wordmark` and `Callout`.
+- `src/pages/design.astro`: `/design/`, the living style guide (not indexed by search engines).
+- `public/js/chart-theme.js`: Plotly theme for post charts, read from the design tokens.
 - `src/content/posts/`: posts in Markdown.
 - `src/pages/gmr.astro` and `src/gmr/`: the `/gmr/` page, which runs Google's GMR v4 head-mesh model on your own photos in the browser (WebGPU, via LiteRT.js).
 - `src/gmr/fitter.js` (run in a worker by `fit-worker.js` and `fit-client.js`): lines GMR's mesh up with the 729 face landmarks, with the objective of Google's GNM fitter minus its collision terms, and fits one face shape to several photos of the same person.

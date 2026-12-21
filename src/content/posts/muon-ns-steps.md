@@ -112,6 +112,7 @@ them lowers these shares by about 0.4 points.)
 
 <div id="ns-filters" style="width:100%;min-height:420px" role="img" aria-label="Singular-value filters: output singular value versus input normalized singular value on a log axis from 1e-5 to 1, for Newton-Schulz with 1, 3 and 5 steps (solid) and the matching damped polar update (dashed), plus exact polar at 1."></div>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script src="/js/chart-theme.js"></script>
 
 *What each update does to one singular value of the normalized momentum.
 Solid: NS with q steps. Dashed: damped polar with ε = ℓ_q⁻². Hover for values.*
@@ -174,19 +175,23 @@ Plainly:
 
 <script>
 (function () {
-  var NS = '#0072B2', DAMP = '#E69F00', POLAR = '#009E73', ADAM = '#999999';
-  var QC = {'1': '#CC79A7', '3': '#D55E00', '5': '#0072B2'};
-  var LONG = {ns3: ['NS, 3 steps', '#D55E00', 'solid'], ns5: ['NS, 5 steps', NS, 'solid'],
-    polar: ['exact polar', POLAR, 'solid'], damped5: ['damped polar, ε = ℓ₅⁻²', DAMP, 'dash']};
+  // Chart colors are the design tokens (see DESIGN.md, Charts). One color per entity across
+  // all three charts: NS 5 steps --chart-1, damped polar --chart-2, exact polar --chart-3,
+  // NS 3 steps --chart-4, NS 1 step --chart-5, AdamW --chart-ref.
+  var NS, DAMP, POLAR, ADAM, QC, LONG;
   function theme() {
-    var cs = getComputedStyle(document.documentElement);
-    return {fg: cs.getPropertyValue('--fg').trim(), muted: cs.getPropertyValue('--muted').trim(), grid: cs.getPropertyValue('--line').trim()};
+    var t = mnChart.theme(), c = t.series;
+    NS = c[0]; DAMP = c[1]; POLAR = c[2]; ADAM = t.ref;
+    QC = {'1': c[4], '3': c[3], '5': c[0]};
+    LONG = {ns3: ['NS, 3 steps', c[3], 'solid'], ns5: ['NS, 5 steps', NS, 'solid'],
+      polar: ['exact polar', POLAR, 'solid'], damped5: ['damped polar, ε = ℓ₅⁻²', DAMP, 'dash']};
+    return t;
   }
-  function axis(t, extra) { return Object.assign({gridcolor: t.grid, linecolor: t.muted, zerolinecolor: t.muted, tickfont: {color: t.muted}}, extra); }
+  function axis(t, extra) { return mnChart.axis(t, extra); }
   function title(t, s) { return {text: s, font: {color: t.muted}, standoff: 6}; }
   function base(t, narrow, h, b) {
     return {height: h, paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', hovermode: 'closest',
-      font: {family: 'Inter, system-ui, sans-serif', color: t.fg, size: 12}, annotations: [], shapes: [],
+      font: {family: t.font, color: t.fg, size: 12}, hoverlabel: mnChart.layout(t).hoverlabel, annotations: [], shapes: [],
       margin: {l: 56, r: 10, t: 34, b: b},
       legend: {orientation: 'h', x: 0, y: narrow ? -0.2 : -0.22, yanchor: 'top', font: {color: t.fg}}};
   }
@@ -208,7 +213,7 @@ Plainly:
       tr.push({x: d.s, y: d.damped[q], mode: 'lines', name: 'damped, ε = ℓ' + '₁₃₅'['135'.indexOf(q)] + '⁻²', line: {color: QC[q], width: 2, dash: 'dash'},
         hovertemplate: 'in %{x:.2e} → out %{y:.3f}<extra>damped polar, q=' + q + '</extra>'});
     });
-    Plotly.react(el, tr, lay, {responsive: true, displayModeBar: false});
+    Plotly.react(el, tr, lay, mnChart.config);
   }
   var ORDER = ['1', '2', '3', '5', '8', 'exact'];
   function drawFinal(d) {
@@ -231,7 +236,7 @@ Plainly:
     series('Newton-Schulz', NS, ['ns1', 'ns2', 'ns3', 'ns5', 'ns8'], ['1', '2', '3', '5', '8']);
     series('damped polar, ε = ℓ_q⁻²', DAMP, ['damped1', 'damped3', 'damped5'], ['1', '3', '5']);
     series('exact polar (SVD)', POLAR, ['polar'], ['exact']);
-    Plotly.react(el, tr, lay, {responsive: true, displayModeBar: false});
+    Plotly.react(el, tr, lay, mnChart.config);
   }
   function drawLong(d) {
     var el = document.getElementById('ns-long'), t = theme(), narrow = el.clientWidth < 560, tr = [];
@@ -246,14 +251,14 @@ Plainly:
       tr.push({x: step, y: mean, mode: 'lines', name: LONG[a][0], line: {color: LONG[a][1], width: 2.2, dash: LONG[a][2]},
         hovertemplate: '%{y:.3f} nats<extra>' + LONG[a][0] + '</extra>'});
     });
-    Plotly.react(el, tr, lay, {responsive: true, displayModeBar: false});
+    Plotly.react(el, tr, lay, mnChart.config);
   }
   function load(u) { return fetch(u).then(function (r) { return r.json(); }); }
   function go() {
     Promise.all([load('/lab/muon-ns-steps/filters.json'), load('/lab/muon-ns-steps/final-loss.json'), load('/lab/muon-ns-steps/long-curves.json')]).then(function (v) {
       function all() { drawFilters(v[0]); drawFinal(v[1]); drawLong(v[2]); }
       all();
-      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', all);
+      mnChart.onThemeChange(all);
       var el = document.getElementById('ns-final'), narrow = el.clientWidth < 560;
       window.addEventListener('resize', function () { if ((el.clientWidth < 560) !== narrow) { narrow = !narrow; all(); } });
     });
