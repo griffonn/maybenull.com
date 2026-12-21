@@ -63,6 +63,7 @@ import Base from '../layouts/Base.astro';
       <label class="inline">opacity <input id="opacity" type="range" min="0" max="1" step="0.05" value="0.85" /></label>
       <label class="inline"><input id="wire" type="checkbox" /> wireframe</label>
       <label class="inline"><input id="landmarks" type="checkbox" checked /> box and landmarks</label>
+      <label class="inline"><input id="refined" type="checkbox" checked /> lined up with landmarks</label>
       <button id="auto" disabled>find the face again</button>
     </div>
     <p id="times" class="note mono"></p>
@@ -79,6 +80,18 @@ import Base from '../layouts/Base.astro';
         border of the photo.
       </p>
     </details>
+  </section>
+
+  <section id="more" class="step" hidden>
+    <h2>3. more photos of the same person</h2>
+    <p class="note">Add other photos of the same person. One face shape is fitted to all of them together, which is steadier than any single photo; each photo keeps its own expression and pose. Up to 8 photos.</p>
+    <div class="row">
+      <button id="add-more">Add photos of the same person</button>
+      <button id="dl-face" disabled>face shape (.obj)</button>
+    </div>
+    <input id="more-files" type="file" accept="image/*" multiple hidden />
+    <div id="thumbs" class="thumbs"></div>
+    <p id="more-status" class="status" aria-live="polite"></p>
   </section>
 
   <h2>notes</h2>
@@ -116,6 +129,16 @@ import Base from '../layouts/Base.astro';
     </li>
     <li>
       Each model looks for one face. For a group photo, drag a box around the face you want.
+    </li>
+    <li>
+      Lining up: GMR's first guess is close but not exact. The page then adjusts the mesh so its
+      projection matches the 729 face landmarks, using the same objective as Google's fitter in
+      the GNM repository, minus its collision terms. The mesh stays a GNM head throughout.
+    </li>
+    <li>
+      Several photos: the page fits one face shape to all the photos at once, so the shape is
+      shared, while each photo keeps its own expression and head pose. Two or three photos of the
+      same person from different angles pin down the face better than one photo.
     </li>
     <li>
       Per the model cards, face recognition, surveillance and medical use are out of scope.
@@ -226,5 +249,35 @@ import Base from '../layouts/Base.astro';
   summary { cursor: pointer; color: var(--muted); font-size: 0.92rem; }
   #crop { display: block; margin-top: 12px; border-radius: 6px; width: 252px; height: 252px; }
   .notes { padding-left: 20px; }
+  .thumbs { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+  :global(.thumb) { position: relative; }
+  :global(.thumb .show) {
+    display: block;
+    padding: 2px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+  }
+  :global(.thumb .show img) { display: block; height: 64px; width: auto; border-radius: 4px; }
+  :global(.thumb[aria-current='true'] .show) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  :global(.thumb .show:disabled) { opacity: 0.45; cursor: default; }
+  :global(.thumb .remove) {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    line-height: 1;
+    font-size: 14px;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--fg);
+    cursor: pointer;
+  }
+  :global(.thumb .remove:hover:not(:disabled)) { border-color: var(--accent); }
+  :global(.thumb .remove:disabled) { opacity: 0.45; cursor: default; }
   .notes li { margin-bottom: 10px; font-size: 0.98rem; }
 </style>
