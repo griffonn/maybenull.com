@@ -118,20 +118,22 @@ The paper's numbers at N=100, for reference: pairwise 13.9, MSE 22.6.
 
 <div id="pw-mae" style="width:100%;min-height:460px" role="img" aria-label="Test MAE in years versus number of labeled training images (100, 300, 1000) for pairwise, standardized MSE, L1, raw-age MSE, ridge regression on pixels and a constant training-mean predictor, with the paper's reported MSE baseline of 22.6 marked."></div>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script src="/js/chart-theme.js"></script>
 <script>
 (function () {
-  var C = {pair: '#d1495b', mse: '#2e86ab', l1: '#66a182', mse_raw: '#7b5ea7', ridge_pixels: '#edae49', const_train_mean: '#999999'};
+  // Chart colors are the design tokens --chart-1… in order, and --chart-ref for the constant baseline.
+  var C = {};
+  function setColors(t) {
+    C = {pair: t.series[0], mse: t.series[1], l1: t.series[2], mse_raw: t.series[3], ridge_pixels: t.series[4], const_train_mean: t.ref};
+  }
   var L = {pair: 'pairwise CE + entropy decode (paper)', mse: 'pointwise MSE, standardized target',
     l1: 'pointwise L1, standardized target', mse_raw: 'pointwise MSE, raw age', ridge_pixels: 'ridge regression on raw pixels',
     const_train_mean: 'constant: training-set mean'};
-  function theme() {
-    var cs = getComputedStyle(document.documentElement);
-    return {fg: cs.getPropertyValue('--fg').trim(), muted: cs.getPropertyValue('--muted').trim(), grid: cs.getPropertyValue('--line').trim()};
-  }
-  function axis(t, extra) { return Object.assign({gridcolor: t.grid, linecolor: t.muted, zerolinecolor: t.muted, tickfont: {color: t.muted}}, extra); }
+  function theme() { var t = mnChart.theme(); setColors(t); return t; }
+  function axis(t, extra) { return mnChart.axis(t, extra); }
   function base(t, narrow, h) {
     return {height: h, paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', hovermode: 'closest',
-      font: {family: getComputedStyle(document.documentElement).getPropertyValue('--sans').trim() || 'system-ui, sans-serif', color: t.fg, size: 12}, annotations: [], shapes: [],
+      font: {family: t.font, color: t.fg, size: 12}, hoverlabel: mnChart.layout(t).hoverlabel, annotations: [], shapes: [],
       legend: {orientation: 'h', x: 0, y: narrow ? -0.16 : -0.2, yanchor: 'top', font: {color: t.fg}}};
   }
   function drawMae(d) {
@@ -156,7 +158,7 @@ The paper's numbers at N=100, for reference: pairwise 13.9, MSE 22.6.
         hovertemplate: dashed ? 'N = %{x}<br>MAE %{y:.1f} years<extra>' + L[a] + '</extra>'
           : 'N = %{x}<br>MAE %{y:.1f} years (mean of %{customdata[2]})<br>range %{customdata[0]:.1f}–%{customdata[1]:.1f}<extra>' + L[a] + '</extra>'});
     });
-    Plotly.react(el, traces, lay, {responsive: true, displayModeBar: false});
+    Plotly.react(el, traces, lay, mnChart.config);
   }
   function drawScatter(d) {
     var el = document.getElementById('pw-scatter'), t = theme(), narrow = el.clientWidth < 560, traces = [];
@@ -177,14 +179,14 @@ The paper's numbers at N=100, for reference: pairwise 13.9, MSE 22.6.
         marker: {color: C[p[0]], size: 6, opacity: 0.7},
         hovertemplate: 'true %{x:.0f}, predicted %{y:.1f}<extra>' + p[1] + '</extra>'});
     });
-    Plotly.react(el, traces, lay, {responsive: true, displayModeBar: false});
+    Plotly.react(el, traces, lay, mnChart.config);
   }
   function load(url) { return fetch(url).then(function (r) { return r.json(); }); }
   function go() {
     Promise.all([load('/lab/pairwise-age-baseline/mae-vs-n.json'), load('/lab/pairwise-age-baseline/scatter-n100.json')]).then(function (v) {
       function all() { drawMae(v[0]); drawScatter(v[1]); }
       all();
-      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', all);
+      mnChart.onThemeChange(all);
       var el = document.getElementById('pw-mae'), narrow = el.clientWidth < 560;
       window.addEventListener('resize', function () { if ((el.clientWidth < 560) !== narrow) { narrow = !narrow; all(); } });
     });

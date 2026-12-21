@@ -239,14 +239,15 @@ a.button.primary:hover { color: var(--on-accent); }
 .prose img { border-radius: var(--radius-md); }
 
 /*
- * A chart is a <div role="img" aria-label="…">. The italic paragraph right
- * after it (a script tag may sit between) is its caption. Use .caption to
- * mark one explicitly.
+ * A chart is a <div role="img" aria-label="…">. An all-italic paragraph right
+ * after a chart, a table or a script tag is a caption. Use .caption to mark
+ * one explicitly.
  */
 .prose [role='img'] { margin: var(--space-8) 0 var(--space-2); }
 .caption,
 .prose [role='img'] + p:has(> em:only-child),
-.prose [role='img'] + script + p:has(> em:only-child) {
+.prose script + p:has(> em:only-child),
+.prose table + p:has(> em:only-child) {
   font-size: var(--text-sm);
   color: var(--muted);
   margin-bottom: var(--space-8);

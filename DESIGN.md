@@ -88,6 +88,19 @@ meanings. Status color is **always paired with a word** ("Error:", "Caveat.",
 "fails"), never color alone. Errors are `--danger`, not `--accent`: the accent is
 the brand, not an alarm.
 
+### Over photos and 3D views
+
+| Token | Value | Use |
+|---|---|---|
+| `--on-photo` | `#fb923c` | the main face box, landmarks, wireframes drawn over a photo |
+| `--on-photo-quiet` | `#ffffffcc` | secondary boxes over a photo |
+| `--mesh` | `#dcd6cc` | clay color of a 3D head mesh |
+
+Same value in both modes, because their background is the image, not the page.
+JS reads them with `getComputedStyle(document.documentElement).getPropertyValue(…)`
+(see `src/gmr/viewer.js`). Light colors in a three.js scene and fills used only for
+image processing (padding a crop with black) are not design colors and stay in code.
+
 ### Charts
 
 Eight categorical slots, validated together for colorblind safety (protan/deutan
@@ -109,21 +122,23 @@ background, in both modes:
 Rules:
 
 - Assign slots **in order** (1, 2, 3…), never cycled. Color follows the entity: if
-  a filter hides a series, the others keep their colors.
+  a filter hides a series, the others keep their colors, and an entity keeps its
+  color across all the charts of a post (in the Muon post, Newton-Schulz is
+  always `--chart-1`). The post's main subject gets `--chart-1`.
 - **Scatter plots and small multiples: at most 3 series** (only slots 1–3 pass the
   all-pairs check). Past that, facet or fold into "other".
 - More than 8 series is a different chart.
 - `--chart-ref` is for baselines and reference lines ("AdamW", "chance"), drawn dashed.
 - One y-axis per chart. Two measures → two charts.
-- Ordered categories (step counts, sizes) use one hue at several lightness levels,
-  not different hues.
+- Ordered categories (step counts, sizes) may use one hue at several lightness
+  levels instead of different hues, when the order matters more than telling
+  them apart.
 - To change a slot, re-run the validator from the dataviz skill
   (`validate_palette.js "<8 hexes>" --mode light --surface "#faf9f6"`, and the same
   for dark on `#141413`) and keep only passing orders.
 
-Posts published before the design system (CAFS, pairwise, Muon) use the
-Okabe-Ito palette directly. That palette is also colorblind-safe; leave those posts
-alone and use the tokens for new ones.
+Every post chart reads these through `mnChart.theme().series` (§7); none hard-codes
+a color.
 
 ## 3. Type
 
@@ -203,7 +218,7 @@ writing new CSS.
 | Tag | `<span class="tag" data-kind="info">WebGPU</span>` | tiny mono label |
 | Dialog | `<dialog>` | `--raised`, overlay shadow, dim backdrop |
 | Notes list | `<ul class="notes">` | the "notes" section at the end of a tool page |
-| Caption | `<p class="caption">`, or an all-italic paragraph right after a chart in a post | |
+| Caption | `<p class="caption">`, or in a post an all-italic paragraph right after a chart, a table or a `<script>` | |
 
 `hidden` always hides, whatever a component's `display` is.
 
@@ -227,8 +242,8 @@ and "credits" (a `note` paragraph with licenses).
 ## 7. Charts in posts
 
 Interactive Plotly charts, data in `public/lab/<post>/*.json`. The chart div,
-then its caption (the all-italic paragraph directly after the div is styled as
-one), then Plotly, the theme helper and the chart script:
+then its caption (an all-italic paragraph directly after the div, a table or a
+script tag is styled as one), then Plotly, the theme helper and the chart script:
 
 ```html
 <div id="my-chart" style="width:100%;min-height:420px" role="img" aria-label="What the chart shows, in a sentence."></div>

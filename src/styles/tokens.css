@@ -54,6 +54,11 @@
   --chart-8: #d8473f;       /* red */
   --chart-ref: #8f8d87;     /* baselines, reference lines ("AdamW", "chance") */
 
+  /* ---------- Color: over photos and 3D views (same in both modes: the image is the background) ---------- */
+  --on-photo: #fb923c;        /* the main face box, landmarks, wireframe: bright ember */
+  --on-photo-quiet: #ffffffcc; /* other face boxes */
+  --mesh: #dcd6cc;            /* clay color of a 3D head mesh */
+
   /* ---------- Color: code (Shiki css-variables theme) ---------- */
   --astro-code-foreground: var(--fg);
   --astro-code-background: var(--surface);

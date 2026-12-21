@@ -112,27 +112,28 @@ N = 10M unless noted.
 
 <div id="cafs-ns" style="width:100%;min-height:460px" role="img" aria-label="Nanoseconds per element versus distinct values K, uniform keys, N = 10M, for CAFS, a hash-map count, pdqsort and ska_sort, in two panels: uint64 and int32 keys."></div>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script src="/js/chart-theme.js"></script>
 <script>
 (function () {
   var NAME = {cafs: 'CAFS', count_ankerl: 'hash-map count (ankerl)', pdqsort: 'pdqsort', ska_sort: 'ska_sort (radix)'};
-  var COL = {cafs: '#2a78d6', count_ankerl: '#eb6834', pdqsort: '#1baf7a', ska_sort: '#eda100',
-             uniform: '#6250d6', zipf: '#e87ba4', runs: '#1baf7a'};
-  var DNAME = {uniform: 'uniform', zipf: 'zipf', runs: 'clustered runs'};
-  function theme() {
-    var cs = getComputedStyle(document.documentElement);
-    return {fg: cs.getPropertyValue('--fg').trim(), muted: cs.getPropertyValue('--muted').trim(),
-            grid: cs.getPropertyValue('--line').trim()};
+  // Chart colors are the design tokens --chart-1… in order (see DESIGN.md, Charts).
+  function colors(t) {
+    return {cafs: t.series[0], count_ankerl: t.series[1], pdqsort: t.series[2], ska_sort: t.series[3],
+            uniform: t.series[0], zipf: t.series[1], runs: t.series[2]};
   }
+  var DNAME = {uniform: 'uniform', zipf: 'zipf', runs: 'clustered runs'};
+  function theme() { return mnChart.theme(); }
   function base(t, el, nPanels, ytitle, ytype) {
     var narrow = el.clientWidth < 560;
     var lay = {height: narrow ? 760 : 460, paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)',
-      font: {family: getComputedStyle(document.documentElement).getPropertyValue('--sans').trim() || 'system-ui, sans-serif', color: t.fg, size: 12},
+      font: {family: t.font, color: t.fg, size: 12},
+      hoverlabel: mnChart.layout(t).hoverlabel,
       margin: {l: 56, r: 10, t: 28, b: narrow ? 150 : 110}, hovermode: 'closest', annotations: [],
       grid: narrow ? {rows: nPanels, columns: 1, pattern: 'independent', ygap: 0.28} : {rows: 1, columns: nPanels, pattern: 'independent', xgap: 0.08},
       legend: {orientation: 'h', x: 0, y: narrow ? -0.12 : -0.22, yanchor: 'top', font: {color: t.fg}}};
     for (var i = 1; i <= nPanels; i++) {
       var s = i === 1 ? '' : String(i);
-      var ax = {gridcolor: t.grid, linecolor: t.muted, zerolinecolor: t.muted, tickfont: {color: t.muted}};
+      var ax = mnChart.axis(t);
       lay['xaxis' + s] = Object.assign({type: 'log', title: {text: 'distinct values K', font: {color: t.muted}, standoff: 6},
         dtick: 1}, ax);
       lay['yaxis' + s] = Object.assign({type: ytype || 'linear', matches: i === 1 ? undefined : 'y', title: (i === 1 || narrow) ? {text: ytitle, font: {color: t.muted}} : undefined}, ax);
@@ -153,12 +154,12 @@ N = 10M unless noted.
       lay['yaxis' + s].tickvals = [2, 5, 10, 20, 50]; lay['yaxis' + s].ticktext = ['2', '5', '10', '20', '50'];
       Object.keys(NAME).forEach(function (a) {
         traces.push({x: p.K, y: p.series[a].median, xaxis: 'x' + s, yaxis: 'y' + s, name: NAME[a], legendgroup: a,
-          showlegend: i === 0, mode: 'lines+markers', line: {color: COL[a], width: 2.5}, marker: {size: 6},
+          showlegend: i === 0, mode: 'lines+markers', line: {color: colors(t)[a], width: 2.5}, marker: {size: 6},
           customdata: p.series[a].min.map(function (v, j) { return [v, p.series[a].max[j]]; }),
           hovertemplate: 'K = %{x}<br>%{y:.2f} ns/element (median)<br>range %{customdata[0]:.2f}–%{customdata[1]:.2f}<extra>' + NAME[a] + '</extra>'});
       });
     });
-    Plotly.react(el, traces, lay, {responsive: true, displayModeBar: false});
+    Plotly.react(el, traces, lay, mnChart.config);
   }
   function drawRatio(d) {
     var el = document.getElementById('cafs-ratio'), t = theme(), traces = [];
@@ -168,21 +169,21 @@ N = 10M unless noted.
       panelTitle(lay, i + 1, p.title, t);
       lay['yaxis' + s].tickvals = [0.25, 0.5, 1, 2, 4]; lay['yaxis' + s].ticktext = ['0.25×', '0.5×', '1×', '2×', '4×'];
       lay['shapes'] = (lay['shapes'] || []).concat([{type: 'line', xref: 'x' + s + ' domain', x0: 0, x1: 1, yref: 'y' + s, y0: 1, y1: 1,
-        line: {color: t.muted, width: 1, dash: 'dash'}}]);
+        line: {color: t.ref, width: 1.5, dash: 'dash'}}]);
       Object.keys(p.series).forEach(function (dist) {
         traces.push({x: p.series[dist].K, y: p.series[dist].ratio, xaxis: 'x' + s, yaxis: 'y' + s, name: DNAME[dist],
-          legendgroup: dist, showlegend: i === 0, mode: 'lines+markers', line: {color: COL[dist], width: 2.5}, marker: {size: 6},
+          legendgroup: dist, showlegend: i === 0, mode: 'lines+markers', line: {color: colors(t)[dist], width: 2.5}, marker: {size: 6},
           hovertemplate: 'K = %{x}<br>CAFS takes %{y:.2f}× the hash-map count time<extra>' + DNAME[dist] + '</extra>'});
       });
     });
-    Plotly.react(el, traces, lay, {responsive: true, displayModeBar: false});
+    Plotly.react(el, traces, lay, mnChart.config);
   }
   function load(url) { return fetch(url).then(function (r) { return r.json(); }); }
   function go() {
     Promise.all([load('/lab/cafs-is-counting/ns-per-element.json'), load('/lab/cafs-is-counting/cafs-vs-count.json')]).then(function (v) {
       function all() { drawNs(v[0]); drawRatio(v[1]); }
       all();
-      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', all);
+      mnChart.onThemeChange(all);
       var el = document.getElementById('cafs-ns'), narrow = el.clientWidth < 560;
       window.addEventListener('resize', function () { if ((el.clientWidth < 560) !== narrow) { narrow = !narrow; all(); } });
     });

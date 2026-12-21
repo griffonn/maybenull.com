@@ -4,8 +4,14 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
+// Design tokens (src/styles/tokens.css) for marks drawn over the photo and the mesh.
+function token(name, fallback) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+}
+
 export class MeshViewer {
   constructor(stage) {
+    this.onPhoto = token('--on-photo', '#fb923c');
     this.stage = stage;
     this.photo = document.createElement('canvas');
     this.photo.className = 'photo';
@@ -21,14 +27,14 @@ export class MeshViewer {
     this.scene.add(this.light, this.light.target);
 
     this.material = new THREE.MeshStandardMaterial({
-      color: 0xdcd6cc,
+      color: token('--mesh', '#dcd6cc'),
       roughness: 0.65,
       metalness: 0,
       polygonOffset: true,
       polygonOffsetFactor: 1,
       polygonOffsetUnits: 1,
     });
-    this.wireMaterial = new THREE.MeshBasicMaterial({ color: 0xfb923c, wireframe: true, transparent: true, opacity: 0.35 });
+    this.wireMaterial = new THREE.MeshBasicMaterial({ color: this.onPhoto, wireframe: true, transparent: true, opacity: 0.35 });
     this.mesh = null;
     this.wire = null;
 
@@ -75,18 +81,20 @@ export class MeshViewer {
     const d = this.detection;
     if (!d || !this.showLandmarks || this.mode !== 'overlay') return;
     const unit = Math.max(w, h) / 600;
-    ctx.strokeStyle = '#fb923c';
+    ctx.strokeStyle = this.onPhoto;
     ctx.lineWidth = 1.5 * unit;
     ctx.setLineDash([6 * unit, 4 * unit]);
     ctx.strokeRect(d.box.x, d.box.y, d.box.w, d.box.h);
     ctx.setLineDash([]);
-    ctx.fillStyle = 'rgba(251, 146, 60, 0.9)';
+    ctx.fillStyle = this.onPhoto;
+    ctx.globalAlpha = 0.9;
     const r = 1.1 * unit;
     for (let i = 0; i < d.landmarks.length; i += 2) {
       ctx.beginPath();
       ctx.arc(d.landmarks[i], d.landmarks[i + 1], r, 0, 2 * Math.PI);
       ctx.fill();
     }
+    ctx.globalAlpha = 1;
   }
 
   clearMesh() {

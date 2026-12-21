@@ -59,8 +59,8 @@ the **Fontsource** provider:
 - Variable files: one file per subset covers every weight.
 
 Side effect: the self-hosted family gets a hashed name (`Inter-96e8…`). Chart
-code must read the family from `--sans` instead of writing `'Inter'`. The three
-existing posts were updated to do so.
+code must read the family from `--sans` instead of writing `'Inter'`; the chart
+helper does that.
 
 Considered and not taken: a serif for long-form posts (e.g. Source Serif,
 Newsreader). It would add warmth, but the posts are technical and dense with
@@ -105,4 +105,9 @@ listen for the attribute too.
   tables scroll.
 - Captions under post charts are small and muted.
 - Errors use `--danger` and warnings `--warning` instead of the accent.
+- The three data posts (CAFS, pairwise, Muon) had three different hand-picked
+  palettes. Their charts now use the chart tokens and `mnChart`, with one color per
+  entity within each post.
+- Face boxes, landmarks, wireframes and the head mesh in /faces/ and /gmr/ use the
+  `--on-photo` and `--mesh` tokens.
 - Native controls and scrollbars follow dark mode (`color-scheme: light dark`).
