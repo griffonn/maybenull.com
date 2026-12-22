@@ -3,6 +3,7 @@ title: "Muon's Newton-Schulz steps, counted"
 description: A new paper models Muon's Newton-Schulz steps as a damped polar update that can beat exact orthogonalization. On a small char-level GPT, 5 and 8 steps and an exact SVD tie within seed noise, 3 steps trail by under 0.01 nats, and the damped model tracks NS within about 0.008 nats, but damping an exact SVD didn't beat it.
 date: 2026-10-24
 draft: false
+landmark: steps
 ---
 
 Muon, the optimizer, orthogonalizes every weight update with five iterations

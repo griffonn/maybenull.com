@@ -116,6 +116,26 @@
   --shadow-overlay: 0 1px 2px rgb(28 28 26 / 0.06), 0 12px 32px rgb(28 28 26 / 0.12);
   --backdrop: rgb(20 20 19 / 0.6);
 
+  /* ---------- Plaza mode: the 3D set (DESIGN.md §12). Not used on paper. ---------- */
+  --ground: #ffd02e;        /* the page around the slabs: sunlit yellow */
+  --ground-shadow: #d99a00; /* shadows on it, in CSS and in the 3D scene */
+  --ground-muted: #5c4700;  /* secondary text straight on the ground. 6.1:1 */
+  --edge-front: #ff7fae;    /* front edge of a slab */
+  --edge-side: #d94f86;     /* right edge of a slab, away from the sun */
+  --edge-ink: #1c1c1a;      /* edge of plain buttons and controls */
+  --set-white: #fffaf0;
+  --set-pink: #ff86b3;
+  --set-blue: #2f5fe6;
+  --set-mint: #4fd1a5;
+  --set-lilac: #b196f7;
+  --set-yellow: #ffc21a;
+  --set-ember: #ff5a1f;     /* the accent in 3D: the "?" and its ball, nothing else */
+  --set-sun: #fff6e0;
+  --set-sky: #ffffff;       /* fill light from above */
+  --set-bounce: #e9a6c8;    /* fill light from below */
+  --edge: 12px;             /* how thick a slab is */
+  --edge-sm: 4px;           /* how thick a button is */
+
   /* ---------- Focus ---------- */
   --focus-ring: 2px solid var(--accent);
   --focus-offset: 2px;
@@ -175,5 +195,22 @@
 
     --shadow-overlay: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.5);
     --backdrop: rgb(0 0 0 / 0.65);
+
+    --ground: #2a1f6b;
+    --ground-shadow: #180f47;
+    --ground-muted: #b9b0ee;
+    --edge-front: #e0588f;
+    --edge-side: #97315c;
+    --edge-ink: #6f6b62;
+    --set-white: #efe9ff;
+    --set-pink: #ff6fa6;
+    --set-blue: #4b78ff;
+    --set-mint: #37c79a;
+    --set-lilac: #a184ff;
+    --set-yellow: #ffbe2e;
+    --set-ember: #ff7a2e;
+    --set-sun: #dfe4ff;
+    --set-sky: #b9b4ff;
+    --set-bounce: #7a4bd0;
   }
 }

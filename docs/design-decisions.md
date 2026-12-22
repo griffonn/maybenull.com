@@ -111,3 +111,19 @@ listen for the attribute too.
 - Face boxes, landmarks, wireframes and the head mesh in /faces/ and /gmr/ use the
   `--on-photo` and `--mesh` tokens.
 - Native controls and scrollbars follow dark mode (`color-scheme: light dark`).
+
+## Plaza mode: a second look, off by default
+
+A bright postmodern 3D version of the site, added as a mode instead of a replacement.
+
+- **A mode, not a redesign.** The paper look suits long technical posts, and nobody
+  should download a 3D engine to read one. three.js (already used by `/gmr/`) loads only
+  after a reader turns the mode on.
+- **An attribute on `<html>`**, not separate pages: same markup, same URLs, and one
+  scoped stylesheet that can't leak into paper mode.
+- **An axonometric camera** (no vanishing point) because it's how postmodern architects
+  drew, and because flat CSS slabs can match it exactly.
+- **Landmarks in code**, not image files: they follow light and dark mode, and a new
+  post gets one without anyone rendering a picture.
+- **Small pictures are drawn once**, then the WebGL context is released, so `/gmr/` has
+  the GPU to itself.

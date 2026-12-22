@@ -5,7 +5,7 @@ Source for [maybenull.com](https://maybenull.com), built with [Astro](https://as
 ## Writing a post
 
 1. Copy `src/content/posts/hello-world.md` to a new file. The file name becomes the URL: `my-post.md` → `/posts/my-post/`.
-2. Edit the title, date and text.
+2. Edit the title, date and text. `landmark:` picks the post's little building in plaza mode (names in `src/set/names.js`); leave it out to get a spare one.
 3. Set `draft: false` and push. The site redeploys in a minute or two.
 
 ## Running it locally
@@ -23,6 +23,7 @@ npm run build    # production build into dist/
 - `src/layouts/Base.astro`: shared HTML head, header and footer; loads the design system's CSS.
 - `DESIGN.md`: the design system (colors, type, spacing, components, charts, voice). Read it before changing how anything looks. `docs/design-decisions.md` says why it's built that way.
 - `src/styles/`: `tokens.css` (design tokens), `base.css` (element defaults), `components.css` (shared classes).
+- `src/styles/plaza.css` and `src/set/`: plaza mode, the optional 3D look (three.js, loaded only when it's on). `src/set/glyphs.json` holds the wordmark's letter shapes, made by `scripts/set/make_glyphs.py`.
 - `src/components/`: `Wordmark` and `Callout`.
 - `src/pages/design.astro`: `/design/`, the living style guide (not indexed by search engines).
 - `public/js/chart-theme.js`: Plotly theme for post charts, read from the design tokens.

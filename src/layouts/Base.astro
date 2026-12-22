@@ -3,18 +3,23 @@ import { Font } from 'astro:assets';
 import '../styles/tokens.css';
 import '../styles/base.css';
 import '../styles/components.css';
+import '../styles/plaza.css';
+import type { Landmark } from '../set/names.js';
 
 interface Props {
   title?: string;
   description?: string;
   /** Keep the page out of search results (e.g. the /design/ style guide). */
   noindex?: boolean;
+  /** The small building at the top of the page in plaza mode. */
+  landmark?: Landmark;
 }
 
 const {
   title,
   description = "Nora Nilsson's corner of the internet. Value may be null.",
   noindex = false,
+  landmark,
 } = Astro.props;
 
 const pageTitle = title ? `${title} · maybenull` : 'maybenull';
@@ -27,6 +32,12 @@ const isHome = Astro.url.pathname === '/';
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline>
+      // Before first paint, so the page doesn't flash in the wrong mode. See src/set/mode.js.
+      try {
+        if (localStorage.getItem('mn-mode') === 'plaza') document.documentElement.dataset.mode = 'plaza';
+      } catch {}
+    </script>
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex" />}
@@ -42,20 +53,27 @@ const isHome = Astro.url.pathname === '/';
   </head>
   <body>
     <main>
-      {
-        !isHome && (
-          <header class="site-header">
+      <header class:list={['site-header', isHome && 'home']}>
+        {
+          !isHome && (
             <a class="site-mark" href="/">
               maybe<span class="punct">?</span>null
             </a>
-          </header>
-        )
-      }
-      <slot />
+          )
+        }
+        <button class="link mode-toggle" data-mode-toggle hidden>plaza mode</button>
+      </header>
+      {landmark && <canvas class="set-landmark" data-landmark={landmark} aria-hidden="true" />}
+      <div class={isHome ? undefined : 'sheet'}>
+        <slot />
+      </div>
       <footer class="site-footer">
         {!isHome && <a href="/">home</a>}
         <span class="meta">value may be null</span>
       </footer>
     </main>
+    <script>
+      import '../set/mode.js';
+    </script>
   </body>
 </html>

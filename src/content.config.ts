@@ -1,6 +1,7 @@
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
+import { LANDMARKS } from './set/names.js';
 
 const posts = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/posts' }),
@@ -9,6 +10,8 @@ const posts = defineCollection({
     description: z.string().optional(),
     date: z.coerce.date(),
     draft: z.boolean().default(false),
+    /** The post's building in plaza mode. Left out, it gets a spare one. */
+    landmark: z.enum(LANDMARKS).optional(),
   }),
 });
 

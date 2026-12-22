@@ -2,6 +2,7 @@
 import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import Wordmark from '../components/Wordmark.astro';
+import { landmarkFor } from '../set/names.js';
 
 const posts = (await getCollection('posts', ({ data }) => !data.draft)).sort(
   (a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
@@ -11,44 +12,58 @@ const fmt = (d: Date) => d.toISOString().slice(0, 10);
 ---
 
 <Base>
-  <Wordmark before="maybe" punct="?" after="null" />
-  <p class="meta sig">Optional&lt;Nora&gt;</p>
-
-  <p>Hi, I'm Nora Nilsson. This is my corner of the internet.</p>
-  <p>
-    Whether there's anything here yet is, like most interesting values, not guaranteed.
-    Check back later and the result may be non-null.
-  </p>
-
-  <div class="panel readout">
-    <b>status:</b> still converging<br />
-    <b>epoch:</b> {posts.length}<br />
-    <b>loss:</b> NaN, probably fine <span class="cursor" aria-hidden="true"></span>
+  {/* Plaza mode only: src/set/stage.js draws the wordmark and a landmark per [data-set-item] here. */}
+  <div class="set-stage">
+    <canvas aria-hidden="true"></canvas>
+    <span class="set-label" aria-hidden="true" hidden></span>
   </div>
+  <Wordmark before="maybe" punct="?" after="null" />
 
-  <h2 class="index-heading">posts</h2>
-  {
-    posts.length === 0 ? (
-      <p class="meta">null</p>
-    ) : (
+  <div class="home">
+    <div class="home-intro">
+      <p class="meta sig">Optional&lt;Nora&gt;</p>
+
+      <p>Hi, I'm Nora Nilsson. This is my corner of the internet.</p>
+      <p>
+        Whether there's anything here yet is, like most interesting values, not guaranteed.
+        Check back later and the result may be non-null.
+      </p>
+
+      <div class="panel readout">
+        <b>status:</b> still converging<br />
+        <b>epoch:</b> {posts.length}<br />
+        <b>loss:</b> NaN, probably fine <span class="cursor" aria-hidden="true"></span>
+      </div>
+
+    </div>
+    <div class="home-index">
+      <h2 class="index-heading">posts</h2>
+      {
+        posts.length === 0 ? (
+          <p class="meta">null</p>
+        ) : (
+          <ul class="index-list">
+            {posts.map((post) => (
+              <li data-set-item={landmarkFor(post)}>
+                <canvas class="set-thumb" data-landmark={landmarkFor(post)} aria-hidden="true" />
+                <time class="meta" datetime={post.data.date.toISOString()}>{fmt(post.data.date)}</time>
+                <a href={`/posts/${post.id}/`}>{post.data.title}</a>
+              </li>
+            ))}
+          </ul>
+        )
+      }
+
+      <h2 class="index-heading">in your browser</h2>
       <ul class="index-list">
-        {posts.map((post) => (
-          <li>
-            <time class="meta" datetime={post.data.date.toISOString()}>{fmt(post.data.date)}</time>
-            <a href={`/posts/${post.id}/`}>{post.data.title}</a>
-          </li>
-        ))}
+        <li data-set-item="faces">
+          <canvas class="set-thumb" data-landmark="faces" aria-hidden="true"></canvas>
+          <span class="meta">/faces/</span>
+          <a href="/faces/">Group the photos in your WhatsApp chats by face</a>
+        </li>
       </ul>
-    )
-  }
-
-  <h2 class="index-heading">in your browser</h2>
-  <ul class="index-list">
-    <li>
-      <span class="meta">/faces/</span>
-      <a href="/faces/">Group the photos in your WhatsApp chats by face</a>
-    </li>
-  </ul>
+    </div>
+  </div>
 </Base>
 
 <style>

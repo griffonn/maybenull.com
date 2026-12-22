@@ -3,6 +3,7 @@ title: Why maybenull
 description: Object reference not set to an instance of an explanation.
 date: 2026-10-19
 draft: false
+landmark: void
 ---
 
 ```csharp

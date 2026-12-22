@@ -7,6 +7,7 @@ import { Code } from 'astro:components';
 import Base from '../layouts/Base.astro';
 import Wordmark from '../components/Wordmark.astro';
 import Callout from '../components/Callout.astro';
+import { LANDMARKS } from '../set/names.js';
 
 const groups: [string, [string, string][]][] = [
   ['paper and ink', [
@@ -25,6 +26,13 @@ const groups: [string, [string, string][]][] = [
   ['status', [
     ['--success', 'ok'], ['--success-soft', ''], ['--warning', 'careful'], ['--warning-soft', ''],
     ['--danger', 'error'], ['--danger-soft', ''],
+  ]],
+  ['plaza mode', [
+    ['--ground', 'the page around the slabs'], ['--ground-shadow', 'shadows on it'], ['--ground-muted', 'secondary text on it'],
+    ['--edge-front', 'front edge of a slab'], ['--edge-side', 'right edge, in shade'], ['--edge-ink', 'edge of plain buttons'],
+    ['--set-white', '3D set'], ['--set-pink', '3D set'], ['--set-blue', '3D set, panel edges'], ['--set-mint', '3D set'],
+    ['--set-lilac', '3D set'], ['--set-yellow', '3D set'], ['--set-ember', 'the 3D "?" and its ball only'],
+    ['--set-sun', 'light: sun'], ['--set-sky', 'light: from above'], ['--set-bounce', 'light: from below'],
   ]],
 ];
 const charts = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `--chart-${i}`);
@@ -52,7 +60,7 @@ const sample = `def ns(G, q):
     return X`;
 ---
 
-<Base title="Design system" description="The maybenull design system: tokens and components." noindex>
+<Base title="Design system" description="The maybenull design system: tokens and components." landmark="blocks" noindex>
   <Wordmark before="design" punct="/" after="system" />
   <p class="lede">
     Every color, type size and component on maybenull, drawn with the site's own CSS. Flip your
@@ -217,6 +225,23 @@ const sample = `def ns(G, q):
     <li><span class="meta">/faces/</span><a href="#">An in-browser tool</a></li>
   </ul>
 
+  <h2 class="index-heading">plaza mode</h2>
+  <p>
+    The optional 3D look, switched on at the top of any page. Every post and tool has a landmark;
+    a post picks one with <code>landmark:</code> in its frontmatter.
+  </p>
+  <p class="note landmarks-off">Switch to plaza mode to see the landmarks.</p>
+  <ul class="landmarks">
+    {
+      LANDMARKS.map((name) => (
+        <li>
+          <canvas class="set-thumb" data-landmark={name} aria-hidden="true" />
+          <code>{name}</code>
+        </li>
+      ))
+    }
+  </ul>
+
   <h2 class="index-heading">long-form</h2>
   <article class="prose">
     <h2>A post section</h2>
@@ -296,6 +321,10 @@ const sample = `def ns(G, q):
     place-items: center;
   }
   .radius code { font-size: var(--text-xs); background: none; }
+  .landmarks { list-style: none; padding: 0; display: none; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: var(--space-4); }
+  .landmarks li { display: grid; justify-items: center; gap: var(--space-1); }
+  :global([data-mode='plaza']) .landmarks { display: grid; }
+  :global([data-mode='plaza']) .landmarks-off { display: none; }
   @media (max-width: 34rem) {
     .swatches li { grid-template-columns: 2rem 1fr auto; }
     .swatches li > .hint:last-child { display: none; }

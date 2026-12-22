@@ -1,0 +1,205 @@
+/*
+ * Plaza mode: the optional 3D look. Every rule here is scoped to
+ * <html data-mode="plaza">, except the first block, which hides the mode's own
+ * markup on paper. Same tokens, type and components; what changes is that the
+ * page becomes a sunlit ground and everything on it gets a thickness.
+ *
+ * The sun is at the front left, in CSS as in the 3D scenes (src/set/): the front
+ * (bottom) edge of a slab is bright, the right edge is in shade.
+ */
+
+.set-stage, .set-label, .set-landmark, .set-thumb { display: none; }
+
+[data-mode='plaza'] {
+  background: var(--ground);
+  overflow-x: clip; /* on both: body's alone would move to the viewport and stop clipping */
+
+  /* position: the landmark hangs off the right side on phones, and this clips it. */
+  & body { background: var(--ground); padding-top: 0; overflow-x: clip; position: relative; }
+
+  /* ---------- Slabs: paper with an edge ---------- */
+
+  & :is(.sheet, .home-index, .panel, .callout) { position: relative; }
+  & :is(.sheet, .home-index, .panel, .callout)::before,
+  & :is(.sheet, .home-index, .panel, .callout)::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+  }
+  & :is(.sheet, .home-index, .panel, .callout)::before {
+    top: 100%;
+    left: 0;
+    width: 100%;
+    height: var(--edge);
+    background: var(--edge-front);
+    transform: skewX(45deg);
+    transform-origin: 0 0;
+  }
+  & :is(.sheet, .home-index, .panel, .callout)::after {
+    top: 0;
+    left: 100%;
+    width: var(--edge);
+    height: 100%;
+    background: var(--edge-side);
+    transform: skewY(45deg);
+    transform-origin: 0 0;
+  }
+
+  & :is(.sheet, .home-index) {
+    background: var(--bg);
+    padding: var(--space-12);
+    box-shadow: 30px 12px 0 var(--ground-shadow);
+  }
+  & main { max-width: calc(var(--measure) + 2 * var(--space-12)); }
+  & .sheet > :last-child { margin-bottom: 0; }
+
+  /* Panels are blue blocks lying on whatever is under them. */
+  & .panel {
+    border: 0;
+    border-radius: 0;
+    background: var(--raised);
+    --edge: 8px;
+    --edge-front: var(--set-blue);
+    --edge-side: color-mix(in srgb, var(--set-blue) 65%, #000);
+  }
+  & .callout {
+    border-left: 0;
+    border-radius: 0;
+    margin-right: var(--space-2);
+    margin-bottom: var(--space-8);
+    --edge: 6px;
+    --edge-front: var(--callout-ink);
+    --edge-side: color-mix(in srgb, var(--callout-ink) 70%, #000);
+  }
+  & :is(pre, .drop) { border-radius: 0; }
+
+  /* ---------- Buttons: keys that go down when pressed ---------- */
+
+  & :is(button:not(.link, .thumb), a.button) {
+    --key: var(--edge-ink);
+    background: var(--raised);
+    border-color: var(--key);
+    box-shadow: 1px 1px 0 var(--key), 2px 2px 0 var(--key), 3px 3px 0 var(--key), var(--edge-sm) var(--edge-sm) 0 var(--key);
+    transition: transform var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease),
+      background-color var(--dur-fast) var(--ease);
+  }
+  & :is(button, a.button).primary {
+    --key: color-mix(in srgb, var(--accent) 60%, #000);
+    background: var(--accent);
+  }
+  & :is(button.primary:hover:not(:disabled), a.button.primary:hover) { background: var(--accent-strong); }
+  & :is(button.small, .g-actions button, .more) { --edge-sm: 2px; }
+  & :is(button:not(.link, .thumb):active:not(:disabled), a.button:active) {
+    transform: translate(3px, 3px);
+    box-shadow: 1px 1px 0 var(--key), 1px 1px 0 var(--key), 1px 1px 0 var(--key), 1px 1px 0 var(--key);
+  }
+  & .row { gap: var(--space-4); }
+
+  /* ---------- Text straight on the ground ---------- */
+
+  & :is(.site-header, .site-footer, .home-intro > *) { --muted: var(--ground-muted); }
+  & .home-intro > .panel { --muted: initial; color: var(--fg); }
+  & .site-footer {
+    border: 0;
+    margin: var(--space-12) 0 0;
+  }
+  & :is(.site-header, .site-footer, .home-intro) :is(a, button.link) { text-decoration-color: currentColor; }
+  & :is(.site-header, .site-footer, .home-intro) :is(a, button.link):hover { color: var(--fg); }
+  & .site-header { margin: 0; padding: var(--space-10) 0 0; height: 11rem; display: flex; gap: var(--space-5); align-items: baseline; }
+  & .site-header:not(.home) .mode-toggle { position: static; }
+  & .site-header.home { height: 0; padding: 0; z-index: 2; }
+  & .site-header.home .mode-toggle { top: var(--space-10); }
+
+  /* ---------- A page's landmark, standing on the top edge of its sheet ---------- */
+
+  & .set-landmark {
+    display: block;
+    position: absolute;
+    z-index: 1;
+    width: 26rem; /* room for the shadow on the right */
+    height: 15rem;
+    top: var(--space-4);
+    margin-left: calc(var(--measure) - 16rem);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--dur) var(--ease);
+  }
+  & .set-landmark[data-live] { opacity: 1; }
+
+  /* ---------- Home ---------- */
+
+  & .set-stage {
+    display: block;
+    position: relative;
+    width: 100vw;
+    margin-left: calc(50% - 50vw);
+    height: clamp(20rem, 52vw, 42rem);
+  }
+  & .set-stage[data-failed] { height: var(--space-18); }
+  & .set-stage canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    opacity: 0;
+    transition: opacity var(--dur) var(--ease);
+  }
+  & .set-stage[data-live] canvas { opacity: 1; }
+  /* The letters in the scene are the title; the real h1 stays for assistive tech. */
+  & .set-stage[data-live] + .wordmark { position: absolute; clip-path: inset(50%); margin: 0; }
+
+  & .set-label:not([hidden]) {
+    display: block;
+    position: absolute;
+    transform: translate(-50%, -100%);
+    padding: var(--space-1) var(--space-3);
+    background: var(--fg);
+    color: var(--bg);
+    font-size: var(--text-sm);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  & main:has(.home) { max-width: 66rem; }
+  & .home { display: grid; gap: var(--space-12); margin-top: var(--space-6); }
+  & .home-intro .panel { margin: var(--space-8) var(--space-2) 0 0; }
+  & .home-index > .index-heading:first-child { margin-top: 0; }
+  & .home-index .index-list li {
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-1) 0;
+  }
+  & .home-index .index-list .meta { padding: 0; }
+  & .set-thumb {
+    display: block;
+    flex: none;
+    width: 4.5rem;
+    height: 4.5rem;
+    transition: transform var(--dur) var(--ease);
+  }
+  & [data-hot] .set-thumb { transform: translateY(-4px); }
+  & [data-hot] a { color: var(--accent); text-decoration-thickness: 2px; }
+
+  @media (min-width: 60rem) {
+    & .home { grid-template-columns: 19rem 1fr; align-items: start; }
+    & .home-index { margin-right: var(--space-8); }
+  }
+
+  /* ---------- Phones: the sheet runs edge to edge ---------- */
+
+  @media (max-width: 50rem) {
+    & .set-stage { height: min(114vw, 38rem); }
+    & :is(.sheet, .home-index) {
+      margin-inline: calc(-1 * var(--space-4));
+      padding: var(--space-8) var(--space-4) var(--space-10);
+      box-shadow: 0 calc(var(--edge) + 10px) 0 var(--ground-shadow);
+    }
+    & :is(.sheet, .home-index)::before { transform: none; }
+    & :is(.sheet, .home-index)::after { display: none; }
+    & .site-header:not(.home) { height: 9rem; padding-top: var(--space-6); }
+    & .site-header.home .mode-toggle { top: var(--space-6); }
+    & .set-landmark { width: 20rem; height: 11rem; right: -5rem; margin: 0; }
+    & .set-thumb { width: 3.5rem; height: 3.5rem; }
+    & .home-index .index-list li { display: grid; grid-template-columns: 3.5rem 1fr; gap: 0 var(--space-3); }
+    & .home-index .index-list .set-thumb { grid-row: 1 / 3; }
+  }
+}

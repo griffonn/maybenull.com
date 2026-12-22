@@ -10,13 +10,17 @@ tool follows them. The live catalog is **[/design/](https://maybenull.com/design
 | Element defaults (text, links, code, tables, controls, dialog) | `src/styles/base.css` |
 | Shared component classes | `src/styles/components.css` |
 | Astro components | `src/components/` (`Wordmark`, `Callout`) |
+| Plaza mode, the optional 3D look (§12) | `src/styles/plaza.css`, `src/set/` |
 | Chart theme for Plotly | `public/js/chart-theme.js` (`window.mnChart`) |
 | Fonts | `astro.config.mjs` → `fonts` |
 | Code highlighting | `astro.config.mjs` → `markdown.shikiConfig` |
 
-All three stylesheets load on every page through `src/layouts/Base.astro`.
+All the stylesheets load on every page through `src/layouts/Base.astro`.
 
 ## 1. Character
+
+This describes **paper mode**, the default. Readers can switch to **plaza mode**, a
+bright 3D look built from the same tokens, type and components: see §12.
 
 A personal lab notebook that happens to be a website. Warm paper, dark ink, one
 ember-orange accent, and a monospace voice for anything that is a name, a number
@@ -194,6 +198,7 @@ writing new CSS.
 | Component | Markup | Notes |
 |---|---|---|
 | Site header | automatic in `Base.astro` | small `maybe?null` home link on every page but home |
+| Mode switch | automatic, `[data-mode-toggle]` | "plaza mode" / "paper mode", top of every page. Needs JavaScript, so it is hidden without it |
 | Site footer | automatic | "home" (not on the home page) and the tagline |
 | Wordmark | `<Wordmark before="chat" punct="/" after="faces" />` | a page's h1 for the home page and tools. One accent character: `?` for the site, `/` for tools. Posts use a plain `<h1>` |
 | Lede | `<p class="lede">` | the paragraph under a wordmark |
@@ -320,7 +325,46 @@ orange, constants blue, strings green, functions violet, comments muted: all
 2. Show it on `/design/`.
 3. Update this file.
 4. Run `npm run build`, then check `/design/`, the home page, a post with charts and
-   both tools in light and dark mode at desktop and phone widths.
+   both tools in light and dark mode at desktop and phone widths, in paper and in
+   plaza mode (`localStorage.setItem('mn-mode', 'plaza')`).
 
 Decisions behind the system (why no component library, why these fonts) are in
 `docs/design-decisions.md`.
+
+## 12. Plaza mode
+
+An optional second look: a sunlit postmodern plaza. The page becomes the ground, the
+text sits on thick slabs of paper, buttons are keys that go down, and on the home page
+"maybe?null" stands on a striped terrace with a small building for each post in front.
+
+**What stays the same**: every token above, the type, the components, the 640px reading
+column, chart colors and all the text. Text and charts still sit on `--bg`, so the
+contrast and palette checks hold.
+
+**How it switches**: `<html data-mode="plaza">`, set by the button at the top of each
+page and remembered in `localStorage` (`mn-mode`). An inline script in `Base.astro`
+applies it before first paint. Light and dark still follow the OS: day and night.
+
+Rules:
+
+- **Paper mode must not change.** Every rule in `plaza.css` is scoped to
+  `[data-mode='plaza']`. three.js is imported only when the mode is on.
+- **One sun**, at the front left. Front (bottom) edges are bright, right edges are in
+  shade, shadows fall to the right, in CSS and in 3D alike.
+- **Ember is still the one thing.** In the 3D set only the "?" and its ball are
+  `--set-ember`. Buildings use the other `--set-*` colors.
+- **The dot of the "?" is loose.** It hops across the landmarks once when the page
+  opens (about 5 seconds) and again when someone presses the "?". Nothing else moves by
+  itself, no frames are drawn while the scene is still, and `prefers-reduced-motion`
+  keeps the ball in place.
+- **The 3D is never the only way.** Its canvases are `aria-hidden`; the real `<h1>` and
+  the list of links are always in the page, and without WebGL the wordmark shows as text.
+- Text straight on `--ground` uses `--fg` or `--ground-muted`. No `--accent` text there
+  except a wordmark's punctuation.
+
+**Landmarks** (`src/set/landmarks.js`, names in `names.js`): `columns`, `steps`, `pair`,
+`void`, `faces`, `head`, `blocks`, `arch`, `tower`. A post picks the one that says
+something about it with `landmark:` in its frontmatter; otherwise it gets `arch`, `tower`
+or `blocks`. Tool pages pass `landmark="…"` to `<Base>`. A new one is a function that
+builds a group about 2 units wide standing on y = 0, plus its name in `names.js`.
+The home page stands the first six entries of its lists (`[data-set-item]`) on the plaza.

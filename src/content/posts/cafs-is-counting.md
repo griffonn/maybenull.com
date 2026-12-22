@@ -3,6 +3,7 @@ title: "CAFS, minus the counting"
 description: A new low-cardinality integer sort reports 1.7–3.1× over pdqsort. For 64-bit keys a plain hash-map count matches it from 16 to 16k distinct values, and on skewed data with many distinct values CAFS is up to 2.2× slower than that count.
 date: 2026-10-21
 draft: false
+landmark: columns
 ---
 
 If an array of ten million integers holds only a thousand distinct values,
