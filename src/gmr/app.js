@@ -1,16 +1,11 @@
 // The /gmr/ page: photo in, GNM head mesh out, all on this device.
 
-import { FitWorker } from './fit-client.js';
-import { fitterModel } from './fitter.js';
 import { FaceDetector } from './detector.js';
 import { GmrModel } from './gmr-model.js';
 import { Gnm } from './gnm.js';
 import { cachedFile, cachedKeys, clearCache, gb } from './model-cache.js';
 import { cropIntrinsics, defaultIntrinsics, extractCrop, roiFromBox } from './roi.js';
 import { MeshViewer } from './viewer.js';
-
-const MAX_SIDE = 4096; // bigger photos are scaled down first; the camera model is resolution-free
-const MAX_PHOTOS = 8; // photos of one person, the main one included
 
 const $ = (id) => document.getElementById(id);
 const ui = {
@@ -39,13 +34,6 @@ const ui = {
   dlObj: $('dl-obj'),
   dlJson: $('dl-json'),
   dlPng: $('dl-png'),
-  refined: $('refined'),
-  more: $('more'),
-  addMore: $('add-more'),
-  moreFiles: $('more-files'),
-  moreStatus: $('more-status'),
-  thumbs: $('thumbs'),
-  dlFace: $('dl-face'),
   storage: $('storage'),
   clear: $('clear'),
 };
@@ -60,11 +48,6 @@ const state = {
   result: null,
   busy: false,
   viewer: null,
-  fitter: null, // FitWorker
-  // Photos of one person. photos[0] is the main photo.
-  // {photos: [{name, bitmap, det, roi, K, gmrParams, gmrVerts, fitGmr, params, verts, fitRefined, thumb, tDetect, tGmr, tGnm}],
-  //  identity: Float32Array|null, tFit: ms|null, current: index shown}
-  set: null,
 };
 
 function sources(manifest) {
@@ -199,7 +182,7 @@ async function loadModels() {
   const wasmDir = new URL('/litert/', location.href).href;
   const list = sources(state.manifest);
   const blobs = {};
-  let detector, gmr, gnm, fitter;
+  let detector, gmr;
   try {
     // 1. Download (or open) the three files.
     const total = list.reduce((n, s) => n + s.bytes, 0);
@@ -216,8 +199,7 @@ async function loadModels() {
     }
     // 2. Load them.
     progress(0.5, 'Loading the head model');
-    gnm = await Gnm.load(blobs['gnm-v4-head-e79c193']);
-    fitter = new FitWorker(fitterModel(gnm, state.landmarkVertices));
+    const gnm = await Gnm.load(blobs['gnm-v4-head-e79c193']);
     progress(keepLoaded ? 0.52 : 0.9, 'Loading the face landmark model');
     guard('loading the face landmark model');
     detector = await FaceDetector.create({ blob: blobs['glr-v4-small-e7139c9'], wasmDir });
@@ -233,7 +215,6 @@ async function loadModels() {
     });
     unguard();
     state.models = { detector, gnm, gmr };
-    state.fitter = fitter;
     progress(null, '');
     ui.load.textContent = 'Models loaded';
     setStatus(state.photo ? '' : 'Ready. Pick a photo.', 'ok');
@@ -242,7 +223,6 @@ async function loadModels() {
   } catch (e) {
     detector?.dispose();
     gmr?.dispose();
-    fitter?.terminate();
     console.error(e);
     progress(null, '');
     setStatus(explain(e), 'error');
@@ -267,44 +247,25 @@ function explain(e) {
   return msg;
 }
 
-const nameOf = (file) => file.name.replace(/\.[^.]+$/, '') || 'photo';
-
-/** Decode a photo like the main one: scaled to MAX_SIDE, upright, as ImageData. */
-async function decodeImage(file) {
-  let bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-  if (scale < 1) {
-    const w = Math.round(bitmap.width * scale), h = Math.round(bitmap.height * scale);
-    bitmap.close();
-    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image', resizeWidth: w, resizeHeight: h, resizeQuality: 'high' });
-  }
-  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  ctx.drawImage(bitmap, 0, 0);
-  return { bitmap, data: ctx.getImageData(0, 0, bitmap.width, bitmap.height) };
-}
-
 async function openPhoto(file) {
   if (!file || !file.type.startsWith('image/')) {
     setStatus('That file is not an image.', 'error');
     return;
   }
-  if (state.busy) {
-    setStatus('Wait for the current step to finish, then choose the photo again.', 'error');
-    return;
-  }
-  let decoded;
+  let bitmap;
   try {
-    decoded = await decodeImage(file);
+    // Full resolution, upright. No resizing: the crop is taken from the photo as it is.
+    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
   } catch {
     setStatus('This browser could not decode that image. Try a JPEG or PNG.', 'error');
     return;
   }
-  const { bitmap, data } = decoded;
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(bitmap, 0, 0);
+  const data = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
   state.photo?.bitmap.close();
-  state.set?.photos.slice(1).forEach((p) => p.bitmap.close());
-  state.set = null;
-  state.photo = { bitmap, data, name: nameOf(file) };
+  state.photo = { bitmap, data, name: file.name.replace(/\.[^.]+$/, '') || 'photo' };
   state.region = null;
   state.result = null;
   ui.result.hidden = false;
@@ -314,267 +275,59 @@ async function openPhoto(file) {
   setDownloads(false);
   ui.times.textContent = '';
   ui.crop.getContext('2d').clearRect(0, 0, 252, 252);
-  ui.more.hidden = true;
-  ui.moreStatus.textContent = '';
-  refreshThumbs();
-  ui.refined.checked = true;
-  ui.refined.disabled = true;
   if (state.models) run();
   else setStatus('Photo ready. Load the models to run it.', '');
-}
-
-/** Disable the controls that would change the photos while a step runs. */
-function setBusy(on) {
-  ui.pick.disabled = on;
-  ui.addMore.disabled = on;
-  ui.auto.disabled = on || !state.region;
-  for (const b of ui.thumbs.querySelectorAll('button')) b.disabled = on;
-}
-
-/**
- * Find the face in one photo and run GMR on it. Returns null if there is no face.
- * `region` limits the search (main photo only). `onText` gets status messages.
- */
-async function predict(img, region, { main, onText }) {
-  const { detector, gmr } = state.models;
-  let t = performance.now();
-  const det = await detector.detect(img, region);
-  const tDetect = performance.now() - t;
-  if (!det) return null;
-
-  onText?.('Fitting the mesh…');
-  const roi = roiFromBox(det.box, 252, 252, 0.2);
-  const crop = extractCrop(img, roi, { replicate: true });
-  if (main) drawCrop(crop);
-  const K = defaultIntrinsics(img.width, img.height);
-  const cropK = cropIntrinsics(K, roi);
-  t = performance.now();
-  const out = await gmr.run(crop, cropK, (text) => onText?.(`Fitting the mesh: ${text}…`));
-  const tGmr = performance.now() - t;
-  const params = {
-    identity: out['identity.coefficients'],
-    expression: out['expression.coefficients'],
-    rotmats: out['rotations.rotmats'],
-    translation: out['translation.camera'],
-  };
-  return { det, roi, crop, K, params, tDetect, tGmr };
-}
-
-/** One photo's entry in the set, from predict(). */
-function makeRecord(name, bitmap, p) {
-  const { gnm } = state.models;
-  const t = performance.now();
-  const gmrVerts = gnm.vertices(p.params);
-  const tGnm = performance.now() - t;
-  return {
-    name,
-    bitmap,
-    det: p.det,
-    roi: p.roi,
-    crop: p.crop, // what GMR saw, shown under 'what GMR saw'
-    K: p.K,
-    gmrParams: p.params,
-    gmrVerts,
-    fitGmr: landmarkAgreement(gmrVerts, p.K, p.det),
-    params: p.params,
-    verts: gmrVerts,
-    fitRefined: null,
-    thumb: thumbOf(bitmap),
-    tDetect: p.tDetect,
-    tGmr: p.tGmr,
-    tGnm,
-  };
-}
-
-function thumbOf(bitmap) {
-  const h = 64, w = Math.max(1, Math.round((h * bitmap.width) / bitmap.height));
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  c.getContext('2d').drawImage(bitmap, 0, 0, w, h);
-  return c.toDataURL('image/jpeg', 0.8);
-}
-
-/**
- * Fit one shared face shape, with each photo's own expression and pose, to all
- * photos in the set at once. Throws if the fitter fails.
- */
-async function fitSet(onProgress) {
-  const { gnm } = state.models;
-  const set = state.set;
-  const photos = set.photos;
-  const I = photos[0].gmrParams.identity.length;
-  const anchor = new Float64Array(I);
-  for (const p of photos) for (let i = 0; i < I; i++) anchor[i] += p.gmrParams.identity[i] / photos.length;
-  const t = performance.now();
-  const res = await state.fitter.fit(
-    photos.map((p) => ({ landmarks: p.det.landmarks, weights: p.det.weights, K: p.K, params: p.gmrParams })),
-    { anchor, anchorScale: 0.1 },
-    onProgress,
-  );
-  const tFit = performance.now() - t;
-  photos.forEach((p, i) => {
-    p.params = res.photos[i].params;
-    p.verts = gnm.vertices(p.params);
-    p.fitRefined = landmarkAgreement(p.verts, p.K, p.det);
-  });
-  set.identity = res.identity;
-  set.tFit = tFit;
-}
-
-/** Fall back to GMR's meshes for every photo, after a failed fit. */
-function dropFit(set) {
-  const n = set.photos.length;
-  const I = set.photos[0].gmrParams.identity.length;
-  const mean = new Float32Array(I);
-  for (const p of set.photos) for (let i = 0; i < I; i++) mean[i] += p.gmrParams.identity[i] / n;
-  set.identity = mean;
-  set.tFit = null;
-  for (const p of set.photos) {
-    p.params = p.gmrParams;
-    p.verts = p.gmrVerts;
-    p.fitRefined = null;
-  }
-}
-
-/** Show photo i: its picture, landmarks and mesh. */
-function showPhoto(i) {
-  state.set.current = i;
-  const p = state.set.photos[i];
-  state.viewer.setPhoto(p.bitmap);
-  state.viewer.setDetection(p.det);
-  drawCrop(p.crop);
-  showCurrent();
-}
-
-/** Draw the current photo's mesh (fitted or GMR, per #refined) and refresh the page to match. */
-function showCurrent() {
-  const { set } = state;
-  const p = set.photos[set.current];
-  const useFit = ui.refined.checked && p.fitRefined != null;
-  const params = useFit ? p.params : p.gmrParams;
-  const verts = useFit ? p.verts : p.gmrVerts;
-  state.result = { name: p.name, bitmap: p.bitmap, params, verts, K: p.K, det: p.det, roi: p.roi, refined: useFit };
-  state.viewer.setMesh(verts, state.models.gnm.triangles, p.K);
-  ui.times.textContent = timesText(p, params);
-  setDownloads(true);
-  markCurrent();
-}
-
-const pct = (x) => `${(x * 100).toFixed(1)}%`;
-
-function timesText(p, params) {
-  const head =
-    `Face box ${fmtMs(p.tDetect)} (${p.det.steps} passes) · GMR ${fmtMs(p.tGmr)} · mesh ${fmtMs(p.tGnm)}. `;
-  const mesh =
-    p.fitRefined == null
-      ? `Mesh vs. landmarks: GMR ${pct(p.fitGmr)} of face height (median). `
-      : `Mesh vs. landmarks: GMR ${pct(p.fitGmr)} → lined up ${pct(p.fitRefined)} of face height (median). ` +
-        `Lining up took ${fmtMs(state.set.tFit)}. `;
-  return head + mesh + `Head is ${params.translation[2].toFixed(2)} m from the camera.`;
-}
-
-/** Thumbnails of the set, rebuilt when photos are added or removed. */
-function refreshThumbs() {
-  ui.thumbs.replaceChildren();
-  const set = state.set;
-  if (!set) return;
-  set.photos.forEach((p, i) => {
-    const el = document.createElement('div');
-    el.className = 'thumb';
-    const show = document.createElement('button');
-    show.className = 'show';
-    show.title = p.name;
-    show.disabled = state.busy;
-    const img = document.createElement('img');
-    img.alt = p.name;
-    img.src = p.thumb;
-    show.append(img);
-    show.addEventListener('click', () => showPhoto(i));
-    el.append(show);
-    if (i > 0) {
-      const rm = document.createElement('button');
-      rm.className = 'remove';
-      rm.textContent = '×';
-      rm.setAttribute('aria-label', `Remove ${p.name}`);
-      rm.disabled = state.busy;
-      rm.addEventListener('click', () => removePhoto(i));
-      el.append(rm);
-    }
-    ui.thumbs.append(el);
-  });
-  markCurrent();
-}
-
-function markCurrent() {
-  if (!state.set) return;
-  [...ui.thumbs.children].forEach((el, i) => el.setAttribute('aria-current', String(i === state.set.current)));
-}
-
-/** Publish the numbers for the page's tests and for people reading the console. */
-function publish() {
-  const set = state.set;
-  const m = set.photos[0];
-  const arr = (a) => Array.from(a);
-  window.__gmrResult = {
-    box: m.det.box,
-    confidence: m.det.confidence,
-    fit: m.fitGmr,
-    fitGmr: m.fitGmr,
-    fitRefined: m.fitRefined,
-    tFit: set.tFit,
-    params: { identity: arr(m.params.identity), expression: arr(m.params.expression), rotmats: arr(m.params.rotmats), translation: arr(m.params.translation) },
-    tDetect: m.tDetect,
-    tGmr: m.tGmr,
-    tGnm: m.tGnm,
-  };
-  window.__gmrSet = {
-    count: set.photos.length,
-    identity: set.identity ? arr(set.identity) : null,
-    tFit: set.tFit,
-    photos: set.photos.map((p) => ({ name: p.name, fitGmr: p.fitGmr, fitRefined: p.fitRefined })),
-  };
 }
 
 async function run() {
   if (!state.models || !state.photo || state.busy) return;
   state.busy = true;
-  setBusy(true);
+  ui.pick.disabled = true;
+  ui.auto.disabled = true;
+  const { detector, gmr, gnm } = state.models;
+  const img = state.photo.data;
   try {
     setStatus('Finding the face…', 'busy');
     guard('finding the face');
-    const p = await predict(state.photo.data, state.region, { main: true, onText: (m) => setStatus(m, 'busy') });
-    if (!p) {
+    let t = performance.now();
+    const det = await detector.detect(img, state.region);
+    const tDetect = performance.now() - t;
+    if (!det) {
       state.viewer.setDetection(null);
       state.viewer.clearMesh();
       setStatus('No face found. Drag a box around the face on the photo to point at it.', 'error');
       return;
     }
-    state.set ||= { photos: [], identity: null, tFit: null, current: 0 };
-    state.set.photos[0] = makeRecord(state.photo.name, state.photo.bitmap, p);
-    state.set.current = 0;
-    refreshThumbs();
-    ui.more.hidden = false;
-    ui.refined.disabled = true;
-    showPhoto(0); // GMR's mesh at once
+    state.viewer.setDetection(det);
 
-    const n = state.set.photos.length;
-    setStatus(n > 1 ? `Fitting one face shape to ${n} photos…` : 'Lining the mesh up with the face landmarks…', 'busy');
-    let fitError = null;
-    try {
-      await fitSet(null);
-      ui.refined.disabled = false;
-    } catch (e) {
-      console.error(e);
-      dropFit(state.set);
-      ui.refined.checked = false;
-      fitError = `Could not line the mesh up with the landmarks: ${String(e?.message || e)}`;
-    }
-    showPhoto(0);
-    publish();
+    setStatus('Fitting the mesh…', 'busy');
+    const roi = roiFromBox(det.box, 252, 252, 0.2);
+    const crop = extractCrop(img, roi, { replicate: true });
+    drawCrop(crop);
+    const K = defaultIntrinsics(img.width, img.height);
+    const cropK = cropIntrinsics(K, roi);
+    t = performance.now();
+    const out = await gmr.run(crop, cropK, (text) => setStatus(`Fitting the mesh: ${text}…`, 'busy'));
+    const tGmr = performance.now() - t;
 
-    const m = state.set.photos[0];
-    if (m.fitGmr > 0.1) {
+    t = performance.now();
+    const params = {
+      identity: out['identity.coefficients'],
+      expression: out['expression.coefficients'],
+      rotmats: out['rotations.rotmats'],
+      translation: out['translation.camera'],
+    };
+    const verts = gnm.vertices(params);
+    const tGnm = performance.now() - t;
+    state.viewer.setMesh(verts, gnm.triangles, K);
+    state.result = { params, verts, K, det, roi };
+    const fit = landmarkAgreement(verts, K, det);
+    ui.times.textContent =
+      `Face box ${fmtMs(tDetect)} (${det.steps} passes) · GMR ${fmtMs(tGmr)} · mesh ${fmtMs(tGnm)}. ` +
+      `Mesh vs. landmarks: ${(fit * 100).toFixed(1)}% of face height (median). ` +
+      `Head is ${params.translation[2].toFixed(2)} m from the camera.`;
+    setDownloads(true);
+    if (fit > 0.1) {
       setStatus(
         'The mesh does not line up with the face landmarks, so something went wrong. ' +
           (ui.accel.value === 'webgpu'
@@ -582,151 +335,19 @@ async function run() {
             : 'Try dragging a box around the face.'),
         'error',
       );
-    } else if (fitError) {
-      setStatus(fitError, 'error');
     } else {
       setStatus('Done. Drag a box on the photo to point at a different face.', 'ok');
     }
+    window.__gmrResult = { box: det.box, confidence: det.confidence, fit, params: Object.fromEntries(Object.entries(params).map(([k, v]) => [k, Array.from(v)])), tDetect, tGmr, tGnm };
   } catch (e) {
     console.error(e);
     setStatus(explain(e), 'error');
   } finally {
     unguard();
     state.busy = false;
-    setBusy(false);
+    ui.pick.disabled = false;
+    ui.auto.disabled = !state.region;
   }
-}
-
-/** Add photos of the same person to the set, one at a time, then fit them together. */
-async function addPhotos(files) {
-  if (!state.set || state.busy) return;
-  const list = [...files];
-  ui.moreFiles.value = '';
-  const set = state.set;
-  const room = MAX_PHOTOS - set.photos.length;
-  if (room <= 0) {
-    setMoreStatus(`This set already has ${MAX_PHOTOS} photos. Remove one to add another.`, 'error');
-    return;
-  }
-  const todo = list.slice(0, room);
-  const notes = [];
-  if (list.length > room) notes.push(`Only ${room} more fit in a set of ${MAX_PHOTOS}, so ${list.length - room} were skipped.`);
-  if (!todo.length) {
-    setMoreStatus(notes.join(' '), 'error');
-    return;
-  }
-  state.busy = true;
-  setBusy(true);
-  let added = 0;
-  try {
-    for (let k = 0; k < todo.length; k++) {
-      const file = todo[k];
-      const name = nameOf(file);
-      const where = `Reading photo ${k + 1} of ${todo.length} (${name})`;
-      setMoreStatus(`${where}…`, 'busy');
-      if (!file.type.startsWith('image/')) {
-        notes.push(`${name} is not an image.`);
-        continue;
-      }
-      let decoded;
-      try {
-        decoded = await decodeImage(file);
-      } catch {
-        notes.push(`${name} could not be decoded.`);
-        continue;
-      }
-      guard('finding the face');
-      let p;
-      try {
-        p = await predict(decoded.data, null, { main: false, onText: (m) => setMoreStatus(`${where}: ${m}`, 'busy') });
-      } finally {
-        unguard();
-      }
-      if (!p) {
-        decoded.bitmap.close();
-        notes.push(`No face found in ${name}, so it was skipped.`);
-        continue;
-      }
-      set.photos.push(makeRecord(name, decoded.bitmap, p));
-      added++;
-      refreshThumbs();
-    }
-    if (!added) {
-      setMoreStatus(notes.join(' '), 'error');
-      return;
-    }
-    const n = set.photos.length;
-    setMoreStatus(`Fitting one face shape to ${n} photos…`, 'busy');
-    try {
-      await fitSet(null);
-      ui.refined.disabled = false;
-    } catch (e) {
-      console.error(e);
-      dropFit(set);
-      ui.refined.checked = false;
-      ui.refined.disabled = true;
-      showPhoto(set.current);
-      publish();
-      setMoreStatus(`Could not fit the photos together: ${String(e?.message || e)}`, 'error');
-      return;
-    }
-    showPhoto(set.current);
-    publish();
-    const ratios = set.photos.map((p) => pct(p.fitRefined)).join(', ');
-    setMoreStatus(
-      `Fitted one face shape to ${n} photos in ${fmtMs(set.tFit)}. Mesh vs. landmarks: ${ratios} of face height.` +
-        (notes.length ? ' ' + notes.join(' ') : ''),
-      'ok',
-    );
-  } catch (e) {
-    console.error(e);
-    setMoreStatus(explain(e), 'error');
-  } finally {
-    unguard();
-    state.busy = false;
-    setBusy(false);
-  }
-}
-
-/** Drop photo i from the set and fit the rest again. */
-async function removePhoto(i) {
-  const set = state.set;
-  if (!set || state.busy || i === 0 || i >= set.photos.length) return;
-  const [gone] = set.photos.splice(i, 1);
-  gone.bitmap.close();
-  if (set.current === i) set.current = Math.min(i, set.photos.length - 1);
-  else if (set.current > i) set.current--;
-  refreshThumbs();
-  state.busy = true;
-  setBusy(true);
-  const n = set.photos.length;
-  setMoreStatus(n > 1 ? `Fitting one face shape to ${n} photos…` : 'Lining the mesh up with the face landmarks…', 'busy');
-  try {
-    await fitSet(null);
-    ui.refined.disabled = false;
-    setMoreStatus(
-      n > 1
-        ? `Fitted one face shape to ${n} photos in ${fmtMs(set.tFit)}. Mesh vs. landmarks: ${set.photos.map((p) => pct(p.fitRefined)).join(', ')} of face height.`
-        : 'Lined the mesh up with the face landmarks.',
-      'ok',
-    );
-  } catch (e) {
-    console.error(e);
-    dropFit(set);
-    ui.refined.checked = false;
-    ui.refined.disabled = true;
-    setMoreStatus(`Could not fit the photos together: ${String(e?.message || e)}`, 'error');
-  } finally {
-    state.busy = false;
-    setBusy(false);
-    showPhoto(set.current);
-    publish();
-  }
-}
-
-function setMoreStatus(text, kind = '') {
-  ui.moreStatus.textContent = text;
-  ui.moreStatus.dataset.kind = kind;
 }
 
 /**
@@ -759,7 +380,7 @@ function drawCrop(rgb) {
 }
 
 function setDownloads(on) {
-  for (const b of [ui.dlObj, ui.dlJson, ui.dlPng, ui.dlFace]) b.disabled = !on;
+  for (const b of [ui.dlObj, ui.dlJson, ui.dlPng]) b.disabled = !on;
 }
 
 function download(blob, name) {
@@ -770,13 +391,12 @@ function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
 
-/** Wavefront .obj text of a mesh, in meters, camera frame (y and z flipped to y up, z toward the camera). */
-function objBlob(verts, extra = []) {
+function toObj() {
+  const { verts } = state.result;
   const tris = state.models.gnm.triangles;
   const lines = [
     '# GNM v4 head mesh fitted by GMR v4 (Google, Apache-2.0), made at maybenull.com/gmr/',
     '# Meters, in the photo camera frame: x right, y up, z toward the camera.',
-    ...extra,
   ];
   for (let i = 0; i < verts.length; i += 3) {
     lines.push(`v ${verts[i].toFixed(6)} ${(-verts[i + 1]).toFixed(6)} ${(-verts[i + 2]).toFixed(6)}`);
@@ -785,60 +405,23 @@ function objBlob(verts, extra = []) {
   return new Blob([lines.join('\n') + '\n'], { type: 'text/plain' });
 }
 
-/** The shown photo's mesh (fitted or GMR, as shown). */
-function toObj() {
-  return objBlob(state.result.verts);
-}
-
-/** The shared face shape: neutral expression, not posed. */
-function faceObj() {
-  const { gnm } = state.models;
-  const rotmats = new Float32Array(gnm.J * 9);
-  rotmats.set([1, 0, 0, 0, -1, 0, 0, 0, -1], 0);
-  for (let j = 1; j < gnm.J; j++) {
-    rotmats[j * 9] = rotmats[j * 9 + 4] = rotmats[j * 9 + 8] = 1;
-  }
-  const verts = gnm.vertices({
-    identity: state.set.identity,
-    expression: new Float32Array(gnm.E),
-    rotmats,
-    translation: new Float32Array(3),
-  });
-  return objBlob(verts, [`# One face shape shared by ${state.set.photos.length} photo(s); neutral expression, not posed.`]);
-}
-
 function toJson() {
-  const { set } = state;
-  const r = state.result;
-  const { params, K, det, roi, bitmap } = r;
+  const { params, K, det, roi } = state.result;
   const arr = (a) => Array.from(a, (v) => +v.toFixed(7));
-  const rot = (m) => {
-    const out = [];
-    for (let j = 0; j < 4; j++) out.push([0, 1, 2].map((k) => arr(m.subarray(j * 9 + k * 3, j * 9 + k * 3 + 3))));
-    return out;
-  };
+  const rot = [];
+  for (let j = 0; j < 4; j++) rot.push([0, 1, 2].map((r) => arr(params.rotmats.subarray(j * 9 + r * 3, j * 9 + r * 3 + 3))));
   const data = {
     model: 'google/gmr-v4 (inference_with_camera_to_image) + google/gnm-v4 head',
-    image: { width: bitmap.width, height: bitmap.height },
+    image: { width: state.photo.data.width, height: state.photo.data.height },
     camera_intrinsics: [K.slice(0, 3), K.slice(3, 6), K.slice(6, 9)],
     camera_note: 'Assumed: 60 degree diagonal field of view, principal point at the image center. OpenCV axes.',
     face_box: { ...det.box, confidence: det.confidence },
     crop_source_rect: roi.src,
     identity_coefficients: arr(params.identity),
     expression_coefficients: arr(params.expression),
-    joint_rotation_matrices: { joints: ['neck', 'head', 'left_eye', 'right_eye'], matrices: rot(params.rotmats) },
+    joint_rotation_matrices: { joints: ['neck', 'head', 'left_eye', 'right_eye'], matrices: rot },
     translation_meters: arr(params.translation),
-    shared_identity_coefficients: arr(set.identity),
   };
-  if (set.photos.length > 1) {
-    data.photos = set.photos.map((p) => ({
-      name: p.name,
-      expression_coefficients: arr(p.params.expression),
-      joint_rotation_matrices: { joints: ['neck', 'head', 'left_eye', 'right_eye'], matrices: rot(p.params.rotmats) },
-      translation_meters: arr(p.params.translation),
-      mesh_vs_landmarks: { gmr: +p.fitGmr.toFixed(5), lined_up: p.fitRefined == null ? null : +p.fitRefined.toFixed(5) },
-    }));
-  }
   return new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
 }
 
@@ -851,7 +434,6 @@ function setupRegionDrag() {
   };
   ui.stage.addEventListener('pointerdown', (e) => {
     if (!state.photo || state.viewer?.mode !== 'overlay' || e.button !== 0) return;
-    if (state.set && state.set.current !== 0) return; // the box is drawn on the main photo only
     start = toImage(e);
     ui.stage.setPointerCapture(e.pointerId);
     e.preventDefault();
@@ -923,15 +505,9 @@ async function main() {
     state.region = null;
     run();
   });
-  ui.dlObj.addEventListener('click', () => download(toObj(), `${state.result.name}-gnm.obj`));
-  ui.dlJson.addEventListener('click', () => download(toJson(), `${state.result.name}-gmr.json`));
-  ui.dlPng.addEventListener('click', async () => download(await state.viewer.snapshot(), `${state.result.name}-overlay.png`));
-  ui.dlFace.addEventListener('click', () => download(faceObj(), `${state.set.photos[0].name}-face.obj`));
-  ui.refined.addEventListener('change', () => state.set && showCurrent());
-  ui.addMore.addEventListener('click', () => ui.moreFiles.click());
-  ui.moreFiles.addEventListener('change', () => {
-    addPhotos(ui.moreFiles.files);
-  });
+  ui.dlObj.addEventListener('click', () => download(toObj(), `${state.photo.name}-gnm.obj`));
+  ui.dlJson.addEventListener('click', () => download(toJson(), `${state.photo.name}-gmr.json`));
+  ui.dlPng.addEventListener('click', async () => download(await state.viewer.snapshot(), `${state.photo.name}-overlay.png`));
   ui.clear.addEventListener('click', async () => {
     if (state.loading) return;
     await clearCache();

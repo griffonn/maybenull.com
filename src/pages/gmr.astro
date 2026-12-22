@@ -11,6 +11,7 @@ import Wordmark from '../components/Wordmark.astro';
   <p class="lede">
     Fit Google's <a href="https://huggingface.co/google/gmr-v4">GMR v4</a> 3D head mesh to your own photos.
     It all runs in this tab on WebGPU. Your photos never leave your device.
+    Already have a mesh? <a href="#viewer">Open it in the viewer</a>, which needs no download.
   </p>
 
   <section class="step">
@@ -64,7 +65,6 @@ import Wordmark from '../components/Wordmark.astro';
       <label class="inline">opacity <input id="opacity" type="range" min="0" max="1" step="0.05" value="0.85" /></label>
       <label class="inline"><input id="wire" type="checkbox" /> wireframe</label>
       <label class="inline"><input id="landmarks" type="checkbox" checked /> box and landmarks</label>
-      <label class="inline"><input id="refined" type="checkbox" checked /> lined up with landmarks</label>
       <button id="auto" disabled>find the face again</button>
     </div>
     <p id="times" class="note mono"></p>
@@ -83,16 +83,29 @@ import Wordmark from '../components/Wordmark.astro';
     </details>
   </section>
 
-  <section id="more" class="step" hidden>
-    <h2>3. more photos of the same person</h2>
-    <p class="note">Add other photos of the same person. One face shape is fitted to all of them together, which is steadier than any single photo; each photo keeps its own expression and pose. Up to 8 photos.</p>
-    <div class="row">
-      <button id="add-more">Add photos of the same person</button>
-      <button id="dl-face" disabled>face shape (.obj)</button>
+  <section id="viewer" class="step">
+    <h2>view a mesh file</h2>
+    <p class="note">
+      Open a mesh you made here before (.obj), or any .obj, .ply or .stl file, and drag to turn it.
+      This needs none of the models, and the file stays in this tab.
+    </p>
+    <div id="mesh-drop" class="drop">
+      <button id="mesh-pick">Open a mesh file</button>
+      <span class="note">or drop one here</span>
     </div>
-    <input id="more-files" type="file" accept="image/*" multiple hidden />
-    <div id="thumbs" class="thumbs"></div>
-    <p id="more-status" class="status" aria-live="polite"></p>
+    <input id="mesh-file" type="file" accept=".obj,.ply,.stl" hidden />
+    <p id="mesh-status" class="status" aria-live="polite"></p>
+    <div id="mesh-result" hidden>
+      <div class="stage-wrap">
+        <div id="mesh-stage" class="stage orbit"></div>
+      </div>
+      <div class="controls">
+        <label class="inline"><input id="mesh-wire" type="checkbox" /> wireframe</label>
+        <button id="mesh-reset" disabled>Reset the view</button>
+        <button id="mesh-png" disabled>picture (.png)</button>
+      </div>
+      <p id="mesh-info" class="note mono"></p>
+    </div>
   </section>
 
   <h2>notes</h2>
@@ -115,10 +128,12 @@ import Wordmark from '../components/Wordmark.astro';
       unchanged.
     </li>
     <li>
-      The pipeline follows Google's reference code. GLR v4 small finds the face, zooming in over up
-      to three passes. GMR v4 reads a 252×252 crop plus the camera intrinsics and predicts identity,
+      The pipeline is the one on the GMR v4 model card, on one photo at full resolution. GLR v4 small
+      finds the face, zooming in over up to three passes. The crop is 252×252, 20% bigger than the
+      face box, with edges repeated. GMR v4 reads it plus the camera intrinsics and predicts identity,
       expression, four joint rotations and the head's position. The GNM v4 head model then turns
-      those into a 17,821-vertex mesh, computed here in JavaScript. The camera is assumed to have a
+      those into a 17,821-vertex mesh, computed here in JavaScript. Nothing changes the mesh after
+      that. The camera is assumed to have a
       60° diagonal field of view, as in the reference code, so the distance to the head is an
       estimate.
     </li>
@@ -132,14 +147,9 @@ import Wordmark from '../components/Wordmark.astro';
       Each model looks for one face. For a group photo, drag a box around the face you want.
     </li>
     <li>
-      Lining up: GMR's first guess is close but not exact. The page then adjusts the mesh so its
-      projection matches the 729 face landmarks, using the same objective as Google's fitter in
-      the GNM repository, minus its collision terms. The mesh stays a GNM head throughout.
-    </li>
-    <li>
-      Several photos: the page fits one face shape to all the photos at once, so the shape is
-      shared, while each photo keeps its own expression and head pose. Two or three photos of the
-      same person from different angles pin down the face better than one photo.
+      The viewer shows a mesh as plain clay, from the front (+z, y up), which is how this page
+      writes its .obj files. It ignores colors, textures and normals in the file and computes its
+      own smooth shading. Sizes are in the file's units; this page's files are in meters.
     </li>
     <li>
       Per the model cards, face recognition, surveillance and medical use are out of scope.
@@ -156,6 +166,7 @@ import Wordmark from '../components/Wordmark.astro';
 
 <script>
   import '../gmr/app.js';
+  import '../gmr/mesh-file.js';
 </script>
 
 <style>
@@ -185,23 +196,4 @@ import Wordmark from '../components/Wordmark.astro';
   input[type='range'] { width: 110px; }
   details { margin: var(--space-4) 0; }
   #crop { display: block; margin-top: var(--space-3); border-radius: var(--radius); width: 252px; height: 252px; }
-
-  /* Photo strip for "more photos of the same person". */
-  .thumbs { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-3) 0; }
-  :global(.thumb) { position: relative; }
-  :global(.thumb .show) { display: block; padding: 2px; border-radius: var(--radius); }
-  :global(.thumb .show img) { display: block; height: 64px; width: auto; border-radius: var(--radius-sm); }
-  :global(.thumb[aria-current='true'] .show) { outline: 2px solid var(--accent); outline-offset: 2px; }
-  :global(.thumb .remove) {
-    position: absolute;
-    top: calc(-1 * var(--space-2));
-    right: calc(-1 * var(--space-2));
-    width: 22px;
-    height: 22px;
-    padding: 0;
-    line-height: 1;
-    font-size: var(--text-sm);
-    border-radius: var(--radius-full);
-    background: var(--raised);
-  }
 </style>
