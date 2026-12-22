@@ -11,6 +11,7 @@ import Wordmark from '../components/Wordmark.astro';
   <p class="lede">
     Fit Google's <a href="https://huggingface.co/google/gmr-v4">GMR v4</a> 3D head mesh to your own photos.
     It all runs in this tab on WebGPU. Your photos never leave your device.
+    Already have a mesh? <a href="#viewer">Open it in the viewer</a>, which needs no download.
   </p>
 
   <section class="step">
@@ -95,6 +96,31 @@ import Wordmark from '../components/Wordmark.astro';
     <p id="more-status" class="status" aria-live="polite"></p>
   </section>
 
+  <section id="viewer" class="step">
+    <h2>view a mesh file</h2>
+    <p class="note">
+      Open a mesh you made here before (.obj), or any .obj, .ply or .stl file, and drag to turn it.
+      This needs none of the models, and the file stays in this tab.
+    </p>
+    <div id="mesh-drop" class="drop">
+      <button id="mesh-pick">Open a mesh file</button>
+      <span class="note">or drop one here</span>
+    </div>
+    <input id="mesh-file" type="file" accept=".obj,.ply,.stl" hidden />
+    <p id="mesh-status" class="status" aria-live="polite"></p>
+    <div id="mesh-result" hidden>
+      <div class="stage-wrap">
+        <div id="mesh-stage" class="stage orbit"></div>
+      </div>
+      <div class="controls">
+        <label class="inline"><input id="mesh-wire" type="checkbox" /> wireframe</label>
+        <button id="mesh-reset" disabled>Reset the view</button>
+        <button id="mesh-png" disabled>picture (.png)</button>
+      </div>
+      <p id="mesh-info" class="note mono"></p>
+    </div>
+  </section>
+
   <h2>notes</h2>
   <ul class="notes">
     <li>
@@ -142,6 +168,11 @@ import Wordmark from '../components/Wordmark.astro';
       same person from different angles pin down the face better than one photo.
     </li>
     <li>
+      The viewer shows a mesh as plain clay, from the front (+z, y up), which is how this page
+      writes its .obj files. It ignores colors, textures and normals in the file and computes its
+      own smooth shading. Sizes are in the file's units; this page's files are in meters.
+    </li>
+    <li>
       Per the model cards, face recognition, surveillance and medical use are out of scope.
     </li>
     <li><span id="storage"></span> <button id="clear" class="link">Delete the stored model files</button></li>
@@ -156,6 +187,7 @@ import Wordmark from '../components/Wordmark.astro';
 
 <script>
   import '../gmr/app.js';
+  import '../gmr/mesh-file.js';
 </script>
 
 <style>

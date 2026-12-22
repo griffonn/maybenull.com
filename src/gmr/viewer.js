@@ -112,10 +112,6 @@ export class MeshViewer {
    * @param {number[]} K 3x3 row-major intrinsics of the photo
    */
   setMesh(verts, triangles, K) {
-    if (this.mesh) {
-      this.scene.remove(this.mesh, this.wire);
-      this.mesh.geometry.dispose();
-    }
     // OpenCV camera axes to three.js camera axes: flip y and z.
     const pos = new Float32Array(verts.length);
     for (let i = 0; i < verts.length; i += 3) {
@@ -127,10 +123,7 @@ export class MeshViewer {
     geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geometry.setIndex(new THREE.BufferAttribute(triangles, 1));
     geometry.computeVertexNormals();
-    geometry.computeBoundingSphere();
-    this.mesh = new THREE.Mesh(geometry, this.material);
-    this.wire = new THREE.Mesh(geometry, this.wireMaterial);
-    this.scene.add(this.mesh, this.wire);
+    this.useGeometry(geometry);
 
     // Overlay camera: the photo's own pinhole camera at the origin.
     const [fx, , cx, , fy, cy] = K;
@@ -145,17 +138,49 @@ export class MeshViewer {
     );
     this.overlayCamera.projectionMatrix.copy(P);
     this.overlayCamera.projectionMatrixInverse.copy(P).invert();
+    this.apply();
+  }
 
-    // Orbit camera: start from the photo's viewpoint, looking at the head.
-    const radius = geometry.boundingSphere.radius;
+  /**
+   * A mesh on its own, with no photo: a file opened in the viewer.
+   * @param {THREE.BufferGeometry} geometry with positions and normals
+   */
+  showGeometry(geometry) {
+    this.bitmap = null;
+    this.detection = null;
+    this.stage.style.aspectRatio = '4 / 3';
+    this.stage.style.width = 'min(100%, calc(75vh * 4 / 3))';
+    this.useGeometry(geometry);
+    this.setMode('orbit');
+  }
+
+  /** Replace the mesh and aim the orbit camera at it, from +z (the photo's viewpoint). */
+  useGeometry(geometry) {
+    if (this.mesh) {
+      this.scene.remove(this.mesh, this.wire);
+      this.mesh.geometry.dispose();
+    }
+    geometry.computeBoundingSphere();
+    this.mesh = new THREE.Mesh(geometry, this.material);
+    this.wire = new THREE.Mesh(geometry, this.wireMaterial);
+    this.scene.add(this.mesh, this.wire);
+
+    const { center, radius } = geometry.boundingSphere;
     this.controls.target.copy(center);
     const dist = radius / Math.sin(THREE.MathUtils.degToRad(15)) * 1.1;
     this.orbitCamera.position.copy(center).add(new THREE.Vector3(0, 0, dist));
+    this.orbitCamera.up.set(0, 1, 0);
     this.orbitCamera.near = dist / 100;
     this.orbitCamera.far = dist * 10;
     this.orbitCamera.updateProjectionMatrix();
     this.controls.update();
-    this.apply();
+    this.controls.saveState();
+  }
+
+  /** Back to the view the mesh was first shown from. */
+  resetView() {
+    this.controls.reset();
+    this.render();
   }
 
   setMode(mode) {
