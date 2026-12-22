@@ -16,7 +16,7 @@ const fmt = (d: Date) => d.toISOString().slice(0, 10);
 <Base>
   <span slot="stock" class="set-stock" aria-hidden="true">
     <span><img src="/empire/wood.webp" width="28" height="28" alt="" loading="lazy" /> posts <b>{posts.length}</b></span>
-    <span><img src="/empire/gold.webp" width="28" height="28" alt="" loading="lazy" /> tools <b>1</b></span>
+    <span><img src="/empire/gold.webp" width="28" height="28" alt="" loading="lazy" /> tools <b>2</b></span>
   </span>
   <EmpireMap />
   <Wordmark before="maybe" punct="?" after="null" />
@@ -62,6 +62,11 @@ const fmt = (d: Date) => d.toISOString().slice(0, 10);
           <Building name="market" icon class="set-thumb" />
           <span class="meta">/faces/</span>
           <a href="/faces/">Group the photos in your WhatsApp chats by face</a>
+        </li>
+        <li data-set-item="colossus">
+          <Building name="colossus" icon class="set-thumb" />
+          <span class="meta">/gmr/</span>
+          <a href="/gmr/">Fit a 3D head mesh to your own photos</a>
         </li>
       </ul>
     </div>

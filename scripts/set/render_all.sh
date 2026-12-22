@@ -9,7 +9,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 PY=${PYTHON:-python3}
 # The buildings on the home page's map, left to right.
-ITEMS=${ITEMS:-ziggurat,elders,granary,ring,market}
+ITEMS=${ITEMS:-ziggurat,elders,granary,ring,market,colossus}
 OUT=public/empire
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
