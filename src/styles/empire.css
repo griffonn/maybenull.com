@@ -1,0 +1,298 @@
+/*
+ * Empire mode: the optional look of a late-90s strategy game. Every rule here is
+ * scoped to <html data-mode="empire">, except the first line, which hides the mode's
+ * own markup on paper. Same type and components; the page becomes the game's
+ * interface: a timber bar, a map, and parchment sheets framed in wood on carved stone.
+ *
+ * Everything is beveled the way it was then: light from the top left, hard lines, no
+ * blur and no rounded corners. Pictures are shown pixel for pixel.
+ */
+
+.set-stage, .set-strip, .set-picture, .set-stock { display: none; }
+
+[data-mode='empire'] {
+  --bg: var(--parchment);
+  --raised: var(--parchment);
+  --surface: var(--parchment-2);
+  --surface-2: var(--parchment-3);
+  --line: var(--parchment-line);
+  --muted: var(--parchment-muted);
+  --astro-code-token-function: var(--code-function-empire);
+  --radius-sm: 0;
+  --radius: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  /* The two bevels: raised, and carved in. */
+  --out: inset 1px 1px 0 rgb(255 255 255 / 0.45), inset -1px -1px 0 rgb(0 0 0 / 0.45);
+  --in: inset 1px 1px 0 rgb(0 0 0 / 0.4), inset -1px -1px 0 rgb(255 255 255 / 0.3);
+
+  background: var(--stone) url('/empire/stone.webp') 50% 0;
+  overflow-x: clip; /* on both: body's alone would move to the viewport and stop clipping */
+
+  & body { background: none; padding-block: 0; overflow-x: clip; }
+  & :is(.set-view, .set-gone, .set-ball, .set-strip, .set-strip img) { image-rendering: pixelated; }
+
+  /* ---------- Sheets: parchment in a timber frame with gilt edges ---------- */
+
+  & :is(.sheet, .home-intro, .home-index, .panel) {
+    --wide: var(--frame);
+    position: relative;
+    border: var(--wide) solid transparent;
+    border-radius: 0;
+    background:
+      url('/empire/parchment.webp') padding-box,
+      linear-gradient(var(--bg) 0 0) padding-box,
+      url('/empire/timber.webp') border-box,
+      var(--timber) border-box;
+    box-shadow:
+      inset 0 0 0 1px var(--gilt-dark),
+      inset 3px 3px 0 rgb(0 0 0 / 0.16),
+      0 0 0 1px rgb(0 0 0 / 0.75),
+      5px 5px 0 1px rgb(0 0 0 / 0.3);
+  }
+  & :is(.sheet, .home-intro, .home-index, .panel)::before,
+  & :is(.sheet, .home-intro, .home-index, .panel)::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    border: 2px solid;
+  }
+  & :is(.sheet, .home-intro, .home-index, .panel)::before {
+    inset: calc(-1 * var(--wide));
+    border-color: var(--gilt) var(--gilt-dark) var(--gilt-dark) var(--gilt);
+  }
+  & :is(.sheet, .home-intro, .home-index, .panel)::after {
+    inset: -2px;
+    border-color: var(--gilt-dark) var(--gilt) var(--gilt) var(--gilt-dark);
+  }
+  & .panel { --wide: 8px; }
+  & .panel .panel, & .home-intro .panel {
+    border: 0;
+    background: var(--surface);
+    box-shadow: var(--in);
+    &::before, &::after { display: none; }
+  }
+
+  & main { max-width: calc(var(--measure) + 2 * var(--space-10) + 2 * var(--frame)); }
+  & :is(.sheet, .home-intro, .home-index) { padding: var(--space-10); }
+  & .sheet { margin: var(--space-10) 0; }
+  & .sheet > :last-child { margin-bottom: 0; }
+
+  /* Code, callouts and drop zones are cut into the parchment. */
+  & :is(pre, .callout, .drop) { box-shadow: var(--in); }
+  & .drop.over { box-shadow: inset 0 0 0 2px var(--accent); }
+
+  /* ---------- Buttons: raised stone, pushed in when pressed ---------- */
+
+  & :is(button:not(.link, .thumb, .set-ask), a.button, .mode-toggle.mode-toggle) {
+    --face: var(--stone);
+    border: 1px solid rgb(0 0 0 / 0.75);
+    border-radius: 0;
+    background: url('/empire/parchment.webp'), var(--face);
+    color: var(--fg);
+    text-decoration: none;
+    box-shadow: var(--out), inset 2px 2px 0 rgb(255 255 255 / 0.18), inset -2px -2px 0 rgb(0 0 0 / 0.2);
+  }
+  & :is(button, a.button).primary.primary {
+    --face: var(--accent);
+    color: var(--on-accent);
+  }
+  & :is(button:not(.link, .thumb, .set-ask):hover:not(:disabled), a.button:hover, .mode-toggle.mode-toggle:hover) {
+    outline: 1px solid var(--gilt);
+    outline-offset: 0;
+  }
+  & :is(button, a.button).primary.primary:hover:not(:disabled) { --face: var(--accent-strong); }
+  & :is(button:not(.link, .thumb, .set-ask):active:not(:disabled), a.button:active, .mode-toggle.mode-toggle:active) {
+    box-shadow: var(--in), inset 2px 2px 0 rgb(0 0 0 / 0.2);
+    transform: translate(1px, 1px);
+  }
+  & :is(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea) { box-shadow: var(--in); }
+
+  /* ---------- The bar at the top ---------- */
+
+  & .site-header.site-header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    width: 100vw;
+    height: 3rem;
+    margin: 0 0 0 calc(50% - 50vw);
+    padding: 0 calc(50vw - 50%);
+    background: url('/empire/timber.webp'), var(--timber);
+    border-bottom: 2px solid var(--gilt-dark);
+    box-shadow: inset 0 2px 0 var(--gilt), inset 0 -2px 0 var(--gilt), 0 1px 0 rgb(0 0 0 / 0.75);
+    z-index: 2;
+  }
+  & .site-header :is(.site-mark, .punct) { color: var(--on-timber); }
+  & .mode-toggle.mode-toggle { position: static; margin-left: auto; padding: var(--space-1) var(--space-3); }
+  & .set-stock {
+    display: flex;
+    gap: var(--space-3);
+    font-family: var(--mono);
+    font-size: var(--text-sm);
+    color: var(--on-timber);
+    & > span {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      padding: 0 var(--space-3) 0 var(--space-1);
+      background: rgb(0 0 0 / 0.35);
+      box-shadow: var(--in);
+    }
+    & b { font-weight: 600; }
+  }
+
+  /* The bar at the bottom. No text goes straight on the stone: its joints would cross it. */
+  & main { min-height: 100svh; display: flex; flex-direction: column; }
+  & .site-footer {
+    --muted: var(--on-timber);
+    width: 100vw;
+    margin: auto 0 0 calc(50% - 50vw);
+    padding: var(--space-3) calc(50vw - 50%);
+    border: 0;
+    background: url('/empire/timber.webp'), var(--timber);
+    box-shadow: inset 0 2px 0 var(--gilt), inset 0 4px 0 var(--gilt-dark), 0 -1px 0 rgb(0 0 0 / 0.75);
+    & a { color: var(--on-timber); text-decoration-color: currentColor; }
+  }
+
+  /* ---------- The clearing at the top of a page, with its building ---------- */
+
+  & .set-picture { display: block; }
+  & .set-picture img { display: block; }
+  & .set-strip {
+    display: block;
+    position: relative;
+    width: 100vw;
+    height: 220px;
+    margin-left: calc(50% - 50vw);
+    overflow: hidden;
+    background: url('/empire/strip-day.webp') 50% 0;
+    border-bottom: 2px solid var(--gilt-dark);
+    box-shadow: 0 1px 0 rgb(0 0 0 / 0.75);
+  }
+  & .set-strip img { position: absolute; bottom: 4px; left: calc(50% - 110px); }
+
+  /* ---------- Home: the map ---------- */
+
+  & .set-stage {
+    display: block;
+    position: relative;
+    width: 100vw;
+    margin-left: calc(50% - 50vw);
+    /* The middle of the map matters most: short windows lose some forest and some sea. */
+    height: clamp(500px, calc(100svh - 11rem), 660px);
+    overflow: hidden;
+    border-bottom: 2px solid var(--gilt-dark);
+    box-shadow: 0 1px 0 rgb(0 0 0 / 0.75);
+  }
+  & .set-frame {
+    --w: max(2048px, 100vw);
+    position: absolute;
+    width: var(--w);
+    aspect-ratio: 2048 / 660;
+    left: calc(50% - var(--w) / 2);
+    top: 38%;
+    transform: translateY(-38%);
+  }
+  & .set-view { display: block; width: 100%; height: 100%; }
+  & .set-layer, & .set-spot, & .set-ask, & .set-gone, & .set-ball, & .set-shade, & .set-pick { position: absolute; }
+  & .set-layer { inset: 0; }
+  & .set-gone { max-width: none; pointer-events: none; }
+  & :is(.set-ball, .set-shade) { transform: translate(-50%, -50%); pointer-events: none; max-width: none; }
+  & .set-shade {
+    width: 26px;
+    height: 12px;
+    border-radius: var(--radius-full);
+    background: rgb(0 0 0 / 0.7);
+  }
+  & .set-ask { background: none; border: 0; padding: 0; }
+  & .set-spot { text-decoration: none; }
+
+  /* Selected: a white outline on the ground and a name with a full health bar. */
+  & .set-pick {
+    width: 128px;
+    height: 128px;
+    border: solid var(--parchment);
+    border-width: 0 2px 2px 0;
+    transform: translate(-50%, -50%) scaleY(0.5) rotate(45deg);
+    opacity: 0;
+    pointer-events: none;
+  }
+  & .set-label {
+    position: absolute;
+    bottom: calc(100% + var(--space-2));
+    left: 50%;
+    transform: translateX(calc(-50% + var(--nudge, 0px)));
+    padding: var(--space-1) var(--space-3);
+    background: url('/empire/parchment.webp'), var(--parchment);
+    border: 1px solid rgb(0 0 0 / 0.75);
+    border-bottom: 6px solid var(--success);
+    box-shadow: var(--out), 3px 3px 0 rgb(0 0 0 / 0.35);
+    color: var(--fg);
+    font-size: var(--text-sm);
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 1;
+  }
+  & .set-spot[data-hot] { z-index: 1; }
+  & .set-spot[data-hot] :is(.set-label, .set-pick) { opacity: 1; }
+
+  /* The letters on the map are the title; the real h1 stays for assistive tech. */
+  & .set-stage + .wordmark { position: absolute; clip-path: inset(50%); margin: 0; }
+
+  & main:has(.home-intro) { max-width: 66rem; }
+  & .home:not(.site-header) { display: grid; gap: var(--space-8); margin: var(--space-10) 0; }
+  & .home-intro { padding: var(--space-6); }
+  & .home-intro .sig { margin-bottom: var(--space-5); }
+  & .home-intro .panel { margin: var(--space-6) 0 0; padding: var(--space-3) var(--space-4); }
+  & .home-index > .index-heading:first-child { margin-top: 0; }
+  & .home-index .index-list li { align-items: center; padding: var(--space-1) 0; }
+  & .home-index .index-list .meta { padding: 0; }
+  & li[data-hot] a { color: var(--accent); }
+
+  /* Like the pictures on a game's build buttons. */
+  & .set-thumb {
+    flex: none;
+    width: 58px;
+    height: 58px;
+    border: 1px solid rgb(0 0 0 / 0.75);
+    background: url('/empire/parchment.webp'), var(--stone);
+    box-shadow: var(--out);
+  }
+  & .set-thumb img { width: 56px; height: 56px; }
+  & [data-hot] .set-thumb { outline: 2px solid var(--gilt); }
+
+  @media (prefers-color-scheme: dark) {
+    --out: inset 1px 1px 0 rgb(255 255 255 / 0.22), inset -1px -1px 0 rgb(0 0 0 / 0.6);
+    --in: inset 1px 1px 0 rgb(0 0 0 / 0.7), inset -1px -1px 0 rgb(255 255 255 / 0.12);
+    & .set-strip { background-image: url('/empire/strip-night.webp'); }
+    & .set-pick { border-color: var(--on-timber); }
+  }
+
+  @media (min-width: 60rem) {
+    & .home:not(.site-header) { grid-template-columns: 21rem 1fr; align-items: start; }
+  }
+
+  /* ---------- Phones: a taller map, and sheets from edge to edge ---------- */
+
+  @media (max-width: 50rem) {
+    & .set-stage { height: auto; }
+    & .set-frame { position: relative; top: 0; left: 0; transform: none; width: 100%; aspect-ratio: 560 / 760; }
+    & .set-pick { width: 22.9vw; height: 22.9vw; }
+    & :is(.sheet, .home-intro, .home-index) {
+      margin-inline: calc(-1 * var(--space-4));
+      padding: var(--space-6) var(--space-3);
+      --wide: 8px;
+    }
+    & .sheet { margin-block: 0; }
+    & .home:not(.site-header) { gap: var(--space-5); margin-block: 0; }
+    & .set-strip { height: 190px; }
+    & .set-strip img { left: calc(50% - 60px); bottom: -32px; }
+    & .home-index .index-list li { display: grid; grid-template-columns: 58px 1fr; gap: 0 var(--space-4); }
+    & .home-index .index-list .set-thumb { grid-row: 1 / 3; }
+    & .site-header.site-header { gap: var(--space-3); }
+    & .set-stock { gap: var(--space-2); }
+    & .set-stock > span { padding-right: var(--space-2); gap: var(--space-1); }
+  }
+}

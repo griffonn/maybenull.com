@@ -10,7 +10,7 @@ tool follows them. The live catalog is **[/design/](https://maybenull.com/design
 | Element defaults (text, links, code, tables, controls, dialog) | `src/styles/base.css` |
 | Shared component classes | `src/styles/components.css` |
 | Astro components | `src/components/` (`Wordmark`, `Callout`) |
-| Plaza mode, the optional 3D look (§12) | `src/styles/plaza.css`, `src/set/` |
+| Empire mode, the optional strategy-game look (§12) | `src/styles/empire.css`, `src/set/`, `scripts/set/` |
 | Chart theme for Plotly | `public/js/chart-theme.js` (`window.mnChart`) |
 | Fonts | `astro.config.mjs` → `fonts` |
 | Code highlighting | `astro.config.mjs` → `markdown.shikiConfig` |
@@ -19,8 +19,8 @@ All the stylesheets load on every page through `src/layouts/Base.astro`.
 
 ## 1. Character
 
-This describes **paper mode**, the default. Readers can switch to **plaza mode**, a
-bright 3D look built from the same tokens, type and components: see §12.
+This describes **paper mode**, the default. Readers can switch to **empire mode**, the
+look of a late-90s strategy game around the same type, text and components: see §12.
 
 A personal lab notebook that happens to be a website. Warm paper, dark ink, one
 ember-orange accent, and a monospace voice for anything that is a name, a number
@@ -198,7 +198,7 @@ writing new CSS.
 | Component | Markup | Notes |
 |---|---|---|
 | Site header | automatic in `Base.astro` | small `maybe?null` home link on every page but home |
-| Mode switch | automatic, `[data-mode-toggle]` | "plaza mode" / "paper mode", top of every page. Needs JavaScript, so it is hidden without it |
+| Mode switch | automatic, `[data-mode-toggle]` | "empire mode" / "paper mode", top of every page. Needs JavaScript, so it is hidden without it |
 | Site footer | automatic | "home" (not on the home page) and the tagline |
 | Wordmark | `<Wordmark before="chat" punct="/" after="faces" />` | a page's h1 for the home page and tools. One accent character: `?` for the site, `/` for tools. Posts use a plain `<h1>` |
 | Lede | `<p class="lede">` | the paragraph under a wordmark |
@@ -326,45 +326,66 @@ orange, constants blue, strings green, functions violet, comments muted: all
 3. Update this file.
 4. Run `npm run build`, then check `/design/`, the home page, a post with charts and
    both tools in light and dark mode at desktop and phone widths, in paper and in
-   plaza mode (`localStorage.setItem('mn-mode', 'plaza')`).
+   empire mode (`localStorage.setItem('mn-mode', 'empire')`).
 
 Decisions behind the system (why no component library, why these fonts) are in
 `docs/design-decisions.md`.
 
-## 12. Plaza mode
+## 12. Empire mode
 
-An optional second look: a sunlit postmodern plaza. The page becomes the ground, the
-text sits on thick slabs of paper, buttons are keys that go down, and on the home page
-"maybe?null" stands on a striped terrace with a small building for each post in front.
+An optional second look: the site as a late-90s real-time strategy game. The home page
+is an isometric map where "maybe?null" stands in stone letters and every post is a
+building. Around it is the game's interface: a timber bar at the top and bottom,
+parchment sheets in gilt-edged frames, carved stone behind.
 
-**What stays the same**: every token above, the type, the components, the 640px reading
-column, chart colors and all the text. Text and charts still sit on `--bg`, so the
-contrast and palette checks hold.
+**What stays the same**: the type, the components, the 640px reading column, chart
+colors and all the text. The mode swaps the neutrals (`--bg`, `--surface`, `--line`,
+`--muted` become the `--parchment` tokens) and sets every radius to 0.
 
-**How it switches**: `<html data-mode="plaza">`, set by the button at the top of each
+**How it switches**: `<html data-mode="empire">`, set by the button at the top of each
 page and remembered in `localStorage` (`mn-mode`). An inline script in `Base.astro`
-applies it before first paint. Light and dark still follow the OS: day and night.
+applies it before first paint. Light and dark still follow the OS: day, and a night
+with torches.
+
+**How it's made**: like the art of that time. The models are built in code and rendered
+ahead from one fixed camera (`scripts/set/render.py`, Blender), then cut to 256 colors
+with dithering and checkerboard shadows (`finish.py`). The site ships WebP files
+(`public/empire/`) and no 3D engine. **All art is our own**: never copy pictures, icons,
+fonts or names from a game.
 
 Rules:
 
-- **Paper mode must not change.** Every rule in `plaza.css` is scoped to
-  `[data-mode='plaza']`. three.js is imported only when the mode is on.
-- **One sun**, at the front left. Front (bottom) edges are bright, right edges are in
-  shade, shadows fall to the right, in CSS and in 3D alike.
-- **Ember is still the one thing.** In the 3D set only the "?" and its ball are
-  `--set-ember`. Buildings use the other `--set-*` colors.
-- **The dot of the "?" is loose.** It hops across the landmarks once when the page
-  opens (about 5 seconds) and again when someone presses the "?". Nothing else moves by
-  itself, no frames are drawn while the scene is still, and `prefers-reduced-motion`
-  keeps the ball in place.
-- **The 3D is never the only way.** Its canvases are `aria-hidden`; the real `<h1>` and
-  the list of links are always in the page, and without WebGL the wordmark shows as text.
-- Text straight on `--ground` uses `--fg` or `--ground-muted`. No `--accent` text there
-  except a wordmark's punctuation.
+- **Paper mode must not change.** Every rule in `empire.css` is scoped to
+  `[data-mode='empire']`. The pictures are `display: none` and lazy on paper, so they
+  are never downloaded there.
+- **Hard edges.** Bevels are 1 and 2px lines, lit from the top left (`--out`, `--in`).
+  No blur, no rounded corners, no gradients. Pictures use `image-rendering: pixelated`.
+- **One camera.** Orthographic, 30 degrees down, 60px to the unit, sun from the upper
+  left. A building that ignores this looks pasted on.
+- **Text sits on parchment or timber**, never straight on the stone: its joints would
+  cross the letters. The parchment is light enough that text keeps 4.5:1 and chart
+  colors 3:1; check both if you change it.
+- **No purple**, function names in code included (`--code-function-empire`). Chart
+  colors stay as they are.
+- **Ember is still the one thing.** On the map only the "?" and its burning dot glow ember.
+- **The dot of the "?" is loose.** It bounces across the buildings once when the page
+  opens (about 4 seconds) and again when someone presses the "?". Nothing else moves by
+  itself, and `prefers-reduced-motion` keeps the dot in place.
+- **The picture is never the only way.** It is hidden from assistive tech; the real
+  `<h1>` and the list of links are always in the page.
 
-**Landmarks** (`src/set/landmarks.js`, names in `names.js`): `columns`, `steps`, `pair`,
-`void`, `faces`, `head`, `blocks`, `arch`, `tower`. A post picks the one that says
-something about it with `landmark:` in its frontmatter; otherwise it gets `arch`, `tower`
-or `blocks`. Tool pages pass `landmark="…"` to `<Base>`. A new one is a function that
-builds a group about 2 units wide standing on y = 0, plus its name in `names.js`.
-The home page stands the first six entries of its lists (`[data-set-item]`) on the plaza.
+**Buildings** (names in `src/set/names.js`): `granary`, `ziggurat`, `elders`, `ring`,
+`market`, `colossus`, `workshop`, `gate`, `tower`. A post picks the one that says
+something about it with `building:` in its frontmatter; otherwise it gets `gate`, `tower`
+or `workshop`. Tool pages pass `building="…"` to `<Base>`. A new post works right away, in
+the list and at the top of its own page. To also put it on the home page's map (up to
+six on a wide window; the sixth has a spot ready):
+
+```sh
+pip install bpy pillow numpy
+ITEMS=ziggurat,elders,granary,ring,market,tower scripts/set/render_all.sh home
+```
+
+A new kind of building is a function in `render.py` that builds it on a footprint about
+2 units wide, its name in `names.js` and `render_all.sh`, and
+`scripts/set/render_all.sh building:<name>`.

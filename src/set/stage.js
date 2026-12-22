@@ -1,366 +1,186 @@
-// The home page's set: "maybe?null" as ten standing letters on a terrace, and a
-// landmark for each post on the plaza in front. The dot of the "?" is a loose
-// ball. It hops across the landmarks once and drops back in; press the "?" to
-// send it off again. Frames are drawn only while something moves.
+// Life on the home page's map: links on the buildings, and the loose dot of the "?", a
+// burning shot that bounces across them once and drops back in. Press the "?" for another.
+// The map is a picture; wide.json and narrow.json (written by scripts/set/render.py) say
+// where things are in it, in pixels from the middle of its top edge.
 
-import * as THREE from 'three';
-import data from './glyphs.json';
-import { addLight, aim, boundsFrom, disposeScene, makeMaterials, makeRenderer, shadows } from './materials.js';
-import { buildLandmark } from './landmarks.js';
+import wide from './wide.json';
+import narrow from './narrow.json';
 
-const U = 1 / 500; // font units to scene units
-const STEP = data.advance * U;
-const DEPTH = 0.62;
-const YAW = 0.27;
-const PITCH = 0.46;
-const BALL = 0.21;
-
+const phone = matchMedia('(max-width: 50rem)');
+const dark = matchMedia('(prefers-color-scheme: dark)');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-function letter(ch, face, side) {
-  const trace = (path, c) => {
-    for (const [op, ...v] of c) {
-      const p = v.map((n) => n * U);
-      if (op === 'M') path.moveTo(...p);
-      else if (op === 'L') path.lineTo(...p);
-      else if (op === 'Q') path.quadraticCurveTo(...p);
-      else path.bezierCurveTo(...p);
-    }
-    return path;
-  };
-  const [outer, ...holes] = data.glyphs[ch];
-  const shape = trace(new THREE.Shape(), outer);
-  shape.holes = holes.map((h) => trace(new THREE.Path(), h));
-  const g = new THREE.ExtrudeGeometry(shape, { depth: DEPTH, bevelEnabled: false, curveSegments: 10 });
-  return new THREE.Mesh(g, [face, side]);
-}
-
-/** Everything that stands still. Returns the pieces the animation needs. */
-function build(items, narrow) {
-  const scene = new THREE.Scene();
-  const m = makeMaterials();
-  const boxes = [];
-  const add = (o) => {
-    scene.add(shadows(o));
-    boxes.push(new THREE.Box3().setFromObject(o));
-    return o;
-  };
-  const block = (w, h, d, mats, x, y, z) => {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats);
-    b.position.set(x, y + h / 2, z);
-    return add(b);
-  };
-  // Siena stripes: a terrace is a stack of thin courses.
-  const terrace = (w, d, x, z, courses, a, b, top) => {
-    const h = 0.2;
-    for (let i = 0; i < courses; i++) {
-      const mat = i % 2 ? b : a;
-      block(w, h, d, i === courses - 1 ? [mat, mat, top, mat, mat, mat] : mat, x, i * h, z);
-    }
-    return courses * h;
-  };
-
-  // Rows of letters: one on a wide screen, two on a phone.
-  const rows = narrow
-    ? [{ text: 'maybe?', z: -1.9, courses: 18 }, { text: 'null', z: 0, courses: 9 }]
-    : [{ text: 'maybe?null', z: 0, courses: 8 }];
-  const W = (narrow ? 6 : 10) * STEP + 1;
-  let home;
-  let asker;
-  for (const row of rows) {
-    const y = terrace(W, 1.7, 0, row.z - 0.62, row.courses, m.pink, m.white, m.pink);
-    const x0 = (-row.text.length * STEP) / 2 + (narrow && row.text === 'null' ? (W - 1 - 4 * STEP) / 2 : 0);
-    [...row.text].forEach((ch, i) => {
-      const ask = ch === '?';
-      const l = letter(ch, ask ? m.ember : m.blue, ask ? m.ember : m.mint);
-      // The y's tail hangs over the edge of the terrace, so letters stand at the front.
-      l.position.set(x0 + i * STEP, y + 0.02, row.z + 0.26 - DEPTH);
-      add(l);
-      if (ask) {
-        asker = l;
-        home = new THREE.Vector3(l.position.x + ((data.dot[0] + data.dot[2]) / 2) * U, y + BALL, row.z - 0.05);
-      }
-    });
+/** An element over the map. box and at are in map pixels; they become percent, as the map can scale. */
+function make(tag, className, map, box) {
+  const e = document.createElement(tag);
+  e.className = className;
+  if (box) {
+    const [x0, y0, x1, y1] = box;
+    put(e, map, x0, y0);
+    e.style.width = `${((x1 - x0) / map.width) * 100}%`;
+    e.style.height = `${((y1 - y0) / map.height) * 100}%`;
   }
-
-  // The plaza, with the landmarks on it.
-  const perRow = narrow ? 3 : Math.max(items.length, 4);
-  const lines = Math.ceil(items.length / perRow);
-  const floor = 0.3;
-  const pitch = W / perRow;
-  const depth = lines * 2.3 + 0.5;
-  const z0 = 0.23;
-  const tiles = m.checker('white', 'yellow', Math.round(W / 0.62), Math.round(depth / 0.62));
-  block(W, floor, depth, [m.mint, m.mint, tiles, m.mint, m.mint, m.mint], 0, 0, z0 + depth / 2);
-  const size = Math.min(1, pitch / 2.35) * (narrow ? 0.84 : 1);
-  const landmarks = items.map((item, i) => {
-    const line = Math.floor(i / perRow);
-    const inLine = Math.min(perRow, items.length - line * perRow);
-    const g = buildLandmark(item.landmark, m);
-    g.scale.setScalar(size);
-    g.position.set(((i % perRow) - (inLine - 1) / 2) * pitch, floor, z0 + 0.35 + 1.15 * (line + 0.55) * 2 - 0.1);
-    g.userData.item = i;
-    g.userData.y = floor;
-    add(g);
-    return g;
-  });
-
-  const ball = shadows(new THREE.Mesh(new THREE.SphereGeometry(BALL, 40, 28), m.ember));
-  ball.position.copy(home);
-  scene.add(ball);
-
-  addLight(scene, narrow ? 9 : 11);
-  return { scene, boxes, landmarks, ball, home, asker, W };
+  return e;
+}
+function put(e, map, x, y) {
+  e.style.left = `${(x / map.width) * 100 + 50}%`;
+  e.style.top = `${(y / map.height) * 100}%`;
 }
 
-/** The ball's trip: [seconds, from, to, height of the hop, landmark it lands on]. */
-function trip(set) {
-  const { home, landmarks, W } = set;
-  const hops = [];
-  let at = home.clone();
-  const go = (to, lift, hit = null) => {
-    hops.push({ time: 0.36 + 0.05 * at.distanceTo(to), from: at.clone(), to: to.clone(), lift, hit });
-    at = to.clone();
-  };
-  const stops = landmarks.map((g) => ({
-    g,
-    p: new THREE.Vector3(...g.userData.top).multiplyScalar(g.scale.x).add(g.position).add(new THREE.Vector3(0, BALL, 0)),
-  }));
-  // Right to left, at most five, then off the edge of the set.
-  stops.sort((a, b) => b.p.x - a.p.x);
-  for (const s of stops.slice(0, 5)) go(s.p, 0.9, s.g);
-  go(new THREE.Vector3(-W / 2 - 0.7, BALL, at.z), 0.7);
-  return hops;
-}
-
-export function mountStage(el, items) {
-  const canvas = el.querySelector('canvas');
-  const label = el.querySelector('.set-label');
-  const renderer = makeRenderer(canvas); // throws without WebGL
-  const camera = new THREE.OrthographicCamera();
-  const ray = new THREE.Raycaster();
-  const mouse = new THREE.Vector2();
-  const lean = { x: 0, y: 0, tx: 0, ty: 0 };
+/** items: [{row, href, title, building}] from the page's lists. */
+export function mountStage(stage, items) {
+  const frame = stage.querySelector('.set-frame');
   const off = new AbortController();
-  const on = (target, type, fn) => target.addEventListener(type, fn, { signal: off.signal, passive: true });
-  let set;
-  let narrow;
-  let hot = -1;
-  let hops = null;
-  let clock = 0;
-  let frame = 0;
-  let last = 0;
-  let seen = true;
+  const on = (target, type, fn) => target.addEventListener(type, fn, { signal: off.signal });
+  let layer;
+  let flight = 0;
+  let first = 0;
 
-  function rebuild() {
-    if (set) disposeScene(set.scene);
-    narrow = el.clientWidth < 640;
-    set = build(items, narrow);
-    set.bump = set.landmarks.map(() => ({ t: 1, amp: 0 }));
-    hops = null;
-    fit();
-  }
+  function lay() {
+    cancelAnimationFrame(flight);
+    flight = 0;
+    layer?.remove();
+    layer = make('div', 'set-layer');
+    const map = phone.matches ? narrow : wide;
+    const file = `/empire/${phone.matches ? 'narrow' : 'wide'}-${dark.matches ? 'night' : 'day'}`;
 
-  function fit() {
-    const w = el.clientWidth;
-    const h = el.clientHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
-    renderer.setSize(w, h, false);
-    // Frame the whole set, whatever the shape of the window.
-    const target = new THREE.Vector3(0, 1, 1);
-    aim(camera, target, YAW, PITCH);
-    const b = boundsFrom(camera, set.boxes);
-    const pad = narrow ? 1.04 : 1.1;
-    const scale = Math.max(((b.r - b.l) * pad) / Math.min(w, 1240), ((b.t - b.b) * 1.1) / h);
-    const cx = (b.l + b.r) / 2;
-    const cy = (b.t + b.b) / 2;
-    Object.assign(camera, {
-      left: cx - (w * scale) / 2,
-      right: cx + (w * scale) / 2,
-      top: cy + (h * scale) / 2,
-      bottom: cy - (h * scale) / 2,
-      near: 0.1,
-      far: 120,
-    });
-    camera.updateProjectionMatrix();
-    wake();
-  }
+    const gone = make('img', 'set-gone', map, map.patch); // the same spot, without the ball
+    gone.src = `${file}-gone.webp`;
+    const shade = make('span', 'set-shade');
+    const r = map.ball.radius;
+    const ball = make('img', 'set-ball', map, [0, 0, 2 * r, 2 * r]);
+    ball.src = `/empire/ball-${dark.matches ? 'night' : 'day'}.webp`;
+    gone.alt = ball.alt = '';
+    gone.hidden = shade.hidden = ball.hidden = true;
+    layer.append(gone);
 
-  function moveBall(dt) {
-    const b = set.ball;
-    clock += dt;
-    let t = clock;
-    for (const hop of hops) {
-      if (t < hop.time) {
-        const k = t / hop.time;
-        b.position.lerpVectors(hop.from, hop.to, k);
-        // A parabola through both ends that clears the higher one.
-        const top = Math.max(hop.from.y, hop.to.y) + hop.lift;
-        const a = Math.sqrt(top - hop.from.y);
-        const z = Math.sqrt(top - hop.to.y);
-        const peak = a / (a + z);
-        const fall = k < peak ? (1 - k / peak) ** 2 * (top - hop.from.y) : ((k - peak) / (1 - peak)) ** 2 * (top - hop.to.y);
-        b.position.y = top - fall;
-        return;
+    for (const [name, { box, foot }] of Object.entries(map.buildings)) {
+      const item = items.find((i) => i.building === name);
+      if (!item) continue;
+      const a = make('a', 'set-spot', map, box);
+      a.href = item.href;
+      a.tabIndex = -1; // the list below has the same links for the keyboard
+      const label = make('span', 'set-label');
+      label.textContent = item.title;
+      a.append(label);
+      const pick = make('span', 'set-pick'); // the white outline of a selected building
+      pick.style.left = `${((foot[0] - box[0]) / (box[2] - box[0])) * 100}%`;
+      pick.style.top = `${((foot[1] - box[1]) / (box[3] - box[1])) * 100}%`;
+      a.append(pick);
+      const hot = (yes) => () => {
+        a.toggleAttribute('data-hot', yes);
+        item.row.toggleAttribute('data-hot', yes);
+      };
+      for (const target of [a, item.row]) {
+        on(target, 'pointerenter', hot(true));
+        on(target, 'pointerleave', hot(false));
       }
-      t -= hop.time;
-      if (!hop.done) {
-        hop.done = true;
-        if (hop.hit) set.bump[hop.hit.userData.item] = { t: 0, amp: -0.12 };
-      }
+      on(item.row, 'focusin', hot(true));
+      on(item.row, 'focusout', hot(false));
+      layer.append(a);
     }
-    // Gone for a moment (the value is null), then back from above.
-    const gone = 0.45;
-    if (t < gone) {
-      b.visible = false;
+
+    const ask = make('button', 'set-ask', map, map.ask);
+    ask.type = 'button';
+    ask.tabIndex = -1;
+    ask.addEventListener('click', () => play(map, { gone, shade, ball }));
+    layer.append(shade, ball, ask);
+    frame.append(layer);
+    keepLabelsIn();
+    return () => play(map, { gone, shade, ball });
+  }
+
+  /** Labels are centered on their building, but never leave the window. */
+  function keepLabelsIn() {
+    for (const label of layer.querySelectorAll('.set-label')) {
+      label.style.setProperty('--nudge', '0px');
+      const r = label.getBoundingClientRect();
+      const w = document.documentElement.clientWidth;
+      const nudge = Math.max(0, 12 - r.left) - Math.max(0, r.right - (w - 12));
+      label.style.setProperty('--nudge', `${nudge}px`);
+    }
+  }
+
+  async function play(map, { gone, shade, ball }) {
+    if (flight || calm.matches) return;
+    flight = -1;
+    const mine = layer;
+    try {
+      await Promise.all([gone.decode(), ball.decode()]);
+    } catch {
+      flight = 0;
       return;
     }
-    b.visible = true;
-    const d = (t - gone) / 0.5;
-    b.position.copy(set.home);
-    if (d < 1) b.position.z += 0.75; // falls in front of the hook, then rolls under it
-    if (d < 1) b.position.y += 5 * (1 - d * d);
-    else if (d < 1.6) b.position.z += 0.75 * (1 - (d - 1) / 0.6) ** 2;
-    else hops = null;
-  }
+    if (mine !== layer) return;
 
-  function tick(now) {
-    frame = 0;
-    const dt = Math.min((now - last) / 1000 || 0, 0.05);
-    last = now;
-    let busy = false;
-    if (hops) {
-      moveBall(dt);
-      busy = true;
-    }
-    set.landmarks.forEach((g, i) => {
-      const b = set.bump[i];
-      if (b.t >= 1) return;
-      b.t = Math.min(1, b.t + dt / 0.55);
-      const s = b.amp * Math.sin(b.t * Math.PI * 3) * (1 - b.t) ** 2;
-      g.scale.y = g.scale.x * (1 + s);
-      busy = true;
+    const { home, radius, exit } = map.ball;
+    const stops = Object.values(map.buildings).map((b) => b.top).sort((a, b) => b[0] - a[0]);
+    const hops = [...stops, exit].map((to, i, all) => {
+      const from = i ? all[i - 1] : home;
+      return { from, to, time: 0.42 + 0.0005 * Math.abs(to[0] - from[0]) };
     });
-    const ease = 1 - Math.exp(-dt * 7);
-    lean.x += (lean.tx - lean.x) * ease;
-    lean.y += (lean.ty - lean.y) * ease;
-    if (Math.abs(lean.tx - lean.x) + Math.abs(lean.ty - lean.y) > 0.002) busy = true;
-    aim(camera, new THREE.Vector3(0, 1, 1), YAW + lean.x * 0.1, PITCH - lean.y * 0.05);
-    placeLabel();
-    renderer.render(set.scene, camera);
-    if (busy) wake();
+    put(ball, map, ...home);
+    gone.hidden = ball.hidden = shade.hidden = false;
+    const start = performance.now();
+
+    const step = (now) => {
+      let t = (now - start) / 1000;
+      for (const h of hops) {
+        if (t >= h.time) {
+          t -= h.time;
+          continue;
+        }
+        const k = Math.max(0, t / h.time);
+        // A parabola through both ends that clears the higher one (y runs down).
+        const top = Math.min(h.from[1], h.to[1]) - 70;
+        const a = Math.sqrt(h.from[1] - top);
+        const peak = a / (a + Math.sqrt(h.to[1] - top));
+        const f = k < peak ? 1 - k / peak : (k - peak) / (1 - peak);
+        const y = top + f * f * ((k < peak ? h.from[1] : h.to[1]) - top);
+        put(ball, map, h.from[0] + (h.to[0] - h.from[0]) * k, y);
+        // Its shadow, on whichever building is closer.
+        const spot = k < peak ? h.from : h.to;
+        const close = h.to === exit && k > peak ? 0 : f ** 4;
+        put(shade, map, spot[0] + 5, spot[1] + radius);
+        shade.style.opacity = close * 0.7;
+        flight = requestAnimationFrame(step);
+        return;
+      }
+      shade.hidden = true;
+      // Away for a moment (the value is null), then back from above, with one small bounce.
+      t -= 0.4;
+      const fall = 0.42;
+      const bounce = 0.26;
+      if (t < 0) ball.hidden = true;
+      else if (t < fall + bounce) {
+        ball.hidden = false;
+        const b = (t - fall) / bounce;
+        put(ball, map, home[0], t < fall ? home[1] - (1 - (t / fall) ** 2) * (home[1] + 30) : home[1] - 4 * b * (1 - b) * 14);
+      } else {
+        gone.hidden = ball.hidden = true;
+        flight = 0;
+        return;
+      }
+      flight = requestAnimationFrame(step);
+    };
+    flight = requestAnimationFrame(step);
   }
 
-  function wake() {
-    if (!frame && seen) {
-      frame = requestAnimationFrame(tick);
-    }
-  }
-
-  function play() {
-    if (hops || calm.matches) return;
-    hops = trip(set);
-    clock = 0;
-    last = performance.now();
-    wake();
-  }
-
-  function placeLabel() {
-    if (hot < 0) return;
-    const g = set.landmarks[hot];
-    const v = new THREE.Vector3(...g.userData.top).setX(0).multiplyScalar(g.scale.x).add(g.position).project(camera);
-    const half = label.offsetWidth / 2 + 12;
-    const x = ((v.x + 1) / 2) * el.clientWidth;
-    label.style.left = `${Math.max(half, Math.min(el.clientWidth - half, x))}px`;
-    label.style.top = `${((1 - v.y) / 2) * el.clientHeight - 14}px`;
-  }
-
-  function heat(i) {
-    if (i === hot) return;
-    hot = i;
-    label.hidden = i < 0;
-    items.forEach((it, k) => it.row?.toggleAttribute('data-hot', k === i));
-    if (i >= 0) {
-      label.textContent = items[i].title;
-      if (!calm.matches) set.bump[i] = { t: 0, amp: 0.1 };
-      last = performance.now();
-    }
-    wake();
-  }
-
-  /** What's under the pointer: a landmark's index, 'ask' for the "?" or its ball, or null. */
-  function pick(e) {
-    const r = canvas.getBoundingClientRect();
-    mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
-    ray.setFromCamera(mouse, camera);
-    if (ray.intersectObjects([set.asker, set.ball]).length) return 'ask';
-    const hit = ray.intersectObjects(set.landmarks)[0];
-    if (!hit) return null;
-    let o = hit.object;
-    while (o.userData.item === undefined) o = o.parent;
-    return o.userData.item;
-  }
-
-  on(canvas, 'pointermove', (e) => {
-    if (e.pointerType !== 'mouse') return;
-    const p = pick(e);
-    canvas.style.cursor = p === null ? '' : 'pointer';
-    heat(typeof p === 'number' ? p : -1);
-    if (calm.matches) return;
-    lean.tx = (e.clientX / innerWidth) * 2 - 1;
-    lean.ty = (e.clientY / innerHeight) * 2 - 1;
-    if (!frame) last = performance.now();
-    wake();
-  });
-  on(canvas, 'pointerleave', () => {
-    lean.tx = lean.ty = 0;
-    heat(-1);
-    wake();
-  });
-  on(canvas, 'click', (e) => {
-    const p = pick(e);
-    if (p === 'ask') play();
-    else if (p !== null) location.href = items[p].href;
-  });
-  items.forEach((it, i) => {
-    if (!it.row) return;
-    on(it.row, 'pointerenter', () => heat(i));
-    on(it.row, 'pointerleave', () => heat(-1));
-    on(it.row, 'focusin', () => heat(i));
-    on(it.row, 'focusout', () => heat(-1));
-  });
-
-  const sizes = new ResizeObserver(() => {
-    if (!el.clientWidth) return;
-    if (el.clientWidth < 640 !== narrow) rebuild();
-    else fit();
-  });
-  const view = new IntersectionObserver(([e]) => {
-    seen = e.isIntersecting;
-    last = performance.now();
-    wake();
-  });
-
-  rebuild();
-  sizes.observe(el);
-  view.observe(el);
-  el.dataset.live = '';
-  const first = setTimeout(play, 1100);
+  const go = lay();
+  on(phone, 'change', lay);
+  on(dark, 'change', lay);
+  on(window, 'resize', keepLabelsIn);
+  const view = frame.querySelector('.set-view');
+  const ready = () => (first = setTimeout(go, 900));
+  if (view.complete && view.naturalWidth) ready();
+  else view.addEventListener('load', ready, { once: true, signal: off.signal });
 
   return function unmount() {
     clearTimeout(first);
-    cancelAnimationFrame(frame);
-    seen = false;
+    cancelAnimationFrame(flight);
     off.abort();
-    sizes.disconnect();
-    view.disconnect();
-    heat(-1);
-    cancelAnimationFrame(frame);
-    disposeScene(set.scene);
-    renderer.dispose();
-    renderer.forceContextLoss();
-    // A canvas can't get a second context once its first is lost.
-    canvas.replaceWith(canvas.cloneNode());
-    delete el.dataset.live;
+    layer.remove();
+    layer = null;
+    for (const i of items) i.row.removeAttribute('data-hot');
   };
 }

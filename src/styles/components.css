@@ -9,7 +9,7 @@
 /* ---------- Site chrome ---------- */
 
 .site-header { position: relative; margin: calc(-1 * var(--space-10)) 0 var(--space-12); }
-/* Switches between paper and plaza mode (DESIGN.md §12). Out of flow, so it moves nothing. */
+/* Switches between paper and empire mode (DESIGN.md §12). Out of flow, so it moves nothing. */
 .mode-toggle { position: absolute; right: 0; top: 0; }
 .site-header .mode-toggle { font-family: var(--mono); font-size: var(--text-sm); }
 .site-header.home { height: 0; margin: 0; }

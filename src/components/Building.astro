@@ -1,0 +1,21 @@
+---
+/**
+ * A building for empire mode, day or night. Decorative: the page works without it.
+ * It is display: none on paper, and lazy, so paper mode never downloads it.
+ */
+import type { Building } from '../set/names.js';
+
+interface Props {
+  name: Building;
+  /** The square picture for lists, without the shadow. */
+  icon?: boolean;
+  class?: string;
+}
+const { name, icon = false, class: className } = Astro.props;
+const src = (mode: string) => `/empire/${name}-${mode}${icon ? '-icon' : ''}.webp`;
+---
+
+<picture class:list={['set-picture', className]}>
+  <source media="(prefers-color-scheme: dark)" srcset={src('night')} />
+  <img src={src('day')} width={icon ? 56 : 300} height={icon ? 56 : 240} alt="" loading="lazy" decoding="async" />
+</picture>

@@ -3,7 +3,7 @@ title: "Pairwise learning, against a baseline that learns"
 description: A new paper reports that training on "which face is older?" cuts small-data age error from 22.6 to 13.9 years. On the paper's kind of split, predicting one constant age scores 22.2. Plain MSE regression, same network, gets 12.0–13.7 at N=100 and beats or ties pairwise at every N I tried.
 date: 2026-10-22
 draft: false
-landmark: pair
+building: elders
 ---
 
 A new paper trains a network on pairs of faces ("which one is older?") instead
