@@ -112,18 +112,22 @@ listen for the attribute too.
   `--on-photo` and `--mesh` tokens.
 - Native controls and scrollbars follow dark mode (`color-scheme: light dark`).
 
-## Plaza mode: a second look, off by default
+## Empire mode: a second look, off by default
 
-A bright postmodern 3D version of the site, added as a mode instead of a replacement.
+The site as a late-90s strategy game, added as a mode instead of a replacement.
 
 - **A mode, not a redesign.** The paper look suits long technical posts, and nobody
-  should download a 3D engine to read one. three.js (already used by `/gmr/`) loads only
-  after a reader turns the mode on.
+  should download a map to read one.
 - **An attribute on `<html>`**, not separate pages: same markup, same URLs, and one
   scoped stylesheet that can't leak into paper mode.
-- **An axonometric camera** (no vanishing point) because it's how postmodern architects
-  drew, and because flat CSS slabs can match it exactly.
-- **Landmarks in code**, not image files: they follow light and dark mode, and a new
-  post gets one without anyone rendering a picture.
-- **Small pictures are drawn once**, then the WebGL context is released, so `/gmr/` has
-  the GPU to itself.
+- **It replaced plaza mode.** The first version was a postmodern plaza drawn live with
+  three.js. It looked like a toy. A game map gives the buildings a reason to be there, and
+  a dated look on purpose ages better than a modern one that falls short.
+- **Rendered ahead, not live.** Games of that time shipped pictures rendered from 3D
+  models, so doing the same is what makes it look right, and the files are smaller than
+  three.js was. The price: a new post appears on the home page's map only after a
+  render. Its own building works at once, because all of them are rendered.
+- **Everything in code, all of it original.** The scene is a Python script, so it can be
+  changed in a diff, and no art comes from any game.
+- **The dot is separate**: a small sprite moves over the picture, and a patch without the
+  dot covers its place while it's away. No video needed.

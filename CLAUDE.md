@@ -25,7 +25,7 @@ markup, CSS or a chart:
 7. Check your work: `npm run build`, `npx astro preview`, then look at the
    changed pages and `/design/` in light and dark mode (Playwright with
    `colorScheme: 'dark'`), at 1100px and 390px wide, in paper mode (the default) and
-   plaza mode (`localStorage` key `mn-mode` = `plaza`; DESIGN.md §12).
+   empire mode (`localStorage` key `mn-mode` = `empire`; DESIGN.md §12).
 
 ## Commands
 

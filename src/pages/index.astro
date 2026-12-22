@@ -1,8 +1,10 @@
 ---
 import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
+import Building from '../components/Building.astro';
+import EmpireMap from '../components/EmpireMap.astro';
 import Wordmark from '../components/Wordmark.astro';
-import { landmarkFor } from '../set/names.js';
+import { buildingFor } from '../set/names.js';
 
 const posts = (await getCollection('posts', ({ data }) => !data.draft)).sort(
   (a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
@@ -12,11 +14,11 @@ const fmt = (d: Date) => d.toISOString().slice(0, 10);
 ---
 
 <Base>
-  {/* Plaza mode only: src/set/stage.js draws the wordmark and a landmark per [data-set-item] here. */}
-  <div class="set-stage">
-    <canvas aria-hidden="true"></canvas>
-    <span class="set-label" aria-hidden="true" hidden></span>
-  </div>
+  <span slot="stock" class="set-stock" aria-hidden="true">
+    <span><img src="/empire/wood.webp" width="28" height="28" alt="" loading="lazy" /> posts <b>{posts.length}</b></span>
+    <span><img src="/empire/gold.webp" width="28" height="28" alt="" loading="lazy" /> tools <b>1</b></span>
+  </span>
+  <EmpireMap />
   <Wordmark before="maybe" punct="?" after="null" />
 
   <div class="home">
@@ -44,8 +46,8 @@ const fmt = (d: Date) => d.toISOString().slice(0, 10);
         ) : (
           <ul class="index-list">
             {posts.map((post) => (
-              <li data-set-item={landmarkFor(post)}>
-                <canvas class="set-thumb" data-landmark={landmarkFor(post)} aria-hidden="true" />
+              <li data-set-item={buildingFor(post)}>
+                <Building name={buildingFor(post)} icon class="set-thumb" />
                 <time class="meta" datetime={post.data.date.toISOString()}>{fmt(post.data.date)}</time>
                 <a href={`/posts/${post.id}/`}>{post.data.title}</a>
               </li>
@@ -56,8 +58,8 @@ const fmt = (d: Date) => d.toISOString().slice(0, 10);
 
       <h2 class="index-heading">in your browser</h2>
       <ul class="index-list">
-        <li data-set-item="faces">
-          <canvas class="set-thumb" data-landmark="faces" aria-hidden="true"></canvas>
+        <li data-set-item="market">
+          <Building name="market" icon class="set-thumb" />
           <span class="meta">/faces/</span>
           <a href="/faces/">Group the photos in your WhatsApp chats by face</a>
         </li>

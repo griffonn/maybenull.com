@@ -1,0 +1,19 @@
+---
+/**
+ * The home page's map in empire mode: a picture rendered by scripts/set/render.py, in a wide
+ * and a phone layout, day and night. src/set/stage.js adds the links on the buildings and
+ * the bouncing shot. The page's <h1> and lists carry the content, so all of this is hidden
+ * from assistive tech.
+ */
+---
+
+<div class="set-stage" aria-hidden="true">
+  <div class="set-frame">
+    <picture>
+      <source media="(max-width: 50rem) and (prefers-color-scheme: dark)" srcset="/empire/narrow-night.webp" />
+      <source media="(max-width: 50rem)" srcset="/empire/narrow-day.webp" />
+      <source media="(prefers-color-scheme: dark)" srcset="/empire/wide-night.webp" />
+      <img class="set-view" src="/empire/wide-day.webp" alt="" loading="lazy" draggable="false" />
+    </picture>
+  </div>
+</div>

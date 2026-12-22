@@ -1,11 +1,11 @@
-"""Outlines of the wordmark's letters, for the 3D set on the home page.
+"""Outlines of the wordmark's letters, for the empire-mode renders.
 
-Writes src/set/glyphs.json: JetBrains Mono ExtraBold contours for the letters of
+Writes scripts/set/glyphs.json: JetBrains Mono ExtraBold contours for the letters of
 "maybe?null", as lists of [op, x, y, ...] in font units (y up). The dot of the
 "?" is left out, because in the set it is a ball.
 
     pip install fonttools brotli
-    python scripts/set/make_glyphs.py <JetBrains Mono variable .woff2> src/set/glyphs.json
+    python scripts/set/make_glyphs.py <JetBrains Mono variable .woff2> scripts/set/glyphs.json
 """
 import json
 import sys

@@ -3,23 +3,24 @@ import { Font } from 'astro:assets';
 import '../styles/tokens.css';
 import '../styles/base.css';
 import '../styles/components.css';
-import '../styles/plaza.css';
-import type { Landmark } from '../set/names.js';
+import '../styles/empire.css';
+import BuildingPicture from '../components/Building.astro';
+import type { Building } from '../set/names.js';
 
 interface Props {
   title?: string;
   description?: string;
   /** Keep the page out of search results (e.g. the /design/ style guide). */
   noindex?: boolean;
-  /** The small building at the top of the page in plaza mode. */
-  landmark?: Landmark;
+  /** The building at the top of the page in empire mode. */
+  building?: Building;
 }
 
 const {
   title,
   description = "Nora Nilsson's corner of the internet. Value may be null.",
   noindex = false,
-  landmark,
+  building,
 } = Astro.props;
 
 const pageTitle = title ? `${title} · maybenull` : 'maybenull';
@@ -35,7 +36,7 @@ const isHome = Astro.url.pathname === '/';
     <script is:inline>
       // Before first paint, so the page doesn't flash in the wrong mode. See src/set/mode.js.
       try {
-        if (localStorage.getItem('mn-mode') === 'plaza') document.documentElement.dataset.mode = 'plaza';
+        if (localStorage.getItem('mn-mode') === 'empire') document.documentElement.dataset.mode = 'empire';
       } catch {}
     </script>
     <title>{pageTitle}</title>
@@ -61,9 +62,10 @@ const isHome = Astro.url.pathname === '/';
             </a>
           )
         }
-        <button class="link mode-toggle" data-mode-toggle hidden>plaza mode</button>
+        <slot name="stock" />
+        <button class="link mode-toggle" data-mode-toggle hidden>empire mode</button>
       </header>
-      {landmark && <canvas class="set-landmark" data-landmark={landmark} aria-hidden="true" />}
+      {building && <div class="set-strip" aria-hidden="true"><BuildingPicture name={building} /></div>}
       <div class={isHome ? undefined : 'sheet'}>
         <slot />
       </div>
