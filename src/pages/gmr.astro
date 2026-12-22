@@ -60,6 +60,7 @@ import Wordmark from '../components/Wordmark.astro';
         <select id="mode">
           <option value="overlay">on the photo</option>
           <option value="orbit">3D, drag to turn</option>
+          <option value="photo3d">3D with the photo's colors</option>
         </select>
       </label>
       <label class="inline">opacity <input id="opacity" type="range" min="0" max="1" step="0.05" value="0.85" /></label>
@@ -145,6 +146,12 @@ import Wordmark from '../components/Wordmark.astro';
     </li>
     <li>
       Each model looks for one face. For a group photo, drag a box around the face you want.
+    </li>
+    <li>
+      "3D with the photo's colors" projects the photo onto the mesh through the same camera the
+      mesh was placed with. Only the part of the head the camera saw gets colors; the back of the
+      head, the underside of the chin and anything hidden behind the nose stay plain clay. The
+      colors include the photo's own lighting, so they aren't lit again.
     </li>
     <li>
       The viewer shows a mesh as plain clay, from the front (+z, y up), which is how this page
