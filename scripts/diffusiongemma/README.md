@@ -23,6 +23,20 @@ node scripts/diffusiongemma/serve.cjs   # then open http://localhost:8123/gpu-ch
 If the two quantized `webgpu` rows say `ok`, the GPU route is open on that machine.
 It would still need about 16 GB of GPU memory for the weights.
 
+## The run
+
+Prompt: "Why is the sky blue? Answer in two sentences." It stopped by its own rule after
+8 steps (7.6 minutes, one seed):
+
+> The sky is blue because of Rayleigh scattering, where sunlight hits the Earth's atmosphere
+> and scatters in all directions. Blue light travels in shorter, smaller waves, causing it to be
+> scattered more than other colors.
+
+On the first step, the most likely token matched the float32 reference at 93% of the 256
+positions (80% of the first 30). Activations drift from the reference with depth, by up to 65% in
+the later layers on that random canvas. That is not explained yet: int4 weights and the CPU
+kernels' int8 activations both add error. No quality benchmark was run.
+
 ## How it works
 
 - One LiteRT graph per layer (530 MB: experts in int4 blocks of 32, other
