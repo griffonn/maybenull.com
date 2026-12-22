@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><title>LiteRT.js moe op check</title>
+<pre id="out">running…</pre>
+<script type="importmap">{"imports":{"@litertjs/core":"/nm/@litertjs/core/dist/index.js","@litertjs/wasm-utils":"/nm/@litertjs/wasm-utils/dist/index.js"}}</script>
+<script type="module">
+// Runs LiteRT's mixture-of-experts op on this machine's GPU and compares it with PyTorch.
+import * as lrt from '@litertjs/core';
+const out = document.getElementById('out'); out.textContent = '';
+const say = (s) => { out.textContent += s + '\n'; };
+const f32 = async (u) => new Float32Array(await (await fetch(u)).arrayBuffer());
+const cases = [['float32', 'moe_16_4_2_16_32_b32_0'], ['int8', 'moe_128_16_4_64_32_b8_0'], ['int4, blocks of 32', 'moe_128_16_4_64_32_b4_32']];
+try {
+  const a = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
+  say(a ? `GPU: ${a.info.vendor} ${a.info.architecture} ${a.info.description}` : 'No WebGPU adapter: only the CPU rows will run.');
+  await lrt.loadLiteRt('/nm/@litertjs/core/wasm/');
+  for (const [label, name] of cases) for (const accelerator of ['wasm', 'webgpu']) {
+    try {
+      const j = await (await fetch(name + '.tflite.json')).json();
+      const m = await lrt.loadAndCompile(new Uint8Array(await (await fetch(name + '.tflite')).arrayBuffer()), { accelerator });
+      const inputs = {};
+      for (const k in j.in) inputs[k] = new lrt.Tensor(await f32(`${name}.tflite.${k}.bin`), j.in[k]);
+      let o = (await m.run(inputs)).output_0;
+      if (o.accelerator !== 'wasm') o = await o.moveTo('wasm');
+      const got = o.toTypedArray(), ref = await f32(name + '.tflite.output_0.bin');
+      let e = 0, s = 0; for (let i = 0; i < ref.length; i++) { e += (got[i] - ref[i]) ** 2; s += ref[i] ** 2; }
+      const err = Math.sqrt(e / s);
+      say(`${err < 0.02 ? 'ok   ' : 'WRONG'} ${accelerator.padEnd(6)} ${label}: relative error ${err.toExponential(1)}`);
+    } catch (e) { say(`FAIL  ${accelerator.padEnd(6)} ${label}: ${String(e.message || e).split('\n').pop().trim().slice(0, 160)}`); }
+  }
+  say('done');
+} catch (e) { say('FAILED: ' + e); }
+</script>
