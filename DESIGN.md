@@ -378,8 +378,9 @@ Rules:
 `market`, `colossus`, `workshop`, `gate`, `tower`. A post picks the one that says
 something about it with `building:` in its frontmatter; otherwise it gets `gate`, `tower`
 or `workshop`. Tool pages pass `building="…"` to `<Base>`. A new post works right away, in
-the list and at the top of its own page. To also put it on the home page's map (up to
-six on a wide window; the sixth has a spot ready):
+the list and at the top of its own page. The home page's map has six spots, all taken now.
+To put another building there, swap one out, or add a spot to both layouts in `home()` in
+`render.py`:
 
 ```sh
 pip install bpy pillow numpy

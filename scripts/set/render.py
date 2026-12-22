@@ -33,7 +33,7 @@ ap.add_argument("view")
 ap.add_argument("mode", choices=["day", "night"])
 ap.add_argument("out")
 ap.add_argument("--samples", type=int, default=64)
-ap.add_argument("--items", default="ziggurat,elders,granary,ring,market", help="buildings on the map, left to right")
+ap.add_argument("--items", default="ziggurat,elders,granary,ring,market,colossus", help="buildings on the map, left to right")
 ap.add_argument("--gone", action="store_true", help="render only the patch around the dot of the ?, without the dot")
 args = ap.parse_args()
 NIGHT = args.mode == "night"
@@ -873,10 +873,11 @@ def home(narrow):
 
     built = []
     if narrow:
-        # Three behind, two in front.
-        spots = [(-2.95, -1.0), (0, -2.5), (2.95, -1.0), (-1.75, -6.1), (1.75, -6.1), (0, -8)]
+        # Three behind, three in front.
+        spots = [(-2.95, -1.0), (0, -2.5), (2.95, -1.0), (-2.95, -6.1), (2.95, -6.1), (0, -7.4)]
     else:
-        spots = [(-5.3, -1.6), (-2.65, -3.3), (0, -1.9), (2.7, -3.3), (5.35, -1.6), (8.2, -3.4)]
+        # Close enough together that a small laptop's window shows all six.
+        spots = [(-5.6, -1.6), (-3.35, -3.5), (-1.1, -1.7), (1.15, -3.5), (3.4, -1.5), (5.65, -3.4)]
     for name, (x, y) in zip(items, spots):
         built.append((name, *building(name, x, y), (x, y)))
 
@@ -887,12 +888,12 @@ def home(narrow):
         forest(5.0, 4.6, 0.7, 2.6, 10, ["pine", "oak"])
         heap(3.3, 2.2, "goldore", 14)
         heap(-3.6, 1.7, "rock", 14)
-        for p in ((-3.9, -4.2), (-3.4, -4.8), (-4.2, -5.2)):
+        for p in ((-4.1, -8.0), (-3.4, -8.5), (-2.5, -8.7)):
             bush(*p)
-        sheep(3.9, -4.6, 0.4), sheep(3.6, -5.9, 2.6), sheep(4.2, -7.0, 3.4)
-        villager(-2.75, 1.0, 2.2), villager(2.5, 1.2, 1.2), villager(0.1, -4.7, 0.4, tool=None), villager(-2.9, -3.9, 1.0, tool=None)
-        shore = lambda m, x, y: m.math("DIVIDE", m.math("ADD", m.math("ADD", y, 9.0), m.math("MULTIPLY", x, 0.12)), 3.0)
-        boat(2.4, -10.6)
+        sheep(4.1, -8.0, 0.4), sheep(3.2, -8.6, 2.6), sheep(2.1, -8.4, 3.4)
+        villager(-2.75, 1.0, 2.2), villager(2.5, 1.2, 1.2), villager(1.5, -4.7, 0.4, tool=None), villager(-1.5, -4.5, 1.0, tool=None)
+        shore = lambda m, x, y: m.math("DIVIDE", m.math("ADD", m.math("ADD", y, 9.8), m.math("MULTIPLY", x, 0.12)), 3.0)
+        boat(2.4, -11.3)
     else:
         w, h, cy = 2048, 660, -0.55
         forest(-9.6, 5.0, 2.3, 3.0, 46, ["oak", "pine", "oak"])
@@ -900,7 +901,7 @@ def home(narrow):
         forest(10.2, 6.4, 3.0, 2.2, 44, ["pine", "pine", "oak"])
         forest(15.0, 3.0, 2.0, 5.0, 60, ["pine", "oak"])
         forest(0, 9.3, 17, 1.9, 190, ["pine", "oak", "pine"])
-        for x, y in ((9.4, -5.2), (10.3, -6.4), (8.4, -7.0), (12.6, -4.6), (-1.6, -7.3), (1.4, -6.8), (13.6, -5.6), (5.2, -7.0)):
+        for x, y in ((9.4, -5.2), (10.3, -6.4), (8.4, -7.0), (12.6, -4.6), (-1.9, -7.2), (0.1, -7.1), (13.6, -5.6), (3.4, -7.2)):
             tree("palm", x, y, 1.05)
         heap(8.3, 3.0, "goldore", 20)
         heap(-8.1, 0.2, "rock", 18)
@@ -912,8 +913,8 @@ def home(narrow):
         for i, (x, y) in enumerate(((-6.7, -5.6), (-5.9, -6.2), (-6.9, -6.7), (-5.2, -5.4))):
             sheep(x, y, i * 1.7)
         villager(-7.1, -0.4, 2.0), villager(7.3, 2.2, 1.0), villager(7.7, 3.6, 0.3), villager(-7.0, -3.6, 0.8, tool=None)
-        villager(8.3, -1.5, 0.5, tool="hoe"), villager(-1.3, -0.9, -0.6, tool=None), villager(4.1, -1.0, 0.8, "red", None)
-        villager(-9.0, 2.6, 2.4), villager(0.4, -4.9, 0.3, tool=None), villager(-4.1, -5.6, 2.8, tool=None)
+        villager(8.3, -1.5, 0.5, tool="hoe"), villager(-2.4, -0.6, -0.6, tool=None), villager(5.0, -0.9, 0.8, "red", None)
+        villager(-9.0, 2.6, 2.4), villager(2.4, -5.0, 0.3, tool=None), villager(-4.1, -5.6, 2.8, tool=None)
         shore = lambda m, x, y: m.math("DIVIDE", m.math("ADD", m.math("ADD", y, 8.2), m.math("MULTIPLY", m.math("ABSOLUTE", m.math("SUBTRACT", x, -2.0)), 0.11)), 3.0)
         boat(2.6, -9.6)
 
