@@ -16,7 +16,7 @@ const fmt = (d: Date) => d.toISOString().slice(0, 10);
 <Base>
   <span slot="stock" class="set-stock" aria-hidden="true">
     <span><img src="/empire/wood.webp" width="28" height="28" alt="" loading="lazy" /> posts <b>{posts.length}</b></span>
-    <span><img src="/empire/gold.webp" width="28" height="28" alt="" loading="lazy" /> tools <b>4</b></span>
+    <span><img src="/empire/gold.webp" width="28" height="28" alt="" loading="lazy" /> tools <b>5</b></span>
   </span>
   <EmpireMap />
   <Wordmark before="maybe" punct="?" after="null" />
@@ -77,6 +77,11 @@ const fmt = (d: Date) => d.toISOString().slice(0, 10);
           <Building name="tower" icon class="set-thumb" />
           <span class="meta">/play/</span>
           <a href="/play/">Get live football commentary on your mouse</a>
+        </li>
+        <li data-set-item="workshop">
+          <Building name="workshop" icon class="set-thumb" />
+          <span class="meta">/dory/</span>
+          <a href="/dory/">Chat with a language model on your own GPU</a>
         </li>
       </ul>
     </div>
