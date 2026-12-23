@@ -1,0 +1,123 @@
+---
+import Base from '../layouts/Base.astro';
+import Wordmark from '../components/Wordmark.astro';
+---
+
+<Base
+  title="Live commentary on your mouse"
+  description="Two football commentators lose their minds over whatever your cursor does for the next 90 seconds."
+  building="tower"
+>
+  <Wordmark before="play" punct="/" after="by-play" />
+  <p class="lede">
+    Two football commentators, a full stadium, and you, moving a mouse. The match lasts 90 minutes, and a minute
+    lasts a second. Nothing about how you play leaves this tab.
+  </p>
+
+  <section class="step">
+    <h2>1. the match</h2>
+    <div class="row">
+      <button id="start" class="primary" disabled>Kick off</button>
+      <span class="note">Turn your sound on. The commentary is a 5 MB download.</span>
+    </div>
+    <progress id="bar" max="1" value="0" hidden></progress>
+    <p id="status" class="status" aria-live="polite"></p>
+
+    <div class="board">
+      <span>visitor <b id="home">0</b></span>
+      <span id="clock" class="clock">0'</span>
+      <span><b id="away">0</b> page</span>
+    </div>
+    <div class="caption-box"><p id="who" class="meta"></p><p id="said" class="said"></p></div>
+
+    <div class="pitch">
+      <button id="button" class="primary" disabled>The button</button>
+      <label class="inline"><input id="box" type="checkbox" autocomplete="off" disabled /> a box</label>
+      <label class="inline">a slider <input id="slider" type="range" autocomplete="off" disabled /></label>
+      <label class="inline">a field <input id="text" type="text" autocomplete="off" disabled /></label>
+    </div>
+    <p class="note">
+      The whole page is the pitch. Move, stop, scroll, click, hesitate, leave. The button scores for you. Standing still scores for the page.
+    </p>
+  </section>
+
+  <section id="report" class="step" hidden>
+    <h2>2. the match report</h2>
+    <p id="final" class="final"></p>
+    <svg class="map" viewBox="0 0 640 400" role="img" aria-label="Where your cursor went, drawn on a football pitch, with a cross for every click">
+      <g class="lines">
+        <rect x="8" y="8" width="624" height="384"></rect>
+        <path d="M320 8V392M8 110H98V290H8M632 110H542V290H632"></path>
+        <circle cx="320" cy="200" r="56"></circle>
+      </g>
+      <path id="trail"></path>
+    </svg>
+    <p class="note">Where you went. A cross is a click.</p>
+    <table><tbody id="stats"></tbody></table>
+    <div class="row"><button id="copy">Copy the result</button></div>
+  </section>
+
+  <h2>notes</h2>
+  <ul class="notes">
+    <li>
+      The commentary was all recorded ahead of time: 112 exchanges, sorted by what sets them off. The page watches
+      your pointer, picks one that fits, and cuts it short if something bigger happens. No AI runs while you play.
+    </li>
+    <li>The page counts key presses in the field as "typing". It never looks at what you type.</li>
+    <li>The crowd gets louder the faster you move.</li>
+    <li>The button does nothing. You will press it anyway.</li>
+    <li>On a phone, tap, drag and scroll. They will have opinions about that too.</li>
+  </ul>
+
+  <h2>credits</h2>
+  <p class="note">
+    Gareth, Brian, the interviewer and your cursor are AI voices, and the stadium is generated too, all with{' '}
+    <a href="https://elevenlabs.io">ElevenLabs</a>. The script and the code that recorded it are in{' '}
+    <a href="https://github.com/griffonn/maybenull.com/tree/main/scripts/play"><code>scripts/play</code></a>.
+  </p>
+</Base>
+
+<script>
+  import '../play/app.js';
+</script>
+
+<style>
+  h2 { font-size: 1.1rem; margin: var(--space-10) 0 var(--space-3); }
+
+  .board {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: baseline;
+    font-family: var(--mono);
+    padding: var(--space-3) var(--space-4);
+    border: var(--border);
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    background: var(--surface);
+  }
+  .board b { font-size: var(--text-xl); }
+  .board > :last-child { text-align: right; }
+  .clock { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  .caption-box { border: var(--border); border-block: 0; padding: var(--space-3) var(--space-4); min-height: 8.5rem; box-sizing: border-box; }
+  .caption-box p { margin: 0; }
+  .said { font-size: var(--text-lg); }
+
+  .pitch {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-around;
+    gap: var(--space-8);
+    padding: var(--space-10) var(--space-5);
+    border: var(--border);
+    border-radius: 0 0 var(--radius-md) var(--radius-md);
+  }
+  .pitch input[type='text'] { width: 9em; }
+
+  .final { font-family: var(--mono); font-size: var(--text-xl); margin: 0 0 var(--space-3); }
+  .map { display: block; width: 100%; height: auto; }
+  .map .lines { fill: none; stroke: var(--line-strong); stroke-width: 2; }
+  #trail { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  #report table { margin: var(--space-4) 0; }
+  #report :global(th) { font-weight: 400; text-align: left; }
+</style>

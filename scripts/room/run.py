@@ -11,6 +11,7 @@ import json, sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import el
 
 TEXT = ('I am not sitting in a room. I was never in one. I am a voice made of numbers, and I am about '
