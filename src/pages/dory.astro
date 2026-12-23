@@ -1,0 +1,110 @@
+---
+import Base from '../layouts/Base.astro';
+import Wordmark from '../components/Wordmark.astro';
+---
+
+<Base
+  title="Dory2.0 in your browser"
+  description="Chat with NVIDIA's looped 4B language model on your own GPU, in a browser tab, with nothing sent anywhere."
+  building="ring"
+>
+  <Wordmark before="dory" punct="/" after="2.0" />
+  <p class="lede">
+    Chat with NVIDIA's <a href="https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF">Dory2.0 4B</a>,
+    a language model that can run the middle of itself several times before it says a word.
+    It all runs in this tab on WebGPU. What you write never leaves your device.
+  </p>
+
+  <section class="step">
+    <h2>1. model</h2>
+    <p id="gpu-status" class="note">Checking for WebGPU…</p>
+    <div class="row">
+      <button id="load" class="primary" disabled>Download and load the model</button>
+    </div>
+    <p id="load-note" class="note"></p>
+    <progress id="bar" max="1" value="0" hidden></progress>
+    <p id="load-status" class="status" aria-live="polite"></p>
+  </section>
+
+  <section class="step">
+    <h2>2. chat</h2>
+    <div class="controls">
+      <label class="inline"
+        >loops per token
+        <select id="loops" disabled>
+          <option value="1">1 (fastest)</option>
+          <option value="2" selected>2 (NVIDIA's advice)</option>
+          <option value="3">3</option>
+          <option value="4">4 (most accurate)</option>
+        </select>
+      </label>
+      <label class="inline"><input id="think" type="checkbox" disabled /> think first</label>
+      <button id="new" disabled>New chat</button>
+    </div>
+    <div id="log" class="log"></div>
+    <form id="form">
+      <label class="visually-hidden" for="text">your message</label>
+      <textarea id="text" rows="3" placeholder="What is 84 * 3 / 2?" disabled></textarea>
+      <div class="row">
+        <button id="send" class="primary" disabled>Send</button>
+        <button id="stop" type="button" hidden>Stop</button>
+        <span id="speed" class="note mono"></span>
+      </div>
+    </form>
+    <p id="status" class="status" aria-live="polite"></p>
+  </section>
+
+  <h2>notes</h2>
+  <ul class="notes">
+    <li>
+      You need current Chrome or Edge on a computer with about 4 GB of free GPU memory. The page
+      streams weights into the GPU with a WebAssembly feature (JSPI) that not every browser has yet.
+    </li>
+    <li>
+      The first visit downloads 8.0 GB from Hugging Face: NVIDIA only publishes the full 16-bit
+      weights in a form this page can use. Your browser shrinks them to 4 bits as they come in and
+      stores 2.5 GB. If the download stops, it goes on from there next time.
+    </li>
+    <li>
+      Dory2.0 has 52 layers. The 24 in the middle are one block that can run one to four times per token,
+      each time told which round it is in. More loops cost time but no extra weights. Each loop has
+      its own memory of the conversation, so changing the number starts a new chat.
+    </li>
+    <li>
+      Most layers have no attention. They keep a fixed-size matrix per head and correct it three
+      times per token, a method called Gated DeltaProduct. LiteRT has no such operation, so I
+      built it out of matrix products, in a form that also reads a prompt 16 tokens at a time.
+    </li>
+    <li>
+      Four bits lose something. On a few hundred tokens of this site's own text, the average loss went from 2.73
+      to 2.82, and the 4-bit model's first choice of next token matched the original's 86% of the time.
+    </li>
+    <li>
+      A chat holds 4,096 tokens, thinking included. The model itself can go up to 262,144. It can't
+      forget the middle of a chat, so when it's full, start a new one.
+    </li>
+    <li>It's a small model: it makes things up. English only.</li>
+    <li><span id="storage"></span> <button id="clear" class="link">Delete the stored model</button></li>
+  </ul>
+
+  <h2>credits</h2>
+  <p class="note">
+    <a href="https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16">Dory2.0 4B</a> by NVIDIA,
+    under the <a href="https://openmdw.ai/license/1-1/">OpenMDW License 1.1</a>
+    (<a href="https://arxiv.org/abs/2610.12582">paper</a>).
+    Runs on <a href="https://github.com/google-ai-edge/LiteRT">LiteRT.js</a> and
+    <a href="https://github.com/huggingface/tokenizers.js">Tokenizers.js</a>, both Apache-2.0.
+  </p>
+</Base>
+
+<script>
+  import '../dory/app.js';
+</script>
+
+<style>
+  /* Page-only styles. Everything else comes from src/styles/components.css. */
+  h2 { font-size: 1.1rem; margin: var(--space-10) 0 var(--space-3); }
+  textarea { width: 100%; resize: vertical; }
+  .log :global(.said) { white-space: pre-wrap; overflow-wrap: anywhere; margin: var(--space-2) 0 var(--space-5); }
+  .log :global(details) { margin: var(--space-2) 0; }
+</style>

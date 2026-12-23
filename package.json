@@ -10,6 +10,7 @@
     "preview": "astro preview"
   },
   "dependencies": {
+    "@huggingface/tokenizers": "0.3.0",
     "@litertjs/core": "2.6.0",
     "@zip.js/zip.js": "^2.27.0",
     "astro": "^7.4.0",
