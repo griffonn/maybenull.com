@@ -45,10 +45,21 @@ import Wordmark from '../components/Wordmark.astro';
     <h2>2. photo</h2>
     <div id="drop" class="drop">
       <button id="pick" disabled>Choose a photo</button>
+      <button id="camera" disabled hidden>Take a photo</button>
       <span class="note">or drop or paste one here</span>
     </div>
     <input id="file" type="file" accept="image/*" hidden />
     <p id="status" class="status" aria-live="polite"></p>
+    <dialog id="camera-dialog" class="camera" aria-label="take a photo">
+      <video id="camera-video" aria-label="camera preview" autoplay muted playsinline hidden></video>
+      <p id="camera-status" class="status" aria-live="polite"></p>
+      <div class="row">
+        <button id="camera-shoot" class="primary" disabled>Take the photo</button>
+        <button id="camera-flip" disabled hidden>Switch camera</button>
+        <button id="camera-close">Close</button>
+      </div>
+      <p class="note">The photo stays in this tab and isn't saved anywhere.</p>
+    </dialog>
   </section>
 
   <section id="result" hidden>
@@ -201,6 +212,9 @@ import Wordmark from '../components/Wordmark.astro';
     z-index: 2;
     pointer-events: none;
   }
+  .camera { width: min(var(--measure), 96vw); }
+  .camera video { display: block; margin: 0 auto; max-height: 60vh; border-radius: var(--radius-md); background: var(--surface-2); }
+  .camera video:global(.mirrored) { transform: scaleX(-1); }
   input[type='range'] { width: 110px; }
   details { margin: var(--space-4) 0; }
   #crop { display: block; margin-top: var(--space-3); border-radius: var(--radius); width: 252px; height: 252px; }

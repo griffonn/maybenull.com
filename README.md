@@ -29,6 +29,7 @@ npm run build    # production build into dist/
 - `public/js/chart-theme.js`: Plotly theme for post charts, read from the design tokens.
 - `src/content/posts/`: posts in Markdown.
 - `src/pages/gmr.astro` and `src/gmr/`: the `/gmr/` page, which runs Google's GMR v4 head-mesh model on your own photos in the browser (WebGPU, via LiteRT.js).
+- `src/gmr/camera.js`: the "Take a photo" dialog on `/gmr/`. It passes one camera frame to the same code as a chosen photo.
 - `src/gmr/mesh-file.js`: the viewer at the bottom of `/gmr/` for mesh files you already have (.obj, .ply, .stl). It reuses `MeshViewer` from `src/gmr/viewer.js` and needs none of the models.
 - `public/gmr/`: the GMR v4 graph split into 13 pieces, plus `manifest.json`. Made by `scripts/gmr/make_pieces.py`; the page reads each piece's weights out of the original model file from Hugging Face.
 - `src/pages/faces.astro` and `src/faces/`: the `/faces/` page. It reads WhatsApp "Export chat" zips (or their unzipped folders, or photos picked from a phone's gallery), parses the messages, pulls out the photos and groups them by the main face in each, all in the browser. Faces are found with OpenCV's YuNet and embedded with SFace, both fetched from Hugging Face at pinned revisions and run on ONNX Runtime Web in a few workers; grouping is average-linkage clustering (`cluster.js`) with a live threshold slider. Vite bundles ONNX Runtime's Wasm file on its own. `node scripts/faces/test-chat.mjs` checks the chat parser.
