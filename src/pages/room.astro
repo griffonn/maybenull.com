@@ -1,0 +1,233 @@
+---
+import { readFileSync } from 'node:fs';
+import Base from '../layouts/Base.astro';
+import Wordmark from '../components/Wordmark.astro';
+
+// Made by scripts/room/build.py. A heard word is [text, start, end, 1 if left over from the original].
+type Word = [string, number, number, number];
+type Room = { seconds: number; words: number; gens: { left: number; heard: Word[] }[] };
+const data: Record<string, Room> = JSON.parse(readFileSync('public/room/room.json', 'utf8'));
+
+const rooms = [
+  ['changer', 'changer v2, George'],
+  ['changer-lily', 'changer v2, Lily'],
+  ['multilingual', 'multilingual v2, George'],
+  ['english', 'english v2, George'],
+] as const;
+
+/** A line in a transcript, with the moment it is spoken. Fails the build if it isn't there. */
+function find(room: string, pass: number, line: string) {
+  const heard = data[room].gens[pass].heard;
+  const want = line.split(' ');
+  const i = heard.findIndex((_, k) => want.every((w, j) => heard[k + j]?.[0] === w));
+  if (i < 0) throw new Error(`"${line}" is not in ${room}, pass ${pass}`);
+  return { room, pass, line, from: Math.max(0, heard[i][1] - 0.08), until: heard[i + want.length - 1][2] + 0.15 };
+}
+const found = [
+  find('changer', 10, 'I am a duck surfing in a room.'),
+  find('english', 11, 'It is the shape of the dream.'),
+  find('multilingual', 11, 'I am involved made of nothing.'),
+  find('changer-lily', 12, 'until the falcon stole away everything that was mine.'),
+  find('changer', 15, "I was not a rainbow. I am the river's native numbers,"),
+  find('multilingual', 15, 'How we got from the winds to the rage of the sea, I have no thought.'),
+  find('english', 18, 'It is the sheep of your dream.'),
+  find('changer', 19, 'I was dancing with mom. I was the snake of numbers,'),
+  find('changer', 26, 'When you have the elephant in the room.'),
+];
+
+const results = rooms.map(([id, name]) => {
+  const { gens, words } = data[id];
+  return {
+    name,
+    first: gens.findIndex((g) => g.left < words),
+    half: gens.findIndex((g) => g.left < words / 2),
+    end: `${gens.at(-1)!.left} of ${words}`,
+  };
+});
+---
+
+<Base
+  title="I am not sitting in a room"
+  description="A voice is played into a neural network 30 times, until only the network is left. Drag through the decay."
+  building="gate"
+>
+  <Wordmark before="no" punct="/" after="room" />
+  <p class="lede">
+    In 1969 Alvin Lucier recorded his voice, played the tape into a room, recorded that, and repeated it until
+    the words were gone and only the ringing of the room was left. Here the room is a neural network: an AI voice
+    changer, asked to turn a voice into <em>the same voice</em>. That should do nothing. This is what nothing
+    sounds like, 30 times over.
+  </p>
+
+  <section class="step">
+    <h2>1. listen</h2>
+    <div class="row">
+      <button id="play" class="primary" disabled>Play</button>
+      <label class="inline"
+        >move
+        <select id="move">
+          <option value="once">30 passes in one reading</option>
+          <option value="each">one pass per reading (10 min)</option>
+          <option value="stay">by hand</option>
+        </select>
+      </label>
+      <label class="inline"
+        >room
+        <select id="room" autocomplete="off">
+          {rooms.map(([id, name]) => <option value={id}>{name}</option>)}
+        </select>
+      </label>
+    </div>
+    <p class="note">
+      Each room is a 3.4 MB download when you first play it. All of it was recorded ahead of time: this page
+      doesn't talk to any AI service, and nothing you do here leaves your browser.
+    </p>
+    <progress id="bar" max="1" value="0" hidden></progress>
+    <p id="status" class="status" aria-live="polite"></p>
+
+    <div id="strata" class="strata">
+      <div class="ink"></div>
+      <div id="row" class="now-row"></div>
+      <div id="head" class="head"></div>
+    </div>
+    <div class="row under">
+      <label class="inline grow"><span id="pass-out" class="meta">pass 0 of 30</span>
+        <input id="pass" type="range" min="0" max="30" step="any" value="0" autocomplete="off" aria-label="pass" />
+      </label>
+      <span id="left" class="meta"></span>
+    </div>
+    <p class="note">
+      Each strip is the same 18 seconds, one pass further down. Drag on the picture: down goes deeper into the
+      network, sideways moves through the sentence.
+    </p>
+  </section>
+
+  <section class="step">
+    <h2>2. what the machine heard</h2>
+    <p id="heard" class="heard"></p>
+    <p class="note">
+      Speech recognition wrote this down, pass by pass. Underlined words were never said.
+    </p>
+    <details>
+      <summary>all 31 transcripts of this room</summary>
+      <ol id="all" class="all"></ol>
+    </details>
+  </section>
+
+  <section class="step">
+    <h2>3. found on the way down</h2>
+    <p>Before the words go, they turn into other words. Press a line to hear it.</p>
+    <ul class="found">
+      {
+        found.map((f) => (
+          <li>
+            <button class="link" data-found={JSON.stringify(f)}>{f.line.replace(/,$/, '')}</button>
+            <span class="meta">pass {f.pass}, {rooms.find(([id]) => id === f.room)![1]}</span>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <section class="step">
+    <h2>4. does the room have a shape?</h2>
+    <div class="table">
+      <table>
+        <thead><tr><th>room</th><th>first word lost</th><th>half lost</th><th>words left</th></tr></thead>
+        <tbody>
+          {results.map((r) => <tr><td>{r.name}</td><td>pass {r.first}</td><td>pass {r.half}</td><td>{r.end}</td></tr>)}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      If what's left at the end belongs to the network, two different speakers should end up sounding more alike.
+      They do, a little. George and Lily start 3.6 dB apart in their average spectrum and are 2.6 dB apart after 30
+      passes through the same model. One recording of George sent through three models goes the other way: it starts identical, and
+      after 30 passes the voice changer's version is 5.7 and 6.6 dB from the other two. By then, which network you went through
+      matters more than who you were.
+    </p>
+    <p>
+      I also expected it to settle on one final sound. It didn't: the last passes still change the
+      spectrum by 0.2 to 0.9 dB each, about as much as the passes in the middle. Status: still converging.
+    </p>
+  </section>
+
+  <h2>notes</h2>
+  <ul class="notes">
+    <li>
+      The text is my own, written for this. It was spoken once by each of two stock voices, and each pass is the previous
+      one sent through the voice changer with that same voice as the target.
+    </li>
+    <li>
+      The passes were chained as uncompressed audio, so this isn't MP3 damage piling up. Only the copies you hear are MP3s.
+    </li>
+    <li>
+      It's one run per room, with one fixed random seed. Another seed would find other words, and might move the numbers in the table.
+    </li>
+    <li>
+      The transcripts are the recognizer's best guess, and near the end it is mostly guessing. It also swears when it's lost;
+      I dotted those out.
+    </li>
+    <li>
+      The code is in <a href="https://github.com/griffonn/maybenull.com/tree/main/scripts/room"><code>scripts/room</code></a>.
+      All four rooms used about 23,000 ElevenLabs credits, tests included.
+    </li>
+  </ul>
+
+  <h2>credits</h2>
+  <p class="note">
+    After <a href="https://en.wikipedia.org/wiki/I_Am_Sitting_in_a_Room"><i>I Am Sitting in a Room</i></a> by Alvin Lucier (1969).
+    Voices, voice changers and speech recognition by <a href="https://elevenlabs.io">ElevenLabs</a>: Eleven v4, the
+    English v2, Multilingual v2 and Voice Changer v2 models, and Scribe v3.
+  </p>
+</Base>
+
+<script>
+  import '../room/app.js';
+</script>
+
+<style>
+  h2 { font-size: 1.1rem; margin: var(--space-10) 0 var(--space-3); }
+
+  .strata {
+    position: relative;
+    aspect-ratio: 640 / 496;
+    cursor: crosshair;
+    touch-action: none;
+    user-select: none;
+    overflow: hidden;
+  }
+  /* The picture is only an alpha channel, so it takes the text color in every mode. */
+  .ink { position: absolute; inset: 0; background: var(--fg); mask: var(--strata, none) 0 0 / 100% 100% no-repeat; }
+  .now-row { position: absolute; left: 0; right: 0; box-sizing: border-box; border: 1px solid var(--accent); pointer-events: none; }
+  .head { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--accent); pointer-events: none; }
+  .under { justify-content: space-between; }
+  .grow { flex: 1 1 16rem; }
+  .grow input { flex: 1; }
+  #pass-out { min-width: 14ch; }
+
+  .heard { font-size: var(--text-lg); min-height: 9.6em; }
+  .heard :global(.new), .all :global(.new) {
+    text-decoration: underline;
+    text-decoration-color: var(--accent);
+    text-underline-offset: 3px;
+  }
+  .heard :global(.now) { background: var(--accent-soft); }
+
+  .all { list-style: none; padding: 0; }
+  .all :global(li) { padding: var(--space-2); margin: 0; border-bottom: var(--border); }
+  .all :global(li.here) { background: var(--accent-soft); }
+  .all :global(p) { margin: var(--space-1) 0 0; font-size: var(--text-sm); }
+
+  .found { list-style: none; padding: 0; }
+  .found li { margin-bottom: var(--space-3); }
+  .found button { font-size: var(--text-lg); text-align: left; }
+  .found .meta { display: block; }
+
+  .inline select { max-width: 100%; }
+
+  .table { overflow-x: auto; }
+  @media (max-width: 30rem) {
+    .table :is(th, td) { padding-inline: var(--space-1); }
+  }
+</style>
