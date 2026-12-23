@@ -1,5 +1,6 @@
 // The /gmr/ page: photo in, GNM head mesh out, all on this device.
 
+import { setupCamera } from './camera.js';
 import { FaceDetector } from './detector.js';
 import { GmrModel } from './gmr-model.js';
 import { Gnm } from './gnm.js';
@@ -18,6 +19,7 @@ const ui = {
   bar: $('bar'),
   barText: $('bar-text'),
   pick: $('pick'),
+  camera: $('camera'),
   file: $('file'),
   drop: $('drop'),
   status: $('status'),
@@ -218,7 +220,7 @@ async function loadModels() {
     progress(null, '');
     ui.load.textContent = 'Models loaded';
     setStatus(state.photo ? '' : 'Ready. Pick a photo.', 'ok');
-    ui.pick.disabled = false;
+    ui.pick.disabled = ui.camera.disabled = false;
     if (state.photo) run();
   } catch (e) {
     detector?.dispose();
@@ -282,7 +284,7 @@ async function openPhoto(file) {
 async function run() {
   if (!state.models || !state.photo || state.busy) return;
   state.busy = true;
-  ui.pick.disabled = true;
+  ui.pick.disabled = ui.camera.disabled = true;
   ui.auto.disabled = true;
   const { detector, gmr, gnm } = state.models;
   const img = state.photo.data;
@@ -345,8 +347,10 @@ async function run() {
   } finally {
     unguard();
     state.busy = false;
-    ui.pick.disabled = false;
+    ui.pick.disabled = ui.camera.disabled = false;
     ui.auto.disabled = !state.region;
+    // The photo was replaced during the run (say, the camera was open when it started).
+    if (state.photo.data !== img) run();
   }
 }
 
@@ -513,8 +517,9 @@ async function main() {
     await clearCache();
     refreshCacheInfo();
   });
+  setupCamera(openPhoto);
   setupRegionDrag();
-  ui.pick.disabled = false;
+  ui.pick.disabled = ui.camera.disabled = false;
 }
 
 main().catch((e) => {
