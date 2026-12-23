@@ -237,7 +237,7 @@ panel, then index lists. New sections are another `index-heading` + `index-list`
 an accent `#` before each h2. Tables, code, quotes and lists are styled by element,
 so plain Markdown needs no classes.
 
-**In-browser tools** (`faces.astro`, `gmr.astro`, `room.astro`): wordmark with a `/`, a lede
+**In-browser tools** (`faces.astro`, `gmr.astro`, `room.astro`, `play.astro`): wordmark with a `/`, a lede
 that says the data stays in the tab, then numbered steps as lowercase h2s
 ("1. chats or photos"), each a `<section class="step">`. The flow is: primary
 action → `note` with what will happen (download size, where things are stored) →

@@ -1,8 +1,8 @@
-"""Small ElevenLabs client for the /room/ page. Standard library only.
+"""Small ElevenLabs client for the pages with made-ahead audio (/room/, /play/). Standard library only.
 
 The API key is read from the EL_API_KEY environment variable when a request is made.
 It is only ever sent to api.elevenlabs.io, and never printed or written to a file.
-Nothing on the website calls this: the page plays audio files made ahead of time.
+Nothing on the website calls this: the pages play audio files made ahead of time.
 """
 import json, os, time, urllib.error, urllib.request, uuid
 
@@ -49,6 +49,18 @@ def wav(pcm, rate=RATE):
 def speak(voice, text, model='eleven_v4', seed=1969):
     body = json.dumps({'text': text, 'model_id': model, 'seed': seed}).encode()
     return call(f'/v1/text-to-speech/{voice}?output_format=pcm_{RATE}', body, {'Content-Type': 'application/json'})[0]
+
+
+def dialogue(turns, model, seed=1969):
+    """Several voices in one take. turns: [(voice, text), ...]"""
+    body = json.dumps({'model_id': model, 'seed': seed, 'inputs': [{'voice_id': v, 'text': t} for v, t in turns]}).encode()
+    return call(f'/v1/text-to-dialogue?output_format=pcm_{RATE}', body, {'Content-Type': 'application/json'})[0]
+
+
+def sound(text, seconds):
+    """A sound effect, as MP3."""
+    body = json.dumps({'text': text, 'duration_seconds': seconds, 'prompt_influence': 0.5}).encode()
+    return call('/v1/sound-generation?output_format=mp3_44100_128', body, {'Content-Type': 'application/json'})[0]
 
 
 def change(voice, pcm, model, seed=1969, **extra):
