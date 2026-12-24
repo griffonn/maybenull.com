@@ -9,7 +9,7 @@ points (in twenties) that player will still make. --export needs flatbuffers and
 import json, os, sys, time
 import numpy as np
 
-HIDDEN = (96, 48)
+HIDDEN = tuple(int(n) for n in os.environ.get('HIDDEN', '96,48').split(',') if n)  # HIDDEN= is a linear model
 
 
 def train(out, files, start=None, minutes=1.2):
