@@ -11,7 +11,7 @@ import { thinkMove } from '../../src/airtight/bot.js';
 import { FEATURES, features, shown } from '../../src/airtight/features.js';
 import { load } from './judge.mjs';
 
-const COIN = 0.6; // what a coin is worth in points, about
+const COIN = 0.7; // what a coin is worth in points, about
 const [mind, games = 160, out] = process.argv.slice(2);
 const rng = (s) => () => {
   s = (s + 0x6d2b79f5) | 0;
@@ -34,7 +34,7 @@ if (process.env.SHARD) {
     const random = rng(g + 77);
     const bought = [];
     const offered = new Set();
-    let s = E.newGame({ seats: Array.from({ length: 2 + (g % 3) }, (_, i) => ({ name: `${i}`, bot: true })), seed: 40_000_000 + g, mode: 'classic' });
+    let s = E.newGame({ seats: Array.from({ length: 2 + (g % 3) }, (_, i) => ({ name: `${i}`, bot: true })), seed: 40_000_000 + Number(process.env.SEED ?? 0) * 1_000_000 + g, mode: 'classic' });
     while (s.phase !== 'end') {
       const seat = s.players.findIndex((_, i) => E.mustAct(s, i));
       const v = E.view(s, seat);
