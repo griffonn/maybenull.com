@@ -11,7 +11,8 @@ export const REST = 5;
 export const START_COINS = 8;
 export const COINS_PER_POINT = 3;
 export const DEMAND = 4; // for the most modules of a type in demand
-export const ROUNDS = 9;
+/** Everyone goes first equally often with 3 or 4 players. */
+export const ROUNDS = { 2: 9, 3: 9, 4: 8 };
 export const FIRST = 5; // contract points
 export const LATER = 2;
 const DX = [0, 1, 0, -1];
@@ -276,7 +277,7 @@ export function score(state, seat) {
 /** seats: [{name, bot?}] */
 export function newGame({ seats, seed }) {
   if (seats.length < 2 || seats.length > 4) throw new Error('Airtight is for 2 to 4 players.');
-  const s = { v: 1, rng: seed | 0, bags: emptyBags(), made: 0, rounds: ROUNDS, round: 0, phase: 'tag', log: [], events: [] };
+  const s = { v: 1, rng: seed | 0, bags: emptyBags(), made: 0, rounds: ROUNDS[seats.length], round: 0, phase: 'tag', log: [], events: [] };
   s.contracts = shuffled(s, Object.keys(CONTRACTS)).slice(0, 3).map((id) => ({ id, by: [] }));
   s.demand = shuffled(s, TYPE_IDS).slice(0, 2);
   s.players = seats.map(({ name, bot = false }) => ({
