@@ -1,8 +1,8 @@
 ---
 title: "A 6 KB network that prices space stations and plays them"
-description: "The computer player in Airtight, my browser board game, is a network with 1,169 numbers. It learned from about 10,000 games against itself. It wins 91% of two-player games against the hand-written bot that taught it, comes out nearly even against itself from every seat, and helped me set the price of every randomly designed module in the game."
+description: "The computer player in Airtight, my browser board game, is a network with 1,169 numbers. It learned from about 10,000 simulated games, most of them against itself. It wins 91% of two-player games against the hand-written bot that taught it, comes out nearly even against itself from every seat, and helped me set the price of every randomly designed module in the game."
 date: 2026-12-24
-draft: true
+draft: false
 building: workshop
 ---
 
@@ -161,7 +161,7 @@ measured again:
 
 *How much better or worse than average a module is, after its price, in points. 0 is fair.*
 
-Each is within about ± 0.1. No property is worth more than a quarter of a point either way. How well a module *fits* your station
+The margin of error on each is about 0.1. No property is worth more than a quarter of a point either way. How well a module *fits* your station
 moves its worth by ± 2.2 points, so the choice that matters is the one you make, not the one the dice made.
 
 There is one soft spot. These numbers count a coin as half a point, which is what the early networks said. The final one says 0.7 on average,
