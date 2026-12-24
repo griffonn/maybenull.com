@@ -5,28 +5,33 @@
 //   node scripts/folly/table.mjs look game.json 0            what seat 0 sees
 //   node scripts/folly/table.mjs spots game.json 0 2         where plan 2 (or "landing") fits, best first
 //   node scripts/folly/table.mjs do game.json 0 '{"type":"rest"}'
-//   node scripts/folly/table.mjs wait game.json 0            waits (90 s at most) until seat 0 must act
+//   node scripts/folly/table.mjs wait game.json 0 540        waits (90 s, or as long as you say) until seat 0 must act
+//
+// Computers play by rules of thumb. With MIND=mind.json (from train.sh) at `new`, they use that network.
 import { existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, writeFileSync } from 'node:fs';
 import { COMMISSIONS, FEATURES, LOT, MOODS, PASSAGES, ROOM, VISITORS, WEATHER } from '../../src/folly/data.js';
 import * as E from '../../src/folly/engine.js';
-import { botMove } from '../../src/folly/bot.js';
+import { botMove, thinkMove } from '../../src/folly/bot.js';
+import { load as loadMind } from './judge.mjs';
 
 const [cmd, file, a, b, c] = process.argv.slice(2);
 const load = () => JSON.parse(readFileSync(file, 'utf8'));
 const save = (s) => { writeFileSync(`${file}.tmp`, JSON.stringify(s)); renameSync(`${file}.tmp`, file); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const bots = (s) => {
+const bots = async (s) => {
+  const mind = existsSync(`${file}.mind`) ? loadMind(readFileSync(`${file}.mind`, 'utf8')) : null;
   for (;;) {
     const i = s.phase === 'end' ? -1 : s.players.findIndex((p, k) => p.bot && E.mustAct(s, k));
     if (i < 0) return s;
-    s = E.apply(s, i, botMove(E.view(s, i), i));
+    const v = E.view(s, i);
+    s = E.apply(s, i, mind ? await thinkMove(v, i, mind) : botMove(v, i));
   }
 };
 async function locked(fn) {
   for (let i = 0; ; i++) {
     try { mkdirSync(`${file}.lock`); break; } catch { if (i > 100) throw new Error('The table is stuck: remove the .lock folder.'); await sleep(50); }
   }
-  try { return fn(); } finally { rmdirSync(`${file}.lock`); }
+  try { return await fn(); } finally { rmdirSync(`${file}.lock`); }
 }
 
 const effect = ([kind, mood, n]) => {
@@ -53,21 +58,22 @@ function house(s, seat) {
 if (cmd === 'new') {
   const seats = a.split(',').map((n) => (n.startsWith('bot:') ? { name: n.slice(4), bot: true } : { name: n }));
   const modules = Object.fromEntries((c ?? '').split(',').filter(Boolean).map((m) => [m, true]));
-  save(bots(E.newGame({ seats, length: b, modules, seed: Date.now() })));
+  if (process.env.MIND) writeFileSync(`${file}.mind`, process.env.MIND);
+  save(await bots(E.newGame({ seats, length: b, modules, seed: Date.now() })));
   console.log('ready');
 } else if (cmd === 'do') {
-  await locked(() => {
+  await locked(async () => {
     try {
       const before = load();
       const s = E.apply(before, Number(a), JSON.parse(b));
       const last = before.log.at(-1);
       const said = s.log.slice(s.log.findLastIndex((l) => l.seat === last?.seat && l.text === last?.text) + 1);
-      save(bots(s));
+      save(await bots(s));
       console.log('done.', said.map((l) => `${l.seat === null ? '' : s.players[l.seat].name + ' '}${l.text}`).join(' '));
     } catch (e) { console.log('NOT ALLOWED:', e.message); }
   });
 } else if (cmd === 'wait') {
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < (Number(b) || 90); i++) {
     const s = load();
     if (s.phase === 'end' || E.mustAct(s, Number(a))) { console.log(s.phase === 'end' ? 'The game is over. Look at the table.' : `Your move (${s.phase}).`); process.exit(); }
     await sleep(1000);
@@ -118,4 +124,4 @@ if (cmd === 'new') {
     console.log(`Passages (2 coins): ${PASSAGES.map((r) => `${r.id} (${r.cells.length} cells, ${r.doors.length} doors)`).join(', ')}`);
   }
   console.log('\nLately:\n' + s.log.slice(-10).map((l) => `  ${l.seat === null ? '' : s.players[l.seat].name + ' '}${l.text}`).join('\n'));
-} else console.log(existsSync(file ?? '') ? 'unknown command' : readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(0, 9).join('\n'));
+} else console.log(existsSync(file ?? '') ? 'unknown command' : readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(0, 11).join('\n'));

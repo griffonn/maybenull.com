@@ -1,39 +1,18 @@
 // Games for training and for measuring. Splits the work over the CPU cores.
 //   node scripts/folly/selfplay.mjs data <out.f32> <games> [mind.json]    positions with the points still to come
 //   node scripts/folly/selfplay.mjs duel <games> <mind.json> [other.json] the network against the rules of thumb, or another network
+//                                                                        ("greedy" as either: only counts the points on show)
+//   node scripts/folly/selfplay.mjs crowd <games> <players> <mind.json>  one network at a table of rules of thumb
+// SEED=n deals other games.
 import { fork } from 'node:child_process';
-import { openSync, readFileSync, writeSync } from 'node:fs';
+import { openSync, writeSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import * as E from '../../src/folly/engine.js';
 import { botMove, moves, thinkMove } from '../../src/folly/bot.js';
 import { FEATURES, features, shown } from '../../src/folly/features.js';
+import { load } from './judge.mjs';
 
 const [mode, ...args] = process.argv.slice(2);
-
-/** The network in plain JavaScript: the same sums LiteRT does in the browser. */
-function load(file) {
-  const { layers } = JSON.parse(readFileSync(file, 'utf8'));
-  const net = layers.map(({ w, b }) => ({ w: Float32Array.from(w.flat()), b: Float32Array.from(b), n: b.length, m: w[0].length }));
-  return (batch, count) => {
-    const out = new Float32Array(count);
-    for (let k = 0; k < count; k++) {
-      let x = batch.subarray(k * FEATURES, (k + 1) * FEATURES);
-      net.forEach(({ w, b, n, m }, l) => {
-        const y = new Float32Array(n);
-        const on = [];
-        for (let j = 0; j < m; j++) if (x[j] !== 0) on.push(j);
-        for (let i = 0; i < n; i++) {
-          let s = b[i];
-          for (const j of on) s += w[i * m + j] * x[j];
-          y[i] = l < net.length - 1 && s < 0 ? 0 : s;
-        }
-        x = y;
-      });
-      out[k] = x[0] * 20;
-    }
-    return out;
-  };
-}
 
 function rng(seed) {
   let s = seed | 0;
@@ -83,7 +62,8 @@ if (!process.env.SHARD) {
     child.on('exit', (code) => (code || !got ? reject(new Error('a shard failed')) : resolve(got)));
   })));
   const sum = parts.reduce((a, p) => { for (const k in p) a[k] = (a[k] ?? 0) + p[k]; return a; }, {});
-  if (mode === 'data') console.log(`${sum.games} games, ${sum.rows} positions, average score ${(sum.score / sum.seats).toFixed(1)}`);
+  if (mode === 'crowd') console.log(`${sum.games} games of ${args[1]}: the network wins ${(100 * sum.wins / sum.games).toFixed(1)}% (±${(196 * Math.sqrt((sum.wins / sum.games) * (1 - sum.wins / sum.games) / sum.games)).toFixed(1)}; an equal player would win ${(100 / args[1]).toFixed(0)}%), scoring ${(sum.mine / sum.games).toFixed(1)} against ${(sum.theirs / sum.games).toFixed(1)}`);
+  else if (mode === 'data') console.log(`${sum.games} games, ${sum.rows} positions, average score ${(sum.score / sum.seats).toFixed(1)}`);
   else {
     const p = sum.wins / sum.games;
     console.log(`${sum.games} two-player games: the network wins ${(100 * p).toFixed(1)}% (±${(196 * Math.sqrt((p * (1 - p)) / sum.games)).toFixed(1)}), scoring ${(sum.mine / sum.games).toFixed(1)} against ${(sum.theirs / sum.games).toFixed(1)}`);
@@ -116,18 +96,21 @@ if (mode === 'data') {
   }
   process.send(tally);
 } else {
-  const [games, mind, other] = args;
-  const a = load(mind);
-  const b = other ? load(other) : null;
+  const crowd = mode === 'crowd';
+  const [games, mind, other] = crowd ? [args[0], args[2]] : args;
+  const n = crowd ? Number(args[1]) : 2;
+  const judge = (name) => (!name ? null : name === 'greedy' ? (_, count) => new Float32Array(count) : load(name));
+  const a = judge(mind);
+  const b = judge(other);
   const tally = { games: 0, wins: 0, mine: 0, theirs: 0 };
   for (let g = me; g < Number(games); g += of) {
-    // Every deal is played twice, with the seats swapped.
-    const seat = g % 2;
-    const s = await playGame(5_000_000 + (g >> 1), 2, seat ? [b, a] : [a, b]);
+    // Every deal is played once from each seat.
+    const seat = g % n;
+    const s = await playGame(5_000_000 + Number(process.env.SEED ?? 0) * 1_000_003 + Math.floor(g / n), n, Array.from({ length: n }, (_, i) => (i === seat ? a : b)));
     tally.games++;
     tally.wins += s.winner === seat ? 1 : 0;
     tally.mine += s.final[seat].total;
-    tally.theirs += s.final[1 - seat].total;
+    tally.theirs += s.final.reduce((t, f, i) => t + (i === seat ? 0 : f.total), 0) / (n - 1);
   }
   process.send(tally);
 }
