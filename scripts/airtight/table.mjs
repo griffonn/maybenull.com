@@ -55,7 +55,7 @@ function station(s, seat) {
 if (cmd === 'new') {
   const seats = a.split(',').map((n) => (n.startsWith('bot:') ? { name: n.slice(4), bot: true } : { name: n }));
   if (process.env.MIND) writeFileSync(`${file}.mind`, process.env.MIND);
-  save(await bots(E.newGame({ seats, seed: Date.now() })));
+  save(await bots(E.newGame({ seats, seed: Date.now(), mode: process.env.MODE })));
   console.log('ready');
 } else if (cmd === 'do') {
   await locked(async () => {
@@ -108,7 +108,7 @@ if (cmd === 'new') {
     s.market.forEach((m, i) => {
       const r = piece(m.id);
       const pr = E.price(s, i);
-      console.log(`[${i}] ${r.name}: ${r.type}, ${r.value} points, ${r.cells.length} cells, ${r.hatches.length} hatches. ${r.effect ? `${r.effect.n > 0 ? '+' : ''}${r.effect.n} per ${r.effect.type} touching it. ` : ''}When airtight: ${TYPES[r.type].seal}. ${s.phase === 'tag' ? `Bank price ${pr.base}` : `Costs ${pr.total} (bank ${pr.base}, tags ${m.tags.map((t, k) => (t ? `${s.players[k].name}:${t}` : '')).filter(Boolean).join(' ') || 'none'})`}`);
+      console.log(`[${i}] ${r.name}: ${r.type}, ${r.value} points, ${r.cells.length} cells, ${r.hatches.length} hatches. ${r.effect ? `${r.effect.n > 0 ? '+' : ''}${r.effect.n} per ${r.effect.reach === 'kinds' ? 'type touching it' : `${r.effect.type} ${r.effect.reach === 'station' ? 'anywhere in the station' : 'touching it'}`}. ` : ''}When airtight: ${TYPES[r.type].seal}. ${s.phase === 'tag' ? `Bank price ${pr.base}` : `Costs ${pr.total} (bank ${pr.base}, tags ${m.tags.map((t, k) => (t ? `${s.players[k].name}:${t}` : '')).filter(Boolean).join(' ') || 'none'})`}`);
       console.log(draw(m.id));
     });
     console.log(`Tubes (2 coins, one a turn): ${TUBES.map((r) => `${r.id} (${r.cells.length} cells, ${r.hatches.length} hatches)`).join(', ')}`);

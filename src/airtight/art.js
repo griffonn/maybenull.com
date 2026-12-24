@@ -56,7 +56,6 @@ const EMBLEM = {
   elbow: 'M5 19v-7l-2-3 3-3 3 3h7l3-3v13M9 19v-4h6v4M6.5 9h.01',
   hub: 'M7 21V8a5 5 0 0 1 10 0v13zM14 14h.01M4 21h16M12 3v2',
 };
-const emblem = (def) => (Array.isArray(EMBLEM[def.type]) ? EMBLEM[def.type][def.look] : EMBLEM[def.id]);
 
 const TYPE_ICON = {
   quarters: 'M3 19V6M3 15h18v4M21 15v-2a3 3 0 0 0-3-3h-8v5M6.5 11h.01',
@@ -65,6 +64,19 @@ const TYPE_ICON = {
   engine: 'M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M18.4 5.6l-2.2 2.2M7.8 16.2l-2.2 2.2',
   reactor: 'M13 2L5 14h6l-1 8 8-12h-6z',
 };
+
+const emblem = (def) => (def.classic ? TYPE_ICON[def.type] : Array.isArray(EMBLEM[def.type]) ? EMBLEM[def.type][def.look] : EMBLEM[def.id]);
+
+/** The types of Airtight Classic that have paintings, in public/airtight/art (scripts/airtight/paint-set.py). */
+const PAINTED = new Set(['garden']);
+
+/** A painting, turned and flipped with its module, and cut to its outline. x, y: the module's top left cell. */
+function painting(def, o, x, y, r, f, floor) {
+  const { w, h } = orient(def.id);
+  const [cx, cy] = [(x + o.w / 2) * U, (y + o.h / 2) * U];
+  const cut = def.round || def.shape[0] === 'L' ? `cut-${def.id}-${x}-${y}-${r}${f}`.replace(/\./g, '-') : '';
+  return `${cut ? `<clipPath id="${cut}">${def.round ? `<circle cx="${cx}" cy="${cy}" r="${(o.w / 2) * U}"/>` : `<path d="${floor}"/>`}</clipPath>` : ''}<g${cut ? ` clip-path="url(#${cut})"` : ''}><image class="painting" href="/airtight/art/${def.id}.webp" width="${w * U}" height="${h * U}" transform="translate(${cx} ${cy}) rotate(${r * 90}) scale(${f ? -1 : 1} 1) translate(${(-w * U) / 2} ${(-h * U) / 2})"/></g>`;
+}
 
 const line = (d, x, y, size, cls) => `<path class="${cls}" d="${d}" transform="translate(${x} ${y}) scale(${size / 24})"/>`;
 export const typeIcon = (type) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${TYPE_ICON[type]}"/></svg>`;
@@ -104,26 +116,39 @@ export function moduleArt(id, { x = 0, y = 0, r = 0, f = 0 }, { hatches, points,
   for (const [cx, cy] of o.cells) for (let d = 0; d < 4; d++) {
     if (has(cx + DX[d], cy + DY[d])) continue;
     const i = o.hatches.findIndex((q) => q[0] === cx && q[1] === cy && q[2] === d);
-    if (i < 0) { walls += edge(x + cx, y + cy, d, 0, 1, 'wall'); continue; }
+    if (i < 0) { if (!def.round) walls += edge(x + cx, y + cy, d, 0, 1, 'wall'); continue; }
     const state = hatches ? hatches[i].state : 'open';
-    walls += edge(x + cx, y + cy, d, 0, 0.24, 'wall') + edge(x + cx, y + cy, d, 0.76, 1, 'wall');
+    const middle = `translate(${(x + cx + 0.5 + DX[d] / 2) * U} ${(y + cy + 0.5 + DY[d] / 2) * U}) rotate(${d * 90})`;
+    // A round room reaches its hatches through a short neck.
+    if (def.round) walls += `<path class="neck" d="M-5.2 0V7H5.2V0z" transform="${middle}"/><path class="wall" d="M-5.2 0V5M5.2 0V5" transform="${middle}"/>`;
+    else walls += edge(x + cx, y + cy, d, 0, 0.24, 'wall') + edge(x + cx, y + cy, d, 0.76, 1, 'wall');
     if (state === 'blocked') openings += edge(x + cx, y + cy, d, 0.2, 0.8, 'blocked');
     // An open hatch: a docking collar that sticks out into space.
-    if (state === 'open') openings += `<path class="collar" d="M-4.6 0V-5H4.6V0M-6.2 -5H6.2" transform="translate(${(x + cx + 0.5 + DX[d] / 2) * U} ${(y + cy + 0.5 + DY[d] / 2) * U}) rotate(${d * 90})"/>`;
+    if (state === 'open') openings += `<path class="collar" d="M-4.6 0V-5H4.6V0M-6.2 -5H6.2" transform="${middle}"/>`;
   }
   const spot = emblemSpot(o.cells);
   const size = spot.size * U;
   const [ex, ey] = [(x + spot.x + 0.5) * U, (y + spot.y + 0.5) * U];
   const floor = outline(o, x, y);
-  let marks = `<ellipse class="rug" cx="${ex}" cy="${ey}" rx="${size * 0.56}" ry="${size * 0.52}"/>${line(emblem(def), ex - size / 2, ey - size / 2, size, 'emblem')}`;
+  const painted = def.classic && PAINTED.has(def.type);
+  let marks = painted ? '' : `<ellipse class="rug" cx="${ex}" cy="${ey}" rx="${size * 0.56}" ry="${size * 0.52}"/>${line(emblem(def), ex - size / 2, ey - size / 2, size, 'emblem')}`;
   if (points !== undefined) {
     // In a corner of the cell furthest from the drawing.
     const [px, py] = [...o.cells].sort((a, b) => Math.hypot(b[0] - spot.x, b[1] - spot.y) - Math.hypot(a[0] - spot.x, a[1] - spot.y) || b[1] - a[1] || b[0] - a[0])[0];
     const [cx, cy] = [(x + px + 1) * U - 6, (y + py + 1) * U - 5.4];
     const half = `${points}`.length > 1 ? 5.4 : 4.4;
+    // A painting has no pattern to tell its type by, so the type's icon stands next to the points.
+    if (painted) marks += `<rect class="tag floor" x="${cx - half - 8}" y="${cy - 3.8}" width="10" height="7.6" rx="2"/>${line(TYPE_ICON[def.type], cx - half - 7.2, cy - 3.2, 6.4, 'emblem')}`;
     marks += `<rect class="tag" x="${cx - half}" y="${cy - 3.8}" width="${half * 2}" height="7.6" rx="2"/><text class="points" x="${cx}" y="${cy + 2.4}">${points}</text>`;
   }
-  return `<g class="module ${def.type} ${cls}" ${attrs}><path class="floor" d="${floor}"/><path class="pattern" d="${floor}" fill="url(#floor-${def.type})"/>${walls}${openings}${marks}</g>`;
+  let ground = `<path class="floor" d="${floor}"/><path class="pattern" d="${floor}" fill="url(#floor-${def.type})"/>`;
+  if (def.round) {
+    const circle = `cx="${(x + o.w / 2) * U}" cy="${(y + o.h / 2) * U}" r="${(o.w / 2) * U - 0.6}"`;
+    ground = `<path class="corners" d="${floor}"/><circle class="floor" ${circle}/><circle class="pattern" ${circle} fill="url(#floor-${def.type})"/>`;
+    walls = `<circle class="wall" ${circle}/>${walls}`;
+  }
+  if (painted) ground += painting(def, o, x, y, r, f, floor);
+  return `<g class="module ${def.type} ${cls}" ${attrs}>${ground}${walls}${openings}${marks}</g>`;
 }
 
 /** A module on a card. */

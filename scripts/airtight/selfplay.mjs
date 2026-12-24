@@ -4,7 +4,7 @@
 //                                                                           ("greedy" as either: only counts the points on show)
 //   node scripts/airtight/selfplay.mjs crowd <games> <players> <mind.json>  one network at a table of rules of thumb
 //   node scripts/airtight/selfplay.mjs mirror <games> <players> <mind.json> the network against itself: does any seat do better?
-// SEED=n deals other games.
+// SEED=n deals other games. MODE=classic plays Airtight Classic.
 import { fork } from 'node:child_process';
 import { openSync, writeSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -28,7 +28,7 @@ function rng(seed) {
 /** minds[seat]: a judge, or null for the rules of thumb. */
 async function playGame(seed, n, minds, explore = 0, note = null) {
   const random = rng(seed * 31 + 7);
-  let s = E.newGame({ seats: Array.from({ length: n }, (_, i) => ({ name: `${i}`, bot: true })), seed });
+  let s = E.newGame({ seats: Array.from({ length: n }, (_, i) => ({ name: `${i}`, bot: true })), seed, mode: process.env.MODE });
   const opener = s.first;
   const kept = { rests: 0, builds: 0, tubes: 0, turns: 0, halfway: 0 };
   while (s.phase !== 'end') {

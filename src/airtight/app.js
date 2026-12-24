@@ -35,7 +35,7 @@ store.set('airtight-id', myId);
 // ---------- the table ----------
 
 /** seats: { name, kind: 'here' | 'bot' | 'net', client? }. `state` is only on the host. */
-const table = { host: !invited, seats: [], state: null, secret: null, line: null };
+const table = { host: !invited, mode: 'random', seats: [], state: null, secret: null, line: null };
 let game = null; // the view on screen
 let viewer = null; // the seat looking at it
 let away = [];
@@ -52,7 +52,7 @@ function start() {
   giveUp();
   table.rated = canRate() && $('rate').checked ? { moves: {}, thumbs: {} } : null;
   $('rating-change').textContent = '';
-  table.state = E.newGame({ seats: table.seats.map((s) => ({ name: s.name, bot: s.kind === 'bot' })), seed: crypto.getRandomValues(new Int32Array(1))[0] });
+  table.state = E.newGame({ seats: table.seats.map((s) => ({ name: s.name, bot: s.kind === 'bot' })), seed: crypto.getRandomValues(new Int32Array(1))[0], mode: table.mode });
   viewer = here()[0];
   Object.assign(ui, { shown: viewer, tags: [], placing: null, room: null, curtain: here().length > 1 ? viewer : null, info: null });
   publish();
@@ -73,7 +73,7 @@ function sendRound(only) {
   table.seats.forEach((s, i) => {
     if (s.kind !== 'net' || (only && s.client !== only)) return;
     if (table.state) table.line.send(s.client, { t: 'state', away, view: E.view(table.state, i) });
-    else table.line.send(s.client, { t: 'lobby', seats: table.seats.map(({ name, kind }) => ({ name, kind })), you: i });
+    else table.line.send(s.client, { t: 'lobby', mode: table.mode, seats: table.seats.map(({ name, kind }) => ({ name, kind })), you: i });
   });
 }
 
@@ -88,7 +88,7 @@ async function bots() {
   const seat = table.state.players.findIndex((p, i) => p.bot && E.mustAct(table.state, i));
   if (seat < 0) return;
   thinking = true;
-  wakeMind();
+  wakeMind(table.state.mode);
   const { v } = table.state;
   const pause = table.state.phase !== 'build' ? 300 : table.state.did.any ? 900 : 1300;
   const [answer] = await Promise.all([
@@ -262,7 +262,7 @@ function fromHost(from, body) {
   if (body.t === 'lobby') {
     Object.assign(table, { seats: body.seats, inside: true });
     game = null;
-    joinStatus(`You're in. Waiting for ${body.seats[0].name} to start.`, 'busy');
+    joinStatus(`You're in. Waiting for ${body.seats[0].name} to start${body.mode === 'classic' ? ' a game of Airtight Classic' : ''}.`, 'busy');
     renderLobby();
     $('table').hidden = true;
     $('setup').hidden = false;
@@ -362,6 +362,10 @@ function setup() {
     store.set('airtight-name', $('name').value.trim());
     if (table.host && table.seats[0]) { table.seats[0].name = myName(); renderLobby(); }
   });
+  for (const el of document.querySelectorAll('[name="mode"]')) {
+    el.addEventListener('change', () => { table.mode = el.value; store.set('airtight-mode', el.value); sendRound(); });
+    if (el.value === (hash.has('classic') ? 'classic' : store.get('airtight-mode') ?? 'random')) { el.checked = true; table.mode = el.value; }
+  }
   $('sound').checked = soundOn();
   $('sound').addEventListener('change', (e) => { setSound(e.target.checked); play('coin'); });
 
@@ -642,7 +646,7 @@ function renderInfo() {
   el.dataset.kind = kind;
 }
 
-const effectWords = ({ type, n }) => `${n > 0 ? '+' : '−'}${Math.abs(n)} for every ${type} touching it`;
+const effectWords = ({ type, n, reach }) => `${n > 0 ? '+' : '−'}${Math.abs(n)} for every ${reach === 'kinds' ? 'different type touching it' : `${type} ${reach === 'station' ? 'in the station' : 'touching it'}`}`;
 /** What a module that becomes airtight will pay. */
 function sealGain(def, to) {
   const i = to.rooms.findIndex((r) => r.id === def.id);
@@ -666,7 +670,7 @@ function renderMarket() {
       <span class="plan-type">${typeIcon(def.type)} ${TYPES[def.type].name} · <b>${def.value}</b> pts</span>
       <span class="plan-price">${buying ? `<b>${plural(cost.total, 'coin')}</b><span class="hint">${parts.join(', ')}</span>` : `<b>${plural(cost.base, 'coin')}</b><span class="hint">plus tags</span>`}</span>
       <span class="plan-pic">${planArt(m.id)}</span>
-      <span class="plan-text">${def.effect ? `<span><b class="${def.effect.n < 0 ? 'minus' : ''}">${def.effect.n > 0 ? '+' : '−'}${Math.abs(def.effect.n)}</b> per ${typeIcon(def.effect.type)}<span class="m">${TYPES[def.effect.type].name}</span> touching it</span>` : ''}<span class="hint">airtight: ${TYPES[def.type].seal}</span></span>
+      <span class="plan-text">${def.effect ? `<span><b class="${def.effect.n < 0 ? 'minus' : ''}">${def.effect.n > 0 ? '+' : '−'}${Math.abs(def.effect.n)}</b> per ${def.effect.reach === 'kinds' ? '<span class="m">different type</span> touching it' : `${typeIcon(def.effect.type)}<span class="m">${TYPES[def.effect.type].name}</span> ${def.effect.reach === 'station' ? '<b>anywhere</b>' : 'touching it'}`}</span>` : ''}<span class="hint">airtight: ${TYPES[def.type].seal}</span></span>
     </button></li>`;
   }).join(''));
 }

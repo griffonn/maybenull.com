@@ -110,7 +110,9 @@ image processing (padding a crop with black) are not design colors and stay in c
 `--module-quarters`, `--module-garden`, `--module-tank`, `--module-engine`, `--module-reactor` and
 `--module-tube` (tubes and the hub): pale floors in light mode, deep ones in dark mode, with walls,
 drawings and text on them in `--fg`. Each type also has its own floor pattern and icon, and its name
-is written on every card, so the color is never needed to play. `--sky`, `--sky-2` and `--sky-ink`
+is written on every card, so the color is never needed to play. In Airtight Classic a painting takes the place
+of the floor, pattern and emblem, and the type's icon stands on its floor color next to the points. Rooms there are
+squares, rectangles, circles and corners only; a circle fills its square with `--hull` in the corners. `--sky`, `--sky-2` and `--sky-ink`
 are space, its grid, and stars and open hatches: dark in both modes. `--hull` is the edge of a station
 against it, `--lamp` the same edge around airtight modules, `--cloth-1…4` what the crew wears.
 
