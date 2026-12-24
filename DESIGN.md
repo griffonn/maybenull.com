@@ -105,13 +105,14 @@ JS reads them with `getComputedStyle(document.documentElement).getPropertyValue(
 (see `src/gmr/viewer.js`). Light colors in a three.js scene and fills used only for
 image processing (padding a crop with black) are not design colors and stay in code.
 
-### Rooms (`/folly/` only)
+### Modules (`/airtight/` only)
 
-`--room-quiet`, `--room-loud`, `--room-damp`, `--room-hot`, `--room-green`, `--room-odd` and
-`--room-passage`: pale floors in light mode, deep ones in dark mode, with walls, drawings and
-text on them in `--fg`. Each mood also has its own floor pattern and icon, and its name is
-written on every plan, so the color is never needed to play. `--garden`, `--garden-2` and
-`--garden-ink` are the lot around the house, `--cloth-1…4` what the residents wear.
+`--module-quarters`, `--module-garden`, `--module-tank`, `--module-engine`, `--module-reactor` and
+`--module-tube` (tubes and the hub): pale floors in light mode, deep ones in dark mode, with walls,
+drawings and text on them in `--fg`. Each type also has its own floor pattern and icon, and its name
+is written on every card, so the color is never needed to play. `--sky`, `--sky-2` and `--sky-ink`
+are space, its grid, and stars and open hatches: dark in both modes. `--hull` is the edge of a station
+against it, `--lamp` the same edge around airtight modules, `--cloth-1…4` what the crew wears.
 
 ### Charts
 
@@ -245,22 +246,21 @@ panel, then index lists. New sections are another `index-heading` + `index-list`
 an accent `#` before each h2. Tables, code, quotes and lists are styled by element,
 so plain Markdown needs no classes.
 
-**In-browser tools** (`faces.astro`, `gmr.astro`, `room.astro`, `play.astro`, `dory.astro`, `folly.astro`): wordmark with a `/`, a lede
+**In-browser tools** (`faces.astro`, `gmr.astro`, `room.astro`, `play.astro`, `dory.astro`, `airtight.astro`): wordmark with a `/`, a lede
 that says the data stays in the tab, then numbered steps as lowercase h2s
 ("1. chats or photos"), each a `<section class="step">`. The flow is: primary
 action → `note` with what will happen (download size, where things are stored) →
 `progress` + `status` while it runs → results. End with "notes" (a `notes` list)
 and "credits" (a `note` paragraph with licenses).
 
-**The game** (`folly.astro`) starts as a tool page (its two steps are the lobby) and turns into a
-board: players, the lot, plans in a strip that scrolls sideways, and one action bar stuck to the
-bottom of the window with the one primary button. It is the exception to "quiet motion": residents
-walk about, confetti flies, and new things pop. Nothing there moves on any other page, and
-`prefers-reduced-motion` keeps everyone in place. All drawings are made in `src/folly/art.js` as
-architect's plans: 2.4-unit walls, a quarter circle for an open door, red bricks for a blocked one.
-The furniture, the faces and the lawn are paintings (`public/folly/art/`, gouache with dark ink
-outlines, cut out of white by `scripts/folly/cut.py`): one thing per cell, always upright, on the
-mood's floor color, dimmed with a filter in dark mode. A new room needs a sheet in that style.
+**The game** (`airtight.astro`) starts as a tool page (its two steps are the lobby) and turns into a
+board: players, the station, modules in a strip that scrolls sideways, and one action bar stuck to the
+bottom of the window with the one primary button. It is the exception to "quiet motion": the crew
+walks about, confetti flies, and new things pop. Nothing there moves on any other page, and
+`prefers-reduced-motion` keeps everyone in place. All drawings are made in `src/airtight/art.js`:
+2.4-unit walls, a line drawing on a round rug, a collar sticking out for an open hatch, a red bar
+for a blocked one, and a hull that lights up when a module is airtight. The rules on the page are pictures from the same code
+(`guide.js`): show a rule as a small station with one line under it, not as a paragraph.
 
 ## 7. Charts in posts
 
