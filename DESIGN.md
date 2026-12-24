@@ -258,6 +258,9 @@ bottom of the window with the one primary button. It is the exception to "quiet 
 walk about, confetti flies, and new things pop. Nothing there moves on any other page, and
 `prefers-reduced-motion` keeps everyone in place. All drawings are made in `src/folly/art.js` as
 architect's plans: 2.4-unit walls, a quarter circle for an open door, red bricks for a blocked one.
+The furniture, the faces and the lawn are paintings (`public/folly/art/`, gouache with dark ink
+outlines, cut out of white by `scripts/folly/cut.py`): one thing per cell, always upright, on the
+mood's floor color, dimmed with a filter in dark mode. A new room needs a sheet in that style.
 
 ## 7. Charts in posts
 

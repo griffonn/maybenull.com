@@ -1,8 +1,10 @@
-// All drawings: SVG strings in the look of an architect's plan. One cell is U units.
+// All drawings: SVG strings in the look of an architect's plan, with the painted furniture
+// of paintings.js in the rooms. One cell is U units.
 // Colors come from the --room-* tokens through the classes in folly.astro.
 
 import { LOT, ROOM } from './data.js';
 import { orient } from './engine.js';
+import { furniture, painted, thing } from './paintings.js';
 
 export const U = 20;
 const DX = [0, 1, 0, -1];
@@ -132,10 +134,16 @@ export function roomArt(id, { x = 0, y = 0, r = 0, f = 0 }, { doors, points, hau
   }
   const spot = emblemSpot(o.cells);
   const size = spot.size * U;
-  // The drawing sits on a rug in the light.
-  let marks = `<ellipse class="rug" cx="${(x + spot.x + 0.5) * U}" cy="${(y + spot.y + 0.5) * U}" rx="${size * 0.56}" ry="${size * 0.52}"/>`;
-  marks += line(EMBLEM[id], (x + spot.x + 0.5) * U - size / 2, (y + spot.y + 0.5) * U - size / 2, size, 'emblem');
-  if (points !== undefined && o.cells.length > 1) {
+  const things = furniture(id, r, f, U);
+  // The furniture, or a line drawing on a rug until the picture is here.
+  let marks = things ? `<g class="things" transform="translate(${x * U} ${y * U})">${things}</g>`
+    : `<ellipse class="rug" cx="${(x + spot.x + 0.5) * U}" cy="${(y + spot.y + 0.5) * U}" rx="${size * 0.56}" ry="${size * 0.52}"/>${line(EMBLEM[id], (x + spot.x + 0.5) * U - size / 2, (y + spot.y + 0.5) * U - size / 2, size, 'emblem')}`;
+  if (points !== undefined && things) {
+    const [px, py] = [...o.cells].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0];
+    const [cx, cy] = [(x + px + 1) * U - 5.6, (y + py + 1) * U - 5.2];
+    const half = `${points}`.length > 1 ? 5.4 : 4.4;
+    marks += `<rect class="tag" x="${cx - half}" y="${cy - 3.6}" width="${half * 2}" height="7.2" rx="2"/><text class="points" x="${cx}" y="${cy + 2}">${points}</text>`;
+  } else if (points !== undefined && o.cells.length > 1) {
     const [px, py] = [...o.cells].sort((a, b) => Math.hypot(b[0] - spot.x, b[1] - spot.y) - Math.hypot(a[0] - spot.x, a[1] - spot.y))[0];
     const big = spot.size > 1 && o.cells.length === 4;
     marks += `<text class="points" x="${(x + px + (big ? (px > spot.x ? 0.8 : 0.2) : 0.5)) * U}" y="${(y + py + (big ? (py > spot.y ? 0.92 : 0.36) : 0.65)) * U}">${points}</text>`;
@@ -171,8 +179,8 @@ const GARDEN = (() => {
 })();
 
 export function lotArt(ground) {
-  let out = `<rect class="lot" width="${LOT * U}" height="${LOT * U}"/>${GARDEN}`;
-  for (const [k, f] of Object.entries(ground)) out += line(FEATURE[f], (k % LOT) * U + 1, Math.floor(k / LOT) * U + 1, 18, `feature ${f}`);
+  let out = `<rect class="lot" width="${LOT * U}" height="${LOT * U}"/>${painted('lot') ? `<g class="lawn">${thing('lot', 0, 0, LOT * U)}</g>` : GARDEN}`;
+  for (const [k, f] of Object.entries(ground)) out += painted(f) ? `<g class="things">${thing(f, (k % LOT) * U - 1, Math.floor(k / LOT) * U - 2, U + 2)}</g>` : line(FEATURE[f], (k % LOT) * U + 1, Math.floor(k / LOT) * U + 1, 18, `feature ${f}`);
   return out;
 }
 
