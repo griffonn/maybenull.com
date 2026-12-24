@@ -67,6 +67,10 @@ export function houseName(rooms) {
   return n ? `${BEST[a][0]} ${BEST[b][1]}` : 'A Hall and Big Ideas';
 }
 
+const GHOSTS = ['Great-Uncle Mortimer', 'the Grey Plumber', 'Lady Ermintrude, mostly', 'a cat, or part of one', 'the Man Who Came About the Roof', 'Nanny Fog', 'an unpaid bill', 'Sir Not-Quite-Gone'];
+/** Who haunts a room. The same room keeps the same ghost. */
+export const ghostName = (id) => GHOSTS[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % GHOSTS.length];
+
 /** The estate agent does their best. */
 export function listing(rooms, info) {
   const real = rooms.map((r, i) => ({ ...info[i], def: ROOM[r.id], i })).filter((r) => MOOD_IDS.includes(r.def.mood));

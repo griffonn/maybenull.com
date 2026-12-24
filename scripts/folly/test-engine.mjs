@@ -5,7 +5,8 @@ import { availableParallelism } from 'node:os';
 import assert from 'node:assert/strict';
 import { LOT, MOOD_IDS, ROOM, ROOMS } from '../../src/folly/data.js';
 import * as E from '../../src/folly/engine.js';
-import { botMove } from '../../src/folly/bot.js';
+import { botMove, moves } from '../../src/folly/bot.js';
+import { FEATURES, features } from '../../src/folly/features.js';
 
 // ---------- the pieces ----------
 for (const r of Object.values(ROOM)) {
@@ -47,6 +48,11 @@ assert.match(E.problem([hall], { [E.key(8, 6)]: 'oak' }, { id: 'pepper', x: 7, y
 // ---------- tags and money ----------
 {
   let s = E.newGame({ seats: [{ name: 'a' }, { name: 'b' }], seed: 7 });
+  assert.throws(() => E.apply(s, 0, { type: 'tag', slots: [0, 1, 2] }), /not the time/);
+  s = E.apply(s, 1, { type: 'greet', id: s.players[1].visitors[0] });
+  assert.throws(() => E.apply(s, 1, { type: 'greet', id: s.players[1].visitors[0] }), /already met/);
+  s = E.apply(s, 0, { type: 'greet', id: s.players[0].visitors[2] });
+  assert.equal(s.round, 1);
   assert.equal(s.market.length, 5);
   assert.throws(() => E.apply(s, 0, { type: 'tag', slots: [0, 0, 1] }), /three different/);
   s = E.apply(s, 0, { type: 'tag', slots: [0, 1, 2] });
@@ -57,12 +63,13 @@ assert.match(E.problem([hall], { [E.key(8, 6)]: 'oak' }, { id: 'pepper', x: 7, y
   s = E.apply(s, 1, { type: 'tag', slots: [0, 3, 4] });
   assert.equal(s.phase, 'build');
   const base = ROOM[s.market[0].id].cost;
-  assert.equal(E.price(s, 0, 0).total, base + 4); // my own tag is free to me
+  assert.equal(E.price(s, 0, 0).total, base + 8); // everyone pays every tag
+  s.players[0].coins = s.players[1].coins = 20;
   const me = s.turn;
   const spot = E.placements(s.players[me].rooms, {}, s.market[0].id)[0];
   const n = E.apply(s, me, { type: 'build', slot: 0, ...spot });
   assert.equal(n.players[1 - me].coins, s.players[1 - me].coins + 4);
-  assert.equal(n.players[me].coins, s.players[me].coins - base - 4);
+  assert.equal(n.players[me].coins, s.players[me].coins - base - 8);
   assert.throws(() => E.apply(n, me, { type: 'rest' }), /One plan or rest/);
   assert.throws(() => E.apply(n, 1 - me, { type: 'rest' }), /not your turn/);
   assert.throws(() => E.apply(s, me, { type: 'build', slot: 0, x: 0.5, y: 0, r: 0, f: 0 }), /not a place/);
@@ -108,6 +115,19 @@ for (let g = shard[0]; g < games; g += shard[1]) {
     stat.slow = Math.max(stat.slow, performance.now() - t);
     if (a.type === 'rest') stat.rests++;
     if (a.type === 'build') stat.builds++;
+    if (s.phase !== 'tag') {
+      // preview() has to agree with apply(), for the move played and for a random one.
+      const v = E.view(s, seat);
+      const list = moves(v, seat);
+      for (const m of [a, list[Math.floor(random() * list.length)]]) {
+        const to = E.preview(v, seat, m);
+        const { players: { [seat]: p } } = E.apply(s, seat, m);
+        assert.deepEqual([to.coins, to.vouchers, to.free, to.settling, to.spree, to.rooms.length], [p.coins, p.vouchers, p.free, p.settling, p.spree, p.rooms.length].map((x, i) => (m.type === 'greet' && s.players.every((q, k) => k === seat || q.visitors.length === 2) && i < 3 ? to[['coins', 'vouchers', 'free'][i]] : m.type === 'end' && i < 3 ? to[['coins', 'vouchers', 'free'][i]] : x)));
+        const out = new Float32Array(FEATURES);
+        assert.equal(features(v, seat, to, out), FEATURES);
+        assert(out.every(Number.isFinite));
+      }
+    }
     s = E.apply(s, seat, a);
     for (const p of s.players) {
       assert(p.coins >= 0);

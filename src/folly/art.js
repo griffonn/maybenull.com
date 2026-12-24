@@ -110,11 +110,14 @@ export function roomArt(id, { x = 0, y = 0, r = 0, f = 0 }, { doors, points, hau
   const has = (cx, cy) => o.cells.some((c) => c[0] === cx && c[1] === cy);
   let floor = '';
   let walls = '';
+  let shade = '';
   let openings = '';
   for (const [cx, cy] of o.cells) {
     floor += `M${(x + cx) * U} ${(y + cy) * U}h${U}v${U}h-${U}z`;
     for (let d = 0; d < 4; d++) {
       if (has(cx + DX[d], cy + DY[d])) continue;
+      if (d === 0) shade += `M${(x + cx) * U} ${(y + cy) * U}h${U}v3h-${U}z`;
+      if (d === 3) shade += `M${(x + cx) * U} ${(y + cy) * U}h3v${U}h-3z`;
       const i = o.doors.findIndex((q) => q[0] === cx && q[1] === cy && q[2] === d);
       if (i < 0) { walls += edge(x + cx, y + cy, d, 0, 1, 'wall'); continue; }
       const state = doors ? doors[i].state : 'open';
@@ -129,14 +132,16 @@ export function roomArt(id, { x = 0, y = 0, r = 0, f = 0 }, { doors, points, hau
   }
   const spot = emblemSpot(o.cells);
   const size = spot.size * U;
-  let marks = line(EMBLEM[id], (x + spot.x + 0.5) * U - size / 2, (y + spot.y + 0.5) * U - size / 2, size, 'emblem');
+  // The drawing sits on a rug in the light.
+  let marks = `<ellipse class="rug" cx="${(x + spot.x + 0.5) * U}" cy="${(y + spot.y + 0.5) * U}" rx="${size * 0.56}" ry="${size * 0.52}"/>`;
+  marks += line(EMBLEM[id], (x + spot.x + 0.5) * U - size / 2, (y + spot.y + 0.5) * U - size / 2, size, 'emblem');
   if (points !== undefined && o.cells.length > 1) {
     const [px, py] = [...o.cells].sort((a, b) => Math.hypot(b[0] - spot.x, b[1] - spot.y) - Math.hypot(a[0] - spot.x, a[1] - spot.y))[0];
     const big = spot.size > 1 && o.cells.length === 4;
     marks += `<text class="points" x="${(x + px + (big ? (px > spot.x ? 0.8 : 0.2) : 0.5)) * U}" y="${(y + py + (big ? (py > spot.y ? 0.92 : 0.36) : 0.65)) * U}">${points}</text>`;
   }
   if (haunted) marks += line('M5 21V11a7 7 0 0 1 14 0v10l-3-2-2 2-2-2-2 2-2-2zM10 11h.01M14 11h.01', (x + o.cells[0][0]) * U + 1, (y + o.cells[0][1]) * U + 1, 9, 'ghost-mark');
-  return `<g class="room ${def.mood} ${cls}" ${attrs}><path class="floor" d="${floor}"/><path class="pattern" d="${floor}" fill="url(#floor-${def.mood})"/>${walls}${openings}${marks}</g>`;
+  return `<g class="room ${def.mood} ${cls}" ${attrs}><path class="floor" d="${floor}"/><path class="pattern" d="${floor}" fill="url(#floor-${def.mood})"/><path class="inner" d="${shade}"/>${walls}${openings}${marks}</g>`;
 }
 
 /** A plan on a card. */
@@ -146,12 +151,35 @@ export function planArt(id) {
   return `<svg class="plan-art" viewBox="${-pad} ${-pad} ${o.w * U + 2 * pad} ${o.h * U + 2 * pad}" style="--w:${o.w * U + 2 * pad}" aria-hidden="true">${roomArt(id, {})}</svg>`;
 }
 
+/** The garden: mown squares, tufts, flowers and pebbles, always in the same places. */
+const GARDEN = (() => {
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  let mown = '';
+  let grass = '';
+  let flowers = '';
+  for (let y = 0; y < LOT; y++) for (let x = 0; x < LOT; x++) {
+    if ((x + y) % 2) mown += `M${x * U} ${y * U}h${U}v${U}h-${U}z`;
+    const px = (x * U + 3 + rnd() * 14).toFixed(1);
+    const py = (y * U + 5 + rnd() * 12).toFixed(1);
+    const kind = rnd();
+    if (kind < 0.4) grass += `M${px} ${py}l-1.6-3.4M${px} ${py}v-4.4M${px} ${py}l1.6-3.4`;
+    else if (kind < 0.52) grass += `M${px} ${py}a1.6 1.2 0 1 0 .1 0M${+px + 3.6} ${+py + 1}a1 .8 0 1 0 .1 0`;
+    else if (kind < 0.62) flowers += `<circle class="flower f${Math.floor(rnd() * 3)}" cx="${px}" cy="${py}" r="1.5"/>`;
+  }
+  return `<path class="mown" d="${mown}"/><path class="grass" d="${grass}"/>${flowers}`;
+})();
+
 export function lotArt(ground) {
-  let out = `<rect class="lot" width="${LOT * U}" height="${LOT * U}"/><path class="grid" d="`;
-  for (let i = 1; i < LOT; i++) out += `M${i * U} 0V${LOT * U}M0 ${i * U}H${LOT * U}`;
-  out += '"/>';
-  for (const [k, f] of Object.entries(ground)) out += line(FEATURE[f], (k % LOT) * U + 2, Math.floor(k / LOT) * U + 2, 16, `feature ${f}`);
+  let out = `<rect class="lot" width="${LOT * U}" height="${LOT * U}"/>${GARDEN}`;
+  for (const [k, f] of Object.entries(ground)) out += line(FEATURE[f], (k % LOT) * U + 1, Math.floor(k / LOT) * U + 1, 18, `feature ${f}`);
   return out;
+}
+
+/** The shadow the house throws on the grass. */
+export function shadowArt(rooms) {
+  const d = rooms.flatMap((p) => orient(p.id, p.r, p.f).cells.map(([x, y]) => `M${(p.x + x) * U} ${(p.y + y) * U}h${U}v${U}h-${U}z`)).join('');
+  return `<path class="shade" d="${d}" transform="translate(3 4)"/>`;
 }
 
 /** Floor patterns, once per page. */

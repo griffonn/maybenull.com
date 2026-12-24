@@ -58,7 +58,7 @@ import Wordmark from '../components/Wordmark.astro';
         Weather changes what each round rewards. Ghosts move into rooms with bricked-up doors. Rough ground puts oaks,
         boulders, springs and steam vents on the lot. Leave all three off the first time.
       </p>
-      <div class="row" data-host><button id="start" class="primary">Start building</button></div>
+      <div class="row" data-host><button id="start" class="primary">Start building</button> <span class="note">With a computer at the table: a 3 MB download.</span></div>
       <div class="row"><button id="join-button" class="primary" hidden>Join the table</button></div>
       <p id="join-status" class="status" aria-live="polite"></p>
     </section>
@@ -92,10 +92,13 @@ import Wordmark from '../components/Wordmark.astro';
     <div id="bar" class="bar"></div>
     <div id="shouts" class="row shouts" hidden aria-label="Shout something"></div>
     <p class="note net" aria-live="polite" hidden></p>
+    <p id="mind" class="note" hidden></p>
 
     <h3>your visitors</h3>
     <ul id="visitors" class="plain"></ul>
     <p id="pocket" class="note"></p>
+    <h3>in fashion</h3>
+    <p id="fashion" class="note"></p>
     <h3>commissions</h3>
     <ul id="commissions" class="plain"></ul>
     <div id="ground-box" hidden>
@@ -107,12 +110,13 @@ import Wordmark from '../components/Wordmark.astro';
 
   <h2>how to play</h2>
   <p>
-    You each build a house on your own lot. The most points after the last round wins. Every round has two parts.
+    You each build a house on your own lot. The most points after the last round wins. Three visitors call before you
+    start: they are secret goals, worth up to 8 points each, and you turn one away. After that, every round has two parts.
   </p>
   <p>
     <b>Tags.</b> Everyone secretly pins three price tags, worth 4, 2 and 1, on three different plans. A plan costs its bank
-    price plus everybody else's tags on it, and that part goes to whoever pinned them. So pin your 4 on what the others
-    can't resist. Or pin it on what you want yourself, which scares them off and costs you nothing.
+    price plus every tag on it. Each tag is paid to whoever pinned it, but your own goes to the bank. So pin your 4 on what
+    the others can't resist. Or pin it on what you want yourself: it scares them off, and you pay for the privilege.
   </p>
   <p>
     <b>Building.</b> In turn, buy one plan and build it, or rest for 4 coins. You can add one passage a turn for 2 coins.
@@ -125,11 +129,13 @@ import Wordmark from '../components/Wordmark.astro';
   </p>
   <ul id="guide" class="plain"></ul>
   <p>
-    A settled passage is worth 1 point and the front hall 3. Your visitors are secret goals, counted at the end.
-    Commissions are races: 5 points for the first to finish one, 2 for everyone after. At the end, 5 coins are a point.
+    A settled passage is worth 1 point and the front hall 3. Commissions are races: 5 points for the first to finish one,
+    2 for everyone after. Two moods are in fashion each game, and whoever has the most rooms of one at the end gets 4 points.
+    Then your visitors score, and 3 coins are a point. The richest architect wins a tie.
   </p>
   <p>
-    <b>Ghosts</b> haunt any room with a bricked-up door. Quiet and Odd rooms like it: 3 points. The others lose 1 more.
+    <b>Ghosts</b> haunt any room with a bricked-up door. Quiet and Odd rooms like it, 3 points, unless a Loud room
+    touches them. The others lose 1 more.
   </p>
 
   <h2>notes</h2>
@@ -145,7 +151,12 @@ import Wordmark from '../components/Wordmark.astro';
       addresses.
     </li>
     <li>The host's browser knows every secret at the table. Play with people who won't open the developer tools.</li>
-    <li>The computer looks one move ahead and has never lived in a house.</li>
+    <li>
+      The computer is a small neural network that learned by playing thousands of games against itself. It guesses the
+      final score of every house its turn could lead to and picks the best. It runs in this tab with{' '}
+      <a href="https://ai.google.dev/edge/litert/web">LiteRT.js</a>, a download of about 3 MB the first time a computer joins a
+      game. It sees only what a person in its seat would see, and has never lived in a house.
+    </li>
     <li>The people walking around change nothing. They just live there.</li>
   </ul>
 
@@ -191,9 +202,16 @@ import Wordmark from '../components/Wordmark.astro';
   .stage { position: relative; width: min(100%, 58svh); margin: var(--space-3) auto 0; border-radius: var(--radius-md); user-select: none; -webkit-user-select: none; scroll-margin-top: var(--space-4); }
   .stage.placing { touch-action: none; cursor: grab; }
   .stage svg { display: block; width: 100%; height: auto; }
-  .lot { fill: var(--surface); stroke: var(--line-strong); }
-  .grid { fill: none; stroke: var(--line); stroke-width: 0.6; }
-  .feature { fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .lot { fill: var(--garden); stroke: var(--garden-ink); }
+  .mown { fill: var(--garden-2); }
+  .grass { fill: none; stroke: var(--garden-ink); stroke-width: 0.8; stroke-linecap: round; opacity: 0.75; }
+  .flower { fill: var(--room-hot); stroke: var(--garden-ink); stroke-width: 0.6; }
+  .flower.f1 { fill: var(--room-loud); }
+  .flower.f2 { fill: var(--room-odd); }
+  .shade { fill: var(--fg); opacity: 0.16; }
+  .inner { fill: var(--fg); opacity: 0.09; }
+  .rug { fill: var(--bg); opacity: 0.55; }
+  .feature { fill: var(--garden-2); stroke: var(--fg); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 
   .room .floor { fill: var(--room-passage); }
   .room.quiet .floor { fill: var(--room-quiet); }
@@ -219,9 +237,13 @@ import Wordmark from '../components/Wordmark.astro';
   .ghost.bad .wall { stroke: var(--danger); stroke-dasharray: 3 3; }
   .stage.placing #people { opacity: 0.35; }
 
-  .person .body { fill: var(--fg); }
+  .person .body { fill: var(--cloth); stroke: var(--fg); stroke-width: 0.8; stroke-linejoin: round; }
+  .cloth-1 { --cloth: var(--cloth-1); }
+  .cloth-2 { --cloth: var(--cloth-2); }
+  .cloth-3 { --cloth: var(--cloth-3); }
+  .cloth-4 { --cloth: var(--cloth-4); }
   .person .head { fill: var(--bg); stroke: var(--fg); stroke-width: 0.9; }
-  .person .hat { fill: var(--fg); stroke: var(--fg); stroke-width: 0.8; stroke-linejoin: round; }
+  .person .hat { fill: var(--cloth); stroke: var(--fg); stroke-width: 0.8; stroke-linejoin: round; }
   .person .says { font: 600 6px var(--sans); fill: var(--fg); stroke: var(--bg); stroke-width: 2px; paint-order: stroke; text-anchor: middle; }
   .person { pointer-events: none; }
   .person.walks .bob { animation: folly-bob 0.32s ease-in-out infinite alternate; }

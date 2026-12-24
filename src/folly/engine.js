@@ -2,13 +2,16 @@
 // object, and apply(state, seat, action) returns the next one or throws a sentence
 // that can be shown to the player.
 
-import { COMMISSIONS, GATE, LOT, MOOD_IDS, PASSAGES, ROOM, ROOMS, VISITORS, WEATHER } from './data.js';
+import { COMMISSIONS, GATE, LOT, MOOD_IDS, PASSAGES, ROOM, ROOMS, VISITORS, VISITOR_CAP, WEATHER } from './data.js';
 
 export const TAGS = [4, 2, 1]; // what each player pins on the plans, every round
 export const STIPEND = 2;
 export const REST = 4;
 export const START_COINS = 8;
-export const VOUCHER = 4;
+export const VOUCHER = 3;
+export const COINS_PER_POINT = 3;
+export const FASHION = 4; // for the most rooms of a mood in fashion
+export const WEATHER_BONUS = 3;
 export const LENGTHS = { short: 6, full: 9 };
 const DX = [0, 1, 0, -1];
 const DY = [-1, 0, 1, 0];
@@ -192,15 +195,16 @@ export function readHouse(rooms, ground = {}, modules = {}) {
       if (kind === 'alone') { if (!count) why.push([n, `no ${label} room touching it`]); }
       else if (count) why.push([n * count, `${count} ${label} ${count > 1 ? 'rooms' : 'room'} ${kind === 'door' ? 'through its doors' : 'touching it'}`]);
     }
-    if (def.mood === 'green' && it.oak) why.push([3 * it.oak, 'an old oak next to it']);
+    if (def.mood === 'green' && it.oak) why.push([2 * it.oak, 'an old oak next to it']);
     if (def.mood === 'damp' && it.spring) why.push([3 * it.spring, 'built over a spring']);
     if (def.mood === 'hot' && it.vent) why.push([3 * it.vent, 'built over a steam vent']);
     if (rooms[i].extra) why.push([rooms[i].extra, 'built in the right weather']);
     const bricks = it.doors.filter((d) => d.state === 'brick').length;
     it.haunted = !!(modules.ghosts && bricks && def.mood !== 'hall' && def.mood !== 'passage');
     if (it.haunted) {
-      const likes = def.mood === 'quiet' || def.mood === 'odd';
-      why.push(likes ? [3, 'a ghost who loves it here'] : [-1, 'a ghost who hates it here']);
+      const noisy = it.near.some((j) => ROOM[rooms[j].id].mood === 'loud');
+      const likes = (def.mood === 'quiet' || def.mood === 'odd') && !noisy;
+      why.push(likes ? [3, 'a ghost who loves it here'] : [-1, noisy ? 'a ghost kept up by the noise' : 'a ghost who hates it here']);
     }
     if (bricks) why.push([-bricks, bricks > 1 ? `${bricks} bricked-up doors` : 'a bricked-up door']);
     it.bricks = bricks;
@@ -215,7 +219,7 @@ export const housePoints = (info) => info.reduce((a, r) => a + r.points, 0);
 const settleReward = (rooms, info, i) => {
   const mood = ROOM[rooms[i].id].mood;
   if (mood === 'quiet') return info[i].near.filter((j) => ROOM[rooms[j].id].mood !== 'loud').length;
-  if (mood === 'green') return Math.min(5, info[i].light);
+  if (mood === 'green') return Math.min(3, info[i].light);
   if (mood === 'passage') return 1;
   if (mood === 'hall') return 3;
   return 0;
@@ -225,7 +229,9 @@ const settleReward = (rooms, info, i) => {
 
 const rowsOf = (rooms) => rooms.map((p) => ROOM[p.id]);
 
-export function visitorPoints(id, player, info) {
+export const visitorPoints = (id, player, info) => Math.min(VISITOR_CAP, visitorCount(id, player, info));
+
+function visitorCount(id, player, info) {
   const defs = rowsOf(player.rooms);
   const mood = (m) => defs.filter((d) => d.mood === m).length;
   const real = (d) => MOOD_IDS.includes(d.mood);
@@ -239,7 +245,7 @@ export function visitorPoints(id, player, info) {
     case 'dachshund': return mood('passage');
     case 'postman': return info.filter((r, i) => r.settled && defs[i].mood !== 'passage').length;
     case 'bricklayer': return info.reduce((a, r) => a + r.bricks, 0);
-    case 'accountant': return Math.floor(player.coins / 2);
+    case 'accountant': return player.coins;
     case 'twins': return 2 * pairs(player.rooms, info).filter(([a, b]) => defs[a].mood === defs[b].mood && real(defs[a])).length;
     case 'goat': {
       const b = bounds(player.rooms);
@@ -253,7 +259,7 @@ export function visitorPoints(id, player, info) {
   }
 }
 
-function bounds(rooms) {
+export function bounds(rooms) {
   const b = { x0: LOT, y0: LOT, x1: -1, y1: -1 };
   for (const p of rooms) {
     const o = orient(p.id, p.r, p.f);
@@ -293,25 +299,35 @@ export function commissionDone(id, player, info) {
       const b = bounds(player.rooms);
       return b.x1 - b.x0 >= 10 || b.y1 - b.y0 >= 10;
     }
-    case 'walk': return Math.max(...distances(info)) >= 6;
-    case 'rich': return player.coins >= 18;
+    case 'walk': return distances(info).some((d, i) => d >= 7 && MOOD_IDS.includes(defs[i].mood));
+    case 'spree': return player.spree >= 9;
     case 'loop': return pairs(player.rooms, info).length >= info.length;
-    case 'crowd': return info.some((r) => r.near.length >= 5);
-    case 'draught': return info.length >= 7 && info.reduce((a, r) => a + r.doors.filter((d) => d.state === 'open').length, 0) <= 3;
+    case 'crowd': return info.some((r) => r.near.filter((j) => defs[j].mood !== 'passage').length >= 4);
+    case 'draught': return info.length >= 9 && info.reduce((a, r) => a + r.doors.filter((d) => d.state === 'open').length, 0) <= 3;
     default: return false;
   }
 }
 
-/** The score as it stands. `final` adds visitors and coins. */
+/** Points for the moods in fashion: to everyone with the most rooms of one. */
+export function fashionPoints(state, seat) {
+  const count = (p, mood) => p.rooms.filter((r) => ROOM[r.id].mood === mood).length;
+  return state.fashion.reduce((a, mood) => {
+    const most = Math.max(...state.players.map((p) => count(p, mood)));
+    return a + (most && count(state.players[seat], mood) === most ? FASHION : 0);
+  }, 0);
+}
+
+/** The score as it stands. `final` adds visitors, fashion and coins. */
 export function score(state, seat, final = false) {
   const p = state.players[seat];
   const info = readHouse(p.rooms, state.ground, state.modules);
-  const out = { house: housePoints(info), settling: p.settling, commissions: p.commissions, visitors: 0, coins: 0 };
+  const out = { house: housePoints(info), settling: p.settling, commissions: p.commissions, visitors: 0, fashion: 0, coins: 0 };
   if (final) {
     out.visitors = (p.visitors ?? []).reduce((a, v) => a + visitorPoints(v, p, info), 0);
-    out.coins = Math.floor(p.coins / 5);
+    out.fashion = fashionPoints(state, seat);
+    out.coins = Math.floor(p.coins / COINS_PER_POINT);
   }
-  out.total = out.house + out.settling + out.commissions + out.visitors + out.coins;
+  out.total = out.house + out.settling + out.commissions + out.visitors + out.fashion + out.coins;
   return out;
 }
 
@@ -320,12 +336,13 @@ export function score(state, seat, final = false) {
 /** seats: [{name, bot?}], modules: {weather, ghosts, ground}, length: 'short' | 'full' */
 export function newGame({ seats, modules = {}, length = 'full', seed }) {
   if (seats.length < 2 || seats.length > 4) throw new Error('Folly Hill is for 2 to 4 architects.');
-  const s = { v: 1, rng: seed | 0, modules, rounds: LENGTHS[length] ?? LENGTHS.full, round: 0, phase: 'tag', log: [], events: [] };
+  const s = { v: 1, rng: seed | 0, modules, rounds: LENGTHS[length] ?? LENGTHS.full, round: 0, phase: 'greet', log: [], events: [] };
   const goals = shuffled(s, Object.keys(VISITORS));
   s.deck = shuffled(s, ROOMS.map((r) => r.id));
   s.goals = goals;
-  s.weathers = shuffled(s, [...Object.keys(WEATHER), ...MOOD_IDS.map((m) => Object.keys(WEATHER).find((w) => WEATHER[w].mood === m))]);
+  s.weathers = shuffled(s, Object.keys(WEATHER));
   s.commissions = shuffled(s, Object.keys(COMMISSIONS)).slice(0, 3).map((id) => ({ id, by: [] }));
+  s.fashion = shuffled(s, MOOD_IDS).slice(0, 2);
   s.ground = {};
   if (modules.ground) {
     // Not under the front hall or right outside its doors.
@@ -335,13 +352,14 @@ export function newGame({ seats, modules = {}, length = 'full', seed }) {
     ['boulder', 'boulder', 'boulder', 'oak', 'oak', 'spring', 'spring', 'vent', 'vent'].forEach((f, i) => { s.ground[spots[i]] = f; });
   }
   s.players = seats.map(({ name, bot = false }) => ({
-    name, bot, coins: START_COINS, settling: 0, commissions: 0, vouchers: 0, free: 0,
+    name, bot, coins: START_COINS, settling: 0, commissions: 0, vouchers: 0, free: 0, spree: 0,
     rooms: [{ id: GATE.id, x: 5, y: 5, r: 0, f: 0, settled: false }],
-    visitors: [goals.pop(), goals.pop()], tags: null, offer: null,
+    visitors: [goals.pop(), goals.pop(), goals.pop()], tags: null, offer: null,
   }));
   s.market = [];
   s.first = Math.floor(rnd(s) * seats.length);
-  startRound(s);
+  s.turn = s.first;
+  say(s, null, 'Three visitors each. Everyone turns one away.', { type: 'greet' });
   return s;
 }
 
@@ -367,24 +385,28 @@ function startRound(s) {
   if (s.modules.weather) {
     s.weather = s.weathers.pop();
     const w = WEATHER[s.weather];
-    for (const p of s.players) { p.coins += w.coins ?? 0; p.free += w.passages ?? 0; }
+    for (const p of s.players) { p.coins += w.coins ?? 0; p.free += w.passages ?? 0; p.vouchers += w.vouchers ?? 0; }
     say(s, null, `${w.name}. ${w.text}.`, { type: 'weather', id: s.weather });
   }
 }
 
-/** What a plan costs this player: where the money goes, and the total. */
+/**
+ * What a plan costs this player: the bank price and every tag on it. Tags go to whoever
+ * pinned them, your own to the bank.
+ */
 export function price(state, seat, slot) {
   const m = state.market[slot];
-  const base = Math.max(0, ROOM[m.id].cost - m.dust);
-  const others = m.tags.reduce((a, t, i) => a + (i === seat ? 0 : t), 0);
-  const off = state.players[seat].vouchers ? Math.min(VOUCHER, base + others) : 0;
-  return { base, others, off, total: base + others - off };
+  const base = Math.max(1, ROOM[m.id].cost - m.dust);
+  const tags = m.tags.reduce((a, t) => a + t, 0);
+  const off = state.players[seat].vouchers ? Math.min(VOUCHER, base + tags) : 0;
+  return { base, tags, off, total: base + tags - off };
 }
 
 export const passageCost = (state, seat) => (state.players[seat].free ? 0 : ROOM[PASSAGES[0].id].cost);
 
 /** Whether this seat has something to do now. */
 export function mustAct(state, seat) {
+  if (state.phase === 'greet') return state.players[seat].visitors.length > 2;
   if (state.phase === 'tag') return !state.players[seat].tags;
   return state.phase === 'build' && state.turn === seat;
 }
@@ -397,8 +419,16 @@ export function apply(state, seat, action) {
   if (!p) throw new Error('There is no such architect.');
   if (s.phase === 'end') throw new Error('The game is over.');
 
+  if (action.type === 'greet') {
+    if (s.phase !== 'greet' || p.visitors.length < 3) throw new Error('You have already met your visitors.');
+    if (!p.visitors.includes(action.id)) throw new Error('That visitor is not at the door.');
+    p.visitors = p.visitors.filter((v) => v !== action.id);
+    s.goals.unshift(action.id);
+    if (s.players.every((q) => q.visitors.length === 2)) startRound(s);
+    return s;
+  }
   if (action.type === 'tag') {
-    if (s.phase !== 'tag') throw new Error('The tags are already up.');
+    if (s.phase !== 'tag') throw new Error('This is not the time for price tags.');
     if (p.tags) throw new Error('You have already pinned your tags.');
     const slots = action.slots;
     if (!Array.isArray(slots) || slots.length !== TAGS.length || new Set(slots).size !== TAGS.length || !slots.every((i) => Number.isInteger(i) && s.market[i])) {
@@ -413,7 +443,8 @@ export function apply(state, seat, action) {
     return s;
   }
 
-  if (s.phase !== 'build' || s.turn !== seat) throw new Error('It is not your turn.');
+  if (s.phase !== 'build') throw new Error('Nobody is building yet.');
+  if (s.turn !== seat) throw new Error('It is not your turn.');
   if (p.offer && action.type !== 'keep') throw new Error('Your visitors are waiting. Pick one first.');
 
   switch (action.type) {
@@ -428,10 +459,11 @@ export function apply(state, seat, action) {
       if (bad) throw new Error(bad);
       p.coins -= cost.total;
       if (cost.off) p.vouchers--;
+      p.spree = Math.max(p.spree, cost.total);
       const paid = [];
       m.tags.forEach((t, i) => { if (i !== seat && t) { s.players[i].coins += t; paid.push({ to: i, n: t }); } });
       s.market.splice(action.slot, 1);
-      if (s.weather && WEATHER[s.weather].mood === ROOM[m.id].mood) place.extra = 2;
+      if (s.weather && WEATHER[s.weather].mood === ROOM[m.id].mood) place.extra = WEATHER_BONUS;
       s.did.main = true;
       say(s, seat, `built the ${ROOM[m.id].name} for ${cost.total}.`, { type: 'build', id: m.id, cost: cost.total, paid });
       add(s, seat, place);
@@ -488,6 +520,54 @@ function clean(id, a) {
   return { id, ...n, settled: false };
 }
 
+/**
+ * What a move leads to, without copying the whole game: for the computer, which looks at
+ * hundreds of moves. test-engine.mjs checks it against apply().
+ */
+export function preview(state, seat, action) {
+  const p = state.players[seat];
+  const to = { rooms: p.rooms, info: null, coins: p.coins, vouchers: p.vouchers, free: p.free, settling: p.settling, spree: p.spree, visitors: p.visitors, offers: 0, paid: 0, slot: -1, ...state.did };
+  let place = null;
+  let purses = state.players.map((q) => q.coins);
+  if (action.type === 'greet') to.visitors = p.visitors.filter((v) => v !== action.id);
+  if (action.type === 'keep') to.visitors = [...p.visitors, action.id];
+  if (action.type === 'rest') { to.coins += REST; to.main = true; }
+  if (action.type === 'end') to.passage = to.main = true;
+  if (action.type === 'build') {
+    const m = state.market[action.slot];
+    const cost = price(state, seat, action.slot);
+    to.coins -= cost.total;
+    if (cost.off) to.vouchers--;
+    to.spree = Math.max(to.spree, cost.total);
+    to.paid = cost.tags - m.tags[seat];
+    purses = purses.map((c, i) => c + m.tags[i]);
+    to.main = true;
+    to.slot = action.slot;
+    place = { id: m.id, x: action.x, y: action.y, r: action.r, f: action.f, settled: false };
+    if (state.weather && WEATHER[state.weather].mood === ROOM[m.id].mood) place.extra = WEATHER_BONUS;
+  }
+  if (action.type === 'passage') {
+    if (to.free) to.free--;
+    else { to.coins -= passageCost(state, seat); to.passage = true; }
+    place = { id: action.id, x: action.x, y: action.y, r: action.r, f: action.f, settled: false };
+  }
+  if (place) to.rooms = [...p.rooms, place];
+  to.info = readHouse(to.rooms, state.ground, state.modules);
+  if (place) {
+    to.rooms.forEach((r, i) => {
+      if (r.settled || !to.info[i].settled) return;
+      const { mood, doors } = ROOM[r.id];
+      to.settling += settleReward(to.rooms, to.info, i);
+      if (mood === 'loud') purses = purses.map((c, j) => { if (j === seat || !c) return c; to.coins++; return c - 1; });
+      if (mood === 'loud') to.coins += 2 * doors.length;
+      if (mood === 'damp') to.free++;
+      if (mood === 'hot') to.vouchers++;
+      if (mood === 'odd') to.offers++;
+    });
+  }
+  return to;
+}
+
 function add(s, seat, place) {
   const p = s.players[seat];
   p.rooms.push(place);
@@ -499,7 +579,12 @@ function add(s, seat, place) {
     const n = settleReward(p.rooms, info, i);
     p.settling += n;
     let got = `${n} ${n === 1 ? 'point' : 'points'}`;
-    if (def.mood === 'loud') { p.coins += 2 * def.doors.length; got = `${2 * def.doors.length} coins`; }
+    if (def.mood === 'loud') {
+      let coins = 2 * def.doors.length;
+      s.players.forEach((q, j) => { if (j !== seat && q.coins) { q.coins--; coins++; } });
+      p.coins += coins;
+      got = `a party, ${coins} coins`;
+    }
     if (def.mood === 'damp') { p.free++; got = 'a free passage'; }
     if (def.mood === 'hot') { p.vouchers++; got = 'a voucher'; }
     if (def.mood === 'odd') {

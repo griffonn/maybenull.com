@@ -6,10 +6,10 @@ export const LOT = 12; // the lot is LOT × LOT cells
 /** The six moods a room can have, and what each does the moment its last door is connected. */
 export const MOODS = {
   quiet: { name: 'Quiet', settle: '1 point per room touching it that is not Loud' },
-  loud: { name: 'Loud', settle: '2 coins per door it has' },
+  loud: { name: 'Loud', settle: 'a party: 2 coins per door, and 1 from every rival' },
   damp: { name: 'Damp', settle: 'a free passage, any time' },
-  hot: { name: 'Hot', settle: 'a voucher: 4 coins off your next plan' },
-  green: { name: 'Green', settle: '1 point per empty cell beside it, up to 5' },
+  hot: { name: 'Hot', settle: 'a voucher: 3 coins off your next plan' },
+  green: { name: 'Green', settle: '1 point per empty cell beside it, up to 3' },
   odd: { name: 'Odd', settle: 'two visitors call; keep one' },
 };
 export const MOOD_IDS = Object.keys(MOODS);
@@ -84,7 +84,8 @@ export const GATE = room('gate', 'Front Hall', 'hall', 'xx/xx', '00W 10N 11E 01S
 
 export const ROOM = Object.fromEntries([...ROOMS, ...PASSAGES, GATE].map((r) => [r.id, r]));
 
-/** Secret goals. `n` points for each `per`. */
+/** Secret goals, worth at most VISITOR_CAP points each. */
+export const VISITOR_CAP = 8;
 export const VISITORS = {
   perpetua: { name: 'Aunt Perpetua', wants: '2 points per Quiet room', says: 'I can hear you thinking.' },
   brisket: { name: 'Colonel Brisket', wants: '2 points per Loud room', says: 'WHAT A CHARMING HOUSE.' },
@@ -95,7 +96,7 @@ export const VISITORS = {
   dachshund: { name: 'The Dachshund', wants: '1 point per passage', says: 'Long. As it should be.' },
   postman: { name: 'The Postman', wants: '1 point per settled room, not counting passages', says: 'One letterbox each, please.' },
   bricklayer: { name: 'The Bricklayer', wants: '1 point per bricked-up door, which makes them free', says: 'That one is on purpose, that one.' },
-  accountant: { name: 'The Accountant', wants: '1 point per 2 coins you have left', says: 'I found a penny in the soup.' },
+  accountant: { name: 'The Accountant', wants: '1 point per coin you have left', says: 'I found a penny in the soup.' },
   twins: { name: 'The Twins', wants: '2 points per door between two rooms of the same mood', says: 'We finish each other.' },
   goat: { name: 'The Goat', wants: '2 points per edge of the lot your house reaches', says: '(It has eaten the fence.)' },
   giantess: { name: 'The Giantess', wants: '2 points per room of 5 cells or more', says: 'Finally. Somewhere to stand up.' },
@@ -110,29 +111,30 @@ export const COMMISSIONS = {
   theme: { name: 'A Bit Much', text: 'Join three rooms of one mood by their doors' },
   settled: { name: 'Settled Down', text: 'Settle five rooms, passages not counted' },
   sprawl: { name: 'Sprawl', text: 'Build a house 11 cells wide or 11 cells deep' },
-  walk: { name: 'Bring Sandwiches', text: 'Have a room six doors from the front hall' },
-  rich: { name: 'Suspiciously Wealthy', text: 'Hold 18 coins' },
+  walk: { name: 'Bring Sandwiches', text: 'Have a room, not a passage, seven doors from the front hall' },
+  spree: { name: 'Money Is No Object', text: 'Pay 9 coins or more for one plan' },
   loop: { name: 'Going in Circles', text: 'Build a ring you can walk around without turning back' },
-  crowd: { name: 'Elbow Room', text: 'Have a room that touches five others' },
-  draught: { name: 'Shut That Door', text: 'With six rooms or more, passages included, have at most three open doors' },
+  crowd: { name: 'Elbow Room', text: 'Have a room that touches four others, passages not counted' },
+  draught: { name: 'Shut That Door', text: 'Build eight rooms and passages, and have at most three open doors' },
 };
 
-/** Weather module: one card a round. `mood` rooms built this round score 2 more. */
+/** Weather module: one card a round. `mood` rooms built this round score 3 more. */
 export const WEATHER = {
-  drizzle: { name: 'Personal Drizzle', text: 'Damp rooms built this round score 2 extra', mood: 'damp' },
-  heat: { name: 'Heatwave Indoors', text: 'Hot rooms built this round score 2 extra', mood: 'hot' },
-  hush: { name: 'A Sudden Hush', text: 'Quiet rooms built this round score 2 extra', mood: 'quiet' },
-  thunder: { name: 'Applauding Thunder', text: 'Loud rooms built this round score 2 extra', mood: 'loud' },
-  spring: { name: 'Spring, Briefly', text: 'Green rooms built this round score 2 extra', mood: 'green' },
-  fishfall: { name: 'Falling Fish', text: 'Odd rooms built this round score 2 extra', mood: 'odd' },
+  drizzle: { name: 'Personal Drizzle', text: 'Damp rooms built this round score 3 extra', mood: 'damp' },
+  heat: { name: 'Heatwave Indoors', text: 'Hot rooms built this round score 3 extra', mood: 'hot' },
+  hush: { name: 'A Sudden Hush', text: 'Quiet rooms built this round score 3 extra', mood: 'quiet' },
+  thunder: { name: 'Applauding Thunder', text: 'Loud rooms built this round score 3 extra', mood: 'loud' },
+  spring: { name: 'Spring, Briefly', text: 'Green rooms built this round score 3 extra', mood: 'green' },
+  fishfall: { name: 'Falling Fish', text: 'Odd rooms built this round score 3 extra', mood: 'odd' },
   windfall: { name: 'Windfall', text: 'Everyone finds 3 coins in the hedge', coins: 3 },
+  sale: { name: 'Everything Must Go', text: 'Everyone finds a voucher under a brick', vouchers: 1 },
   draughty: { name: 'Helpful Draught', text: 'Everyone gets a free passage', passages: 1 },
 };
 
 /** Rough-ground module: things already on the lot. */
 export const FEATURES = {
   boulder: { name: 'Boulder', text: 'Cannot be built on.' },
-  oak: { name: 'Old oak', text: 'Cannot be built on. Each Green room touching it scores 3.' },
+  oak: { name: 'Old oak', text: 'Cannot be built on. Each Green room touching it scores 2.' },
   spring: { name: 'Spring', text: 'A Damp room built over it scores 3.' },
   vent: { name: 'Steam vent', text: 'A Hot room built over it scores 3.' },
 };

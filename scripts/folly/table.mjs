@@ -60,7 +60,8 @@ if (cmd === 'new') {
     try {
       const before = load();
       const s = E.apply(before, Number(a), JSON.parse(b));
-      const said = s.log.slice(before.log.length === 60 ? -5 : before.log.length);
+      const last = before.log.at(-1);
+      const said = s.log.slice(s.log.findLastIndex((l) => l.seat === last?.seat && l.text === last?.text) + 1);
       save(bots(s));
       console.log('done.', said.map((l) => `${l.seat === null ? '' : s.players[l.seat].name + ' '}${l.text}`).join(' '));
     } catch (e) { console.log('NOT ALLOWED:', e.message); }
@@ -74,18 +75,19 @@ if (cmd === 'new') {
   console.log('Still waiting for the others. Run wait again.');
 } else if (cmd === 'spots') {
   const s = E.view(load(), Number(a));
-  const id = ROOM[b] ? b : s.market[b].id;
+  const id = ROOM[b] ? b : s.market[b]?.id;
+  if (!id) { console.log(`There is no plan ${b}.`); process.exit(1); }
   const p = s.players[a];
   const now = E.housePoints(E.readHouse(p.rooms, s.ground, s.modules));
   const list = E.placements(p.rooms, s.ground, id).map((pl) => {
     const info = E.readHouse([...p.rooms, pl], s.ground, s.modules);
-    const settles = info.filter((r, i) => r.settled && !p.rooms[i]?.settled).length;
-    return { pl, gain: E.housePoints(info) - now, settles };
+    const names = info.flatMap((r, i) => (r.settled && !p.rooms[i]?.settled ? [ROOM[(p.rooms[i] ?? pl).id].name] : []));
+    return { pl, gain: E.housePoints(info) - now, settles: names.length, names };
   }).sort((x, y) => y.gain + 2 * y.settles - x.gain - 2 * x.settles);
   console.log(`${ROOM[id].name}: ${list.length} legal spots. The best 14 by points right now (not counting visitors):`);
-  for (const { pl, gain, settles } of list.slice(0, 14)) {
+  for (const { pl, gain, names } of list.slice(0, 14)) {
     const o = E.orient(id, pl.r, pl.f);
-    console.log(`"x":${pl.x},"y":${pl.y},"r":${pl.r},"f":${pl.f}  points ${gain >= 0 ? '+' : ''}${gain}, settles ${settles} | cells ${o.cells.map(([x, y]) => `${x + pl.x},${y + pl.y}`).join(' ')} | doors ${o.doors.map(([x, y, d]) => `${x + pl.x},${y + pl.y}${'NESW'[d]}`).join(' ')}`);
+    console.log(`"x":${pl.x},"y":${pl.y},"r":${pl.r},"f":${pl.f}  points ${gain >= 0 ? '+' : ''}${gain}, settles ${names.join(' and ') || 'nothing'} | cells ${o.cells.map(([x, y]) => `${x + pl.x},${y + pl.y}`).join(' ')} | doors ${o.doors.map(([x, y, d]) => `${x + pl.x},${y + pl.y}${'NESW'[d]}`).join(' ')}`);
   }
 } else if (cmd === 'look') {
   const seat = Number(a);
@@ -94,7 +96,8 @@ if (cmd === 'new') {
   console.log(`ROUND ${s.round} of ${s.rounds}, phase: ${s.phase}${s.phase === 'build' ? `, turn: ${s.players[s.turn].name}` : ''}. ${E.mustAct(s, seat) ? 'YOU MUST ACT.' : 'Not your move.'}`);
   if (s.weather) console.log(`Weather: ${WEATHER[s.weather].name}. ${WEATHER[s.weather].text}.`);
   console.log('Commissions (first 5 points, later 2):');
-  for (const q of s.commissions) console.log(` - ${COMMISSIONS[q.id].text}. Done by: ${q.by.map((i) => s.players[i].name).join(', ') || 'nobody'}`);
+  for (const q of s.commissions) console.log(` - ${COMMISSIONS[q.id].name}: ${COMMISSIONS[q.id].text}. Done by: ${q.by.map((i) => s.players[i].name).join(', ') || 'nobody'}`);
+  console.log(`In fashion (most rooms of it at the end: ${E.FASHION} points): ${s.fashion.join(', ')}. First to build this round: ${s.players[s.first].name}.`);
   s.players.forEach((p, i) => {
     const sc = E.score(s, i, s.phase === 'end');
     console.log(`\n=== seat ${i}: ${p.name}${i === seat ? ' (YOU)' : ''}: ${sc.total} points ${JSON.stringify(sc)}, ${p.coins} coins, ${p.free} free passages, ${p.vouchers} vouchers`);
@@ -102,6 +105,7 @@ if (cmd === 'new') {
   });
   console.log('\nYour visitors (secret, scored at the end):');
   for (const v of me.visitors) console.log(` - ${VISITORS[v].name}: ${VISITORS[v].wants}`);
+  if (s.phase === 'greet') console.log(me.visitors.length > 2 ? `Turn one away: {"type":"greet","id":"..."} with one of ${me.visitors.join(', ')}` : 'Waiting for the others.');
   if (me.offer) console.log('AT THE DOOR, keep one: ' + me.offer.map((v) => `${v} (${VISITORS[v].name}: ${VISITORS[v].wants})`).join(' or '));
   if (s.phase !== 'end') {
     console.log('\nPlans for sale:');

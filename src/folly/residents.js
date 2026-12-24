@@ -50,7 +50,7 @@ export class Residents {
   add() {
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     const n = this.people.length;
-    g.setAttribute('class', 'person');
+    g.setAttribute('class', `person cloth-${(n % 4) + 1}`);
     g.innerHTML = `<g class="bob"><path class="body" d="M-2.8 0L-1.2 -5.5h2.4L2.8 0z"/><circle class="head" cy="-7" r="2.3"/><path class="hat" d="${HATS[n % HATS.length]}"/></g><text class="says" y="-15"></text>`;
     this.layer.append(g);
     const at = [...this.house].find(([, c]) => c.room === 0)[0];

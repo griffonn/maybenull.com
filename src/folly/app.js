@@ -6,8 +6,9 @@
 import { COMMISSIONS, FEATURES, LOT, MOODS, PASSAGES, RIVALS, ROOM, VISITORS, WEATHER } from './data.js';
 import * as E from './engine.js';
 import { botMove } from './bot.js';
-import { DEFS, U, featureIcon, lotArt, moodIcon, planArt, roomArt } from './art.js';
-import { LINES, SHOUTS, houseName, listing, prizes } from './flavour.js';
+import { computerMove, mind, wakeMind } from './mind.js';
+import { DEFS, U, featureIcon, lotArt, moodIcon, planArt, roomArt, shadowArt } from './art.js';
+import { LINES, SHOUTS, ghostName, houseName, listing, prizes } from './flavour.js';
 import { Line, randomId } from './net.js';
 import { Residents } from './residents.js';
 import { play, setSound, soundOn } from './sound.js';
@@ -75,21 +76,27 @@ function act(seat, action) {
   publish();
 }
 
-let botTimer = null;
-function bots() {
-  if (botTimer || !table.state || table.state.phase === 'end') return;
+let thinking = false;
+async function bots() {
+  if (thinking || !table.state || table.state.phase === 'end') return;
   const seat = table.state.players.findIndex((p, i) => p.bot && E.mustAct(table.state, i));
   if (seat < 0) return;
-  botTimer = setTimeout(() => {
-    botTimer = null;
-    if (!table.state?.players[seat]?.bot || !E.mustAct(table.state, seat)) { bots(); return; }
-    let move;
-    try { move = botMove(E.view(table.state, seat), seat); E.apply(table.state, seat, move); } catch (e) {
-      console.error(e);
-      move = { type: table.state.did.main ? 'end' : 'rest' };
-    }
-    act(seat, move);
-  }, table.state.phase === 'tag' ? 300 : table.state.did.main ? 900 : 1300);
+  thinking = true;
+  wakeMind();
+  const { v } = table.state;
+  const pause = table.state.phase !== 'build' ? 300 : table.state.did.main ? 900 : 1300;
+  const [move] = await Promise.all([
+    computerMove(E.view(table.state, seat), seat).catch(() => null),
+    new Promise((r) => { setTimeout(r, pause); }),
+  ]);
+  thinking = false;
+  // Someone else may have moved, or the game was put away.
+  if (!table.state?.players[seat]?.bot || !E.mustAct(table.state, seat)) { bots(); return; }
+  if (table.state.phase === 'build' && table.state.v !== v) { bots(); return; }
+  try { act(seat, move); } catch (e) {
+    console.error(e);
+    act(seat, table.state.phase === 'build' && !table.state.players[seat].offer ? { type: table.state.did.main ? 'end' : 'rest' } : botMove(E.view(table.state, seat), seat));
+  }
 }
 
 /** What a person at this browser does. */
@@ -212,6 +219,12 @@ function shout(seat, n) {
   heard(seat, n);
 }
 function heard(seat, n) { if (game && SHOUTS[n]) { banter(game.players[seat].name, SHOUTS[n]); play('tick'); } }
+
+mind.onChange = () => {
+  const el = $('mind');
+  el.hidden = mind.state === 'off';
+  el.textContent = { loading: 'The computer is still loading its neural network, so it plays by rules of thumb.', ready: 'The computer plays with its neural network.', failed: "The neural network can't run here, so the computer plays by rules of thumb." }[mind.state] ?? '';
+};
 
 function renderNet() {
   for (const el of document.querySelectorAll('.net')) {
@@ -471,11 +484,11 @@ function render() {
 }
 
 function renderTop() {
-  fill($('round'), `<b>${game.phase === 'end' ? 'the end' : `round ${game.round}/${game.rounds}`}</b>${game.weather ? ` · ${esc(WEATHER[game.weather].name.toLowerCase())}: ${esc(WEATHER[game.weather].text.toLowerCase())}` : ''}`);
+  fill($('round'), `<b>${game.phase === 'end' ? 'the end' : game.round ? `round ${game.round}/${game.rounds}` : 'before the first round'}</b>${game.weather ? ` · ${esc(WEATHER[game.weather].name.toLowerCase())}: ${esc(WEATHER[game.weather].text.toLowerCase())}` : ''}`);
   fill($('players'), game.players.map((p, i) => {
     const sc = game.phase === 'end' ? game.final[i] : E.score(game, i);
     const doing = game.phase === 'end' ? (i === game.winner ? 'winner' : '')
-      : away.includes(i) ? 'away' : game.phase === 'tag' ? (p.tags ? 'ready' : 'tagging') : game.turn === i ? 'building' : '';
+      : away.includes(i) ? 'away' : game.phase === 'greet' ? (p.visitors.length > 2 ? 'at the door' : 'ready') : game.phase === 'tag' ? `${p.tags ? 'ready' : 'tagging'} · ${['1st', '2nd', '3rd', '4th'][(i - game.first + game.players.length) % game.players.length]}` : game.turn === i ? 'building' : '';
     return `<button data-key="p${i}" data-seat="${i}" aria-pressed="${ui.shown === i}" class="player ${doing === 'building' || doing === 'winner' ? 'active' : ''}">
       <span class="who">${esc(p.name)}</span><span class="nums"><b>${sc.total}</b> pts · ${p.coins} c</span><span class="doing">${doing || ' '}</span></button>`;
   }).join(''));
@@ -487,7 +500,7 @@ const housePieces = (rooms, info, ground, sel) => rooms.map((p, i) =>
 function renderBoard() {
   const p = game.players[ui.shown];
   const info = E.readHouse(p.rooms, game.ground, game.modules);
-  fill($('house'), lotArt(game.ground) + housePieces(p.rooms, info, game.ground, ui.room));
+  fill($('house'), lotArt(game.ground) + shadowArt(p.rooms) + housePieces(p.rooms, info, game.ground, ui.room));
   $('board').setAttribute('aria-label', `${p.name}'s house: ${p.rooms.map((r, i) => `${ROOM[r.id].name}, ${plural(info[i].points, 'point')}`).join('; ')}`);
   residents.setHouse(`${ui.shown}`, p.rooms, info);
   const g = ui.placing;
@@ -514,22 +527,26 @@ function renderInfo() {
     else {
       const p = game.players[viewer];
       const old = E.readHouse(p.rooms, game.ground, game.modules);
-      const extra = game.weather && WEATHER[game.weather].mood === ROOM[g.id].mood ? 2 : 0;
+      const extra = game.weather && WEATHER[game.weather].mood === ROOM[g.id].mood ? E.WEATHER_BONUS : 0;
       const now = E.readHouse([...p.rooms, { ...g, extra }], game.ground, game.modules);
       const gain = E.housePoints(now) - E.housePoints(old);
       const settles = now.flatMap((r, i) => (r.settled && !old[i]?.settled ? [ROOM[(p.rooms[i] ?? g).id].name] : []));
       const why = now.at(-1).why.map(([n, t]) => `${n > 0 ? '+' : ''}${n} ${t}`).join(', ');
-      html = `<b>${gain >= 0 ? '+' : ''}${plural(gain, 'point')}</b> for the ${esc(ROOM[g.id].name)}${why ? ` (${why})` : ''}.${settles.length ? ` <b>Settles</b> the ${settles.map(esc).join(' and the ')}.` : ''}`;
+      const guests = (rooms, info) => p.visitors.reduce((a, v) => a + E.visitorPoints(v, { ...p, rooms }, info), 0);
+      const glad = guests([...p.rooms, g], now) - guests(p.rooms, old);
+      const never = MOODS[ROOM[g.id].mood] && now.at(-1).bricks > 0;
+      html = `<b>${gain >= 0 ? '+' : ''}${plural(gain, 'point')}</b> for the ${esc(ROOM[g.id].name)}${why ? ` (${why})` : ''}.${settles.length ? ` <b>Settles</b> the ${settles.map(esc).join(' and the ')}.` : ''}${glad ? ` Visitors: ${glad > 0 ? '+' : ''}${glad}.` : ''}${never ? ' With a bricked-up door it can never settle.' : ''}`;
     }
   } else if (ui.room !== null && game.players[ui.shown].rooms[ui.room]) {
     const p = game.players[ui.shown];
     const r = E.readHouse(p.rooms, game.ground, game.modules)[ui.room];
     const def = ROOM[p.rooms[ui.room].id];
-    html = `<b>${esc(def.name)}</b>${MOODS[def.mood] ? `, ${MOODS[def.mood].name}` : ''}. ${plural(r.points, 'point')}${r.why.length ? `: ${r.why.map(([n, t]) => `${n > 0 ? '+' : ''}${n} ${t}`).join(', ')}` : ''}. ${r.settled ? 'Settled.' : `${plural(r.doors.filter((d) => d.state === 'open').length, 'open door')}.`} <i>${esc(LINES[def.id])}</i>`;
+    html = `<b>${esc(def.name)}</b>${MOODS[def.mood] ? `, ${MOODS[def.mood].name}` : ''}. ${plural(r.points, 'point')}${r.why.length ? `: ${r.why.map(([n, t]) => `${n > 0 ? '+' : ''}${n} ${t}`).join(', ')}` : ''}. ${r.haunted ? `Haunted by ${esc(ghostName(def.id))}. ` : ''}${r.settled ? 'Settled.' : r.bricks ? 'It can never settle.' : `${plural(r.doors.filter((d) => d.state === 'open').length, 'open door')}.`} <i>${esc(LINES[def.id])}</i>`;
   } else if (ui.info?.kind === 'line') html = `<i>${esc(ui.info.text)}</i>`;
   else if (game.phase === 'end') html = `${esc(game.players[game.winner].name)} wins. Tap a name to visit their house.`;
   else if (ui.curtain !== null) html = 'No peeking.';
-  else if (game.phase === 'tag') html = mustI() ? `Tap the plan that gets your 4, then your 2, then your 1. Whoever buys it pays you that. Your own tags are free to you.` : 'Your tags are pinned. Waiting for the others.';
+  else if (game.phase === 'greet') html = mustI() ? 'Three visitors want to stay. Each is a secret goal that scores at the end. <b>Tap the one you turn away.</b>' : 'Waiting for the others to see to their visitors.';
+  else if (game.phase === 'tag') html = mustI() ? `Tap the plan that gets your 4, then your 2, then your 1. Whoever buys it pays you that. Buy it yourself and it goes to the bank.` : 'Your tags are pinned. Waiting for the others.';
   else if (mustI()) html = game.players[viewer].offer ? 'Two visitors are at the door. One may stay.' : game.did.main ? 'Add a passage if you like, or end your turn.' : 'Your turn: tap a plan to buy it and build it, or rest.';
   else html = `${esc(game.players[game.turn].name)} is building.`;
   fill(el, html);
@@ -543,8 +560,8 @@ const effectText = ([kind, mood, n]) => {
 };
 
 function renderMarket() {
-  $('market-box').hidden = game.phase === 'end';
-  if (game.phase === 'end') return;
+  $('market-box').hidden = game.phase === 'end' || game.phase === 'greet';
+  if ($('market-box').hidden) return;
   const mine = mustI();
   fill($('market'), game.market.map((m, i) => {
     const def = ROOM[m.id];
@@ -553,7 +570,7 @@ function renderMarket() {
     const chosen = ui.placing?.slot === i;
     const buying = game.phase === 'build';
     const poor = buying && cost.total > game.players[viewer].coins;
-    const parts = [cost.base ? `${cost.base} bank` : '', ...m.tags.map((t, k) => (t ? `${k === viewer ? `your ${t} waived` : `${t} ${esc(game.players[k].name)}`}` : '')), cost.off ? `−${cost.off} voucher` : ''].filter(Boolean);
+    const parts = [cost.base ? `${cost.base} bank` : '', ...m.tags.map((t, k) => (t ? `${t} ${k === viewer ? 'your tag' : esc(game.players[k].name)}` : '')), cost.off ? `−${cost.off} voucher` : ''].filter(Boolean);
     return `<li><button class="plan ${def.mood}" data-key="m${m.id}" data-slot="${i}" aria-pressed="${chosen || tag >= 0}" ${mine && !(buying && (poor || game.did.main || game.players[viewer].offer)) ? '' : 'disabled'}>
       <span class="plan-head"><span class="plan-name">${esc(def.name)}</span>${tag >= 0 ? `<span class="pinned">${E.TAGS[tag]}</span>` : ''}</span>
       <span class="plan-mood">${moodIcon(def.mood)} ${MOODS[def.mood].name} · <b>${def.value}</b> pts</span>
@@ -572,9 +589,9 @@ function renderBar() {
   let html = '';
   if (ui.curtain !== null) html = `<span class="ask">Pass the device to <b>${esc(game.players[ui.curtain].name)}</b>.</span>${b('uncover', `I'm ${esc(game.players[ui.curtain].name)}`, 'primary')}`;
   else if (ui.busy) html = '<span class="ask">Sending…</span>';
-  else if (!mustI()) html = `<span class="ask">${table.line && table.host && away.includes(game.turn) && game.phase === 'build' ? `${esc(game.players[game.turn].name)} is away. ${b('replace', 'Let the computer play for them')}` : game.phase === 'tag' ? 'Waiting for the other tags…' : `${esc(game.players[game.turn].name)} is thinking…`}</span>`;
+  else if (!mustI()) html = `<span class="ask">${table.line && table.host && away.includes(game.turn) && game.phase === 'build' ? `${esc(game.players[game.turn].name)} is away. ${b('replace', 'Let the computer play for them')}` : game.phase !== 'build' ? 'Waiting for the others…' : `${esc(game.players[game.turn].name)} is thinking…`}</span>`;
   else if (game.phase === 'tag') html = `<span class="ask">${ui.tags.length < 3 ? `Next tag: <b>${E.TAGS[ui.tags.length]}</b>` : 'All three pinned'}</span>${ui.tags.length ? b('untag', 'Undo') : ''}${b('tag', 'Pin the tags', 'primary', ui.tags.length < 3 ? 'disabled' : '')}`;
-  else if (p.offer) html = p.offer.map((v) => `<button class="visitor" data-key="k${v}" data-keep="${v}"><b>${esc(VISITORS[v].name)}</b><span>${esc(VISITORS[v].wants)}</span><i>${esc(VISITORS[v].says)}</i></button>`).join('');
+  else if (p.offer || game.phase === 'greet') html = (p.offer ?? p.visitors).map((v) => `<button class="visitor" data-key="k${v}" data-keep="${v}"><b>${esc(VISITORS[v].name)}</b><span>${esc(VISITORS[v].wants)}</span><i>${esc(VISITORS[v].says)}</i></button>`).join('');
   else if (ui.placing) html = `${b('turn', 'Turn')}${b('flip', 'Flip')}${b('next', 'Next')}${b('cancel', 'Cancel')}${b('place', ui.placing.slot === undefined ? (p.free ? 'Build, free' : `Build: ${E.passageCost(game, viewer)}`) : `Build: ${E.price(game, viewer, ui.placing.slot).total}`, 'primary', ui.placing.bad ? 'disabled' : '')}`;
   else {
     const passages = canPassage() ? `<span class="group"><span class="hint">${p.free ? `${plural(p.free, 'free passage')}:` : 'passage, 2 coins:'}</span>${PASSAGES.map((r) => b(`p-${r.id}`, r.name, 'small')).join('')}</span>` : '';
@@ -589,7 +606,8 @@ function renderSide() {
   const info = E.readHouse(p.rooms, game.ground, game.modules);
   fill($('visitors'), hide ? '<li>Hidden until you have the device.</li>' : p.visitors.map((v) => `<li><b>${esc(VISITORS[v].name)}</b> wants ${esc(VISITORS[v].wants)}. Now ${E.visitorPoints(v, p, info)}. <i>“${esc(VISITORS[v].says)}”</i></li>`).join(''));
   fill($('commissions'), game.commissions.map((c) => `<li><b>${esc(COMMISSIONS[c.id].name)}</b> ${esc(COMMISSIONS[c.id].text)}. ${c.by.length ? `Done by ${c.by.map((i) => esc(game.players[i].name)).join(', ')}; 2 points for the next.` : '5 points for the first.'}</li>`).join(''));
-  const pocket = hide ? [] : [p.vouchers && `${plural(p.vouchers, 'voucher')} (4 off your next plan)`, p.free && plural(p.free, 'free passage')].filter(Boolean);
+  fill($('fashion'), `This season the hill wants <b>${game.fashion.map((m) => `${moodIcon(m)} ${MOODS[m].name}`).join('</b> and <b>')}</b>. The most rooms of either at the end: ${E.FASHION} points each. So far: ${game.players.map((q) => `${esc(q.name)} ${game.fashion.map((m) => q.rooms.filter((r) => ROOM[r.id].mood === m).length).join(' + ')}`).join(', ')}.`);
+  const pocket = hide ? [] : [p.vouchers && `${plural(p.vouchers, 'voucher')} (3 off your next plan)`, p.free && plural(p.free, 'free passage')].filter(Boolean);
   fill($('pocket'), pocket.length ? `In your pocket: ${pocket.join(', ')}.` : '');
   const f = [...new Set(Object.values(game.ground))];
   $('ground-box').hidden = !f.length;
@@ -605,13 +623,13 @@ function renderEnd() {
   const read = (q) => E.readHouse(q.rooms, game.ground, game.modules);
   if (prizesFor?.v !== game.v) prizesFor = { v: game.v, list: prizes(game, read) };
   const order = game.players.map((_, i) => i).sort((a, b) => game.final[b].total - game.final[a].total);
-  fill($('standings'), `<thead><tr><th>architect</th><th>total</th><th>rooms</th><th>settling</th><th>commissions</th><th>visitors</th><th>coins</th></tr></thead><tbody>${order.map((i) => {
+  fill($('standings'), `<thead><tr><th>architect</th><th>total</th><th>rooms</th><th>settling</th><th>commissions</th><th>visitors</th><th>fashion</th><th>coins</th></tr></thead><tbody>${order.map((i) => {
     const s = game.final[i];
-    return `<tr><td>${esc(game.players[i].name)}</td><td><b>${s.total}</b></td><td>${s.house}</td><td>${s.settling}</td><td>${s.commissions}</td><td>${s.visitors}</td><td>${s.coins}</td></tr>`;
+    return `<tr><td>${esc(game.players[i].name)}</td><td><b>${s.total}</b></td><td>${s.house}</td><td>${s.settling}</td><td>${s.commissions}</td><td>${s.visitors}</td><td>${s.fashion}</td><td>${s.coins}</td></tr>`;
   }).join('')}</tbody>`);
   fill($('awards'), order.map((i) => `<li><b>${esc(prizesFor.list[i].title)}</b>: ${esc(game.players[i].name)}, ${esc(prizesFor.list[i].why)}.</li>`).join(''));
   const p = game.players[ui.shown];
-  fill($('listing'), `<h3>${esc(houseName(p.rooms))}</h3><p class="meta">for sale · architect: ${esc(p.name)} · ${game.final[ui.shown].total} points</p>${listing(p.rooms, read(p)).map((l) => `<p>${esc(l)}</p>`).join('')}<p class="hint">Visited by ${p.visitors.map((v) => `${esc(VISITORS[v].name)} (${E.visitorPoints(v, p, read(p))})`).join(', ')}.</p>`);
+  fill($('listing'), `<h3>${esc(houseName(p.rooms))}</h3><p class="meta">for sale · architect: ${esc(p.name)} · ${game.final[ui.shown].total} points</p>${listing(p.rooms, read(p)).map((l) => `<p>${esc(l)}</p>`).join('')}<p><b>In the guest book</b></p>${p.visitors.map((v) => `<p class="note">${esc(VISITORS[v].name)}, ${plural(E.visitorPoints(v, p, read(p)), 'point')}: “${esc(VISITORS[v].says)}”</p>`).join('')}`);
   $('again').hidden = !table.host;
 }
 
@@ -703,7 +721,7 @@ const DO = {
 $('bar').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
-  if (b.dataset.keep) move({ type: 'keep', id: b.dataset.keep });
+  if (b.dataset.keep) move({ type: game.phase === 'greet' ? 'greet' : 'keep', id: b.dataset.keep });
   else if (b.dataset.do?.startsWith('p-')) startPlacing(b.dataset.do.slice(2));
   else DO[b.dataset.do]?.();
 });

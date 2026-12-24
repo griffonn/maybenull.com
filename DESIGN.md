@@ -105,6 +105,14 @@ JS reads them with `getComputedStyle(document.documentElement).getPropertyValue(
 (see `src/gmr/viewer.js`). Light colors in a three.js scene and fills used only for
 image processing (padding a crop with black) are not design colors and stay in code.
 
+### Rooms (`/folly/` only)
+
+`--room-quiet`, `--room-loud`, `--room-damp`, `--room-hot`, `--room-green`, `--room-odd` and
+`--room-passage`: pale floors in light mode, deep ones in dark mode, with walls, drawings and
+text on them in `--fg`. Each mood also has its own floor pattern and icon, and its name is
+written on every plan, so the color is never needed to play. `--garden`, `--garden-2` and
+`--garden-ink` are the lot around the house, `--cloth-1…4` what the residents wear.
+
 ### Charts
 
 Eight categorical slots, validated together for colorblind safety (protan/deutan
@@ -237,12 +245,19 @@ panel, then index lists. New sections are another `index-heading` + `index-list`
 an accent `#` before each h2. Tables, code, quotes and lists are styled by element,
 so plain Markdown needs no classes.
 
-**In-browser tools** (`faces.astro`, `gmr.astro`, `room.astro`, `play.astro`, `dory.astro`): wordmark with a `/`, a lede
+**In-browser tools** (`faces.astro`, `gmr.astro`, `room.astro`, `play.astro`, `dory.astro`, `folly.astro`): wordmark with a `/`, a lede
 that says the data stays in the tab, then numbered steps as lowercase h2s
 ("1. chats or photos"), each a `<section class="step">`. The flow is: primary
 action → `note` with what will happen (download size, where things are stored) →
 `progress` + `status` while it runs → results. End with "notes" (a `notes` list)
 and "credits" (a `note` paragraph with licenses).
+
+**The game** (`folly.astro`) starts as a tool page (its two steps are the lobby) and turns into a
+board: players, the lot, plans in a strip that scrolls sideways, and one action bar stuck to the
+bottom of the window with the one primary button. It is the exception to "quiet motion": residents
+walk about, confetti flies, and new things pop. Nothing there moves on any other page, and
+`prefers-reduced-motion` keeps everyone in place. All drawings are made in `src/folly/art.js` as
+architect's plans: 2.4-unit walls, a quarter circle for an open door, red bricks for a blocked one.
 
 ## 7. Charts in posts
 
