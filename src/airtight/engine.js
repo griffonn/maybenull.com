@@ -10,7 +10,7 @@ export const STIPEND = 2;
 export const REST = 5;
 export const START_COINS = 8;
 /** Airtight Classic: extra coins at the start, by the order of building in round one. */
-export const EXTRA_COINS = { 2: [0, 1], 3: [0, 1, 0], 4: [0, 1, 1, 0] };
+export const EXTRA_COINS = { 2: [0, 1], 3: [0, 0, 0], 4: [0, 1, 1, 0] };
 export const COINS_PER_POINT = 3;
 export const DEMAND = 4; // for the most modules of a type in demand
 /** Everyone goes first equally often with 3 or 4 players. */
@@ -301,7 +301,7 @@ export function newGame({ seats, seed, mode = 'random' }) {
   s.market = [];
   s.first = Math.floor(rnd(s) * seats.length);
   startRound(s);
-  // Measured (selfplay.mjs mirror): without these, the builders in the middle win a little too rarely.
+  // Measured (selfplay.mjs mirror): without these, some builders win a little too rarely. With three players it is even as it is.
   if (mode === 'classic') EXTRA_COINS[seats.length].forEach((n, i) => { s.players[(s.first + i) % seats.length].coins += n; });
   return s;
 }
