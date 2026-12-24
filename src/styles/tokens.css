@@ -54,6 +54,22 @@
   --chart-8: #d8473f;       /* red */
   --chart-ref: #8f8d87;     /* baselines, reference lines ("AdamW", "chance") */
 
+  /* ---------- Color: rooms in /folly/ (floors; --fg is drawn on them, never color alone) ---------- */
+  --room-quiet: #cfdff2;
+  --room-loud: #f6cfdc;
+  --room-damp: #bfe5df;
+  --room-hot: #fbd3b0;
+  --room-green: #cfe6bd;
+  --room-odd: #f3e2a0;
+  --room-passage: #ebe0cd;
+  --garden: #dfe9cc;        /* the lot */
+  --garden-2: #d2dfba;      /* its mown squares and bushes */
+  --garden-ink: #7f9563;    /* grass, leaves, stones drawn on it */
+  --cloth-1: #c2410c;       /* what the residents wear */
+  --cloth-2: #2a64b0;
+  --cloth-3: #137236;
+  --cloth-4: #8f560a;
+
   /* ---------- Color: over photos and 3D views (same in both modes: the image is the background) ---------- */
   --on-photo: #fb923c;        /* the main face box, landmarks, wireframe: bright ember */
   --on-photo-quiet: #ffffffcc; /* other face boxes */
@@ -167,6 +183,21 @@
     --chart-7: #9a83ee;
     --chart-8: #e8615a;
     --chart-ref: #7d7b75;
+
+    --room-quiet: #22364f;
+    --room-loud: #55283c;
+    --room-damp: #15453f;
+    --room-hot: #5e3519;
+    --room-green: #2d4a21;
+    --room-odd: #514515;
+    --room-passage: #3a342a;
+    --garden: #1b2418;
+    --garden-2: #202b1c;
+    --garden-ink: #4d6341;
+    --cloth-1: #fb923c;
+    --cloth-2: #7cb0ec;
+    --cloth-3: #4ade80;
+    --cloth-4: #e6b422;
 
     --astro-code-token-comment: #7d7b75;
     --astro-code-token-keyword: #fb923c;

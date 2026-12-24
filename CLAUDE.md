@@ -34,4 +34,5 @@ npm install
 npm run dev      # http://localhost:4321
 npm run build    # into dist/ (downloads the fonts from Fontsource on first build)
 node scripts/faces/test-chat.mjs   # chat parser tests
+node scripts/folly/test-engine.mjs  # Folly Hill rules tests (add a number of games for balance figures)
 ```
