@@ -67,7 +67,7 @@ export const GUIDE = `
   <li><b>Tag</b><span>everyone, in secret</span></li>
   <li><b>Build or scavenge</b><span>one by one</span></li>
   <li><b>Add a tube</b><span>if you like, ${TUBE_COST} coins</span></li>
-  <li><b>+${E.STIPEND} coins</b><span>and the next round, ${E.ROUNDS} in all</span></li>
+  <li><b>+${E.STIPEND} coins</b><span>and the next round</span></li>
 </ol>
 <div class="examples">
 ${example('Pin your tags', `<div class="tagged">${planArt(GARDEN)}<span class="pinned">${big}</span><span class="pinned">${small}</span></div>`,

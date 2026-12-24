@@ -80,6 +80,7 @@ assert.match(E.problem([hub], { id: bay, x: 11, y: 6, r: 0, f: 0 }), /outside th
 {
   let s = E.newGame({ seats: [{ name: 'a' }, { name: 'b' }], seed: 7 });
   assert.equal(s.market.length, 5);
+  assert.equal(E.ROUNDS[3] % 3 + E.ROUNDS[4] % 4, 0); // everyone goes first equally often
   assert.throws(() => E.apply(s, 0, { type: 'rest' }), /Nobody is building/);
   assert.throws(() => E.apply(s, 0, { type: 'tag', slots: [0, 0] }), /two different/);
   s = E.apply(s, 0, { type: 'tag', slots: [0, 1] });
