@@ -9,6 +9,7 @@ import { TUBES, TUBE_COST, piece } from './modules.js';
 import { botMove } from './bot.js';
 import { computerMove, mind, wakeMind } from './mind.js';
 import { DEFS, SKY, hullArt, moduleArt, planArt, typeIcon } from './art.js';
+import { START, closest, expected, fromCode, newRating, rate, readRating, results, settling, toCode } from './rating.js';
 import { SHOUTS, prizes, report, stationName } from './flavour.js';
 import { Line, randomId } from './net.js';
 import { Crew } from './crew.js';
@@ -44,9 +45,13 @@ const ui = { shown: 0, tags: [], placing: null, room: null, curtain: null, info:
 
 const people = () => table.seats.filter((s) => s.kind !== 'bot').length;
 const here = () => table.seats.flatMap((s, i) => (s.kind === 'here' ? [i] : []));
-const save = () => { if (table.host) store.set('airtight-table', table.state && table.state.phase !== 'end' ? { seats: table.seats, state: table.state, secret: table.secret } : null); };
+const save = () => { if (table.host) store.set('airtight-table', table.state && table.state.phase !== 'end' ? { seats: table.seats, state: table.state, secret: table.secret, rated: table.rated } : null); };
+const rivalAt = (seat) => (table.seats[seat]?.kind === 'bot' ? RIVALS.find((r) => r.name === table.seats[seat].name) : undefined);
 
 function start() {
+  giveUp();
+  table.rated = canRate() && $('rate').checked ? { moves: {}, thumbs: {} } : null;
+  $('rating-change').textContent = '';
   table.state = E.newGame({ seats: table.seats.map((s) => ({ name: s.name, bot: s.kind === 'bot' })), seed: crypto.getRandomValues(new Int32Array(1))[0] });
   viewer = here()[0];
   Object.assign(ui, { shown: viewer, tags: [], placing: null, room: null, curtain: here().length > 1 ? viewer : null, info: null });
@@ -55,6 +60,7 @@ function start() {
 
 /** Host: the state changed. Save it, send it round, show it, let the bots think. */
 function publish() {
+  if (table.state.phase === 'end') settle();
   save();
   sendRound();
   show(E.view(table.state, viewer));
@@ -85,15 +91,20 @@ async function bots() {
   wakeMind();
   const { v } = table.state;
   const pause = table.state.phase !== 'build' ? 300 : table.state.did.any ? 900 : 1300;
-  const [move] = await Promise.all([
-    computerMove(E.view(table.state, seat), seat).catch(() => null),
+  const [answer] = await Promise.all([
+    computerMove(E.view(table.state, seat), seat, rivalAt(seat)?.sees).catch(() => null),
     new Promise((r) => { setTimeout(r, pause); }),
   ]);
   thinking = false;
   // Someone else may have moved, or the game was put away.
   if (!table.state?.players[seat]?.bot || !E.mustAct(table.state, seat)) { bots(); return; }
   if (table.state.phase === 'build' && table.state.v !== v) { bots(); return; }
-  try { act(seat, move); } catch (e) {
+  if (table.rated && answer) {
+    const count = (of) => { of[seat] = (of[seat] ?? 0) + 1; };
+    count(table.rated.moves);
+    if (!answer.network) count(table.rated.thumbs);
+  }
+  try { act(seat, answer.action); } catch (e) {
     console.error(e);
     act(seat, table.state.phase === 'build' ? { type: table.state.did.any ? 'end' : 'rest' } : botMove(E.view(table.state, seat), seat));
   }
@@ -118,6 +129,84 @@ function resend() {
   table.line.send(table.hostId ?? '*', { t: 'act', n: sent.n, v: sent.v, action: sent.action });
 }
 function complain(text) { ui.info = { text, kind: 'error' }; play('no'); render(); }
+
+// ---------- the rating ----------
+
+let me = readRating(store.get('airtight-rating')) ?? newRating();
+/** Only one person against computers. Anything else can't be checked, or has no rating to compare with. */
+const canRate = () => table.host && table.seats.length > 1 && table.seats.every((s, i) => (i ? s.kind === 'bot' : s.kind === 'here'));
+
+function record(next) {
+  me = next;
+  store.set('airtight-rating', me);
+  renderRating();
+}
+/** The game is over: move the rating. */
+function settle() {
+  if (!table.rated) return;
+  const { moves, thumbs } = table.rated;
+  record(rate(me, results(table.state, 0).map(({ seat, result }) => {
+    // Without its network a computer plays by the rules of thumb, which are the 1000 on this scale.
+    const plain = (thumbs[seat] ?? 0) * 2 > (moves[seat] ?? 0);
+    return { name: table.seats[seat].name, rating: plain ? START : rivalAt(seat)?.rating ?? START, result };
+  })));
+  const { change } = me.games.at(-1);
+  $('rating-change').innerHTML = `Your rating is <b>${me.rating}</b>, ${change ? `${change > 0 ? 'up' : 'down'} ${Math.abs(change)}` : 'unchanged'}.`;
+  table.rated = null;
+}
+/** A rated game that was left for a new one is lost, or nobody would ever lose. The first round is free. */
+const left = () => { const old = store.get('airtight-table'); return old?.rated && old.state?.round > 1 ? old : null; };
+function giveUp() {
+  const old = left();
+  if (!old) return;
+  record(rate(me, old.seats.slice(1).map((s) => ({ name: s.name, rating: RIVALS.find((r) => r.name === s.name)?.rating ?? START, result: 0 })), { quit: true }));
+  store.set('airtight-table', null);
+}
+
+function renderRating() {
+  const match = closest(me.rating, RIVALS);
+  const odds = Math.round(expected(me.rating, match.rating) * 100);
+  $('rating-now').innerHTML = me.count
+    ? `<b class="big">${me.rating}</b> <span class="note">after ${plural(me.count, 'game')}.${settling(me) ? ' It still moves a lot, until it knows you better.' : ''} Your closest match is ${esc(match.name)} (${match.rating}): you should win about ${odds}% of your games.</span>`
+    : `<b class="big">${START}</b> <span class="note">is where everyone starts. Beat a computer and it goes up, lose and it goes down.</span>`;
+  $('rating-games').hidden = !me.games.length;
+  const how = { 1: 'beat', 0.5: 'tied with', 0: 'lost to' };
+  $('rating-table').innerHTML = `<thead><tr><th>date</th><th>game</th><th>rating</th></tr></thead><tbody>${me.games.slice(-10).reverse().map((g) => `<tr><td>${new Date(g.at).toLocaleDateString('en', { day: 'numeric', month: 'short' })}</td><td>${g.quit ? 'left the game against ' : ''}${g.rivals.map((r) => `${g.quit ? '' : `${how[r.result]} `}${esc(r.name)}`).join(', ')}</td><td>${g.rating} <span class="hint">${g.change > 0 ? '+' : g.change < 0 ? '−' : ''}${Math.abs(g.change)}</span></td></tr>`).join('')}</tbody>`;
+  drawRating();
+}
+
+/** The rating after every game, with the computer players it passes as the grid. */
+function drawRating() {
+  const box = $('rating-chart');
+  const first = me.games[0];
+  box.hidden = me.games.length < 2;
+  if (box.hidden) return;
+  const all = [first.rating - first.change, ...me.games.map((g) => g.rating)];
+  const wide = box.clientWidth || 320;
+  const [high, top, right, bottom] = [150, 10, 44, 10];
+  const low = Math.min(...all) - 40;
+  const peak = Math.max(...all) + 40;
+  const x = (i) => 5 + (i / (all.length - 1)) * (wide - right - 5);
+  const y = (r) => top + ((peak - r) / (peak - low)) * (high - top - bottom);
+  const lines = RIVALS.filter((r) => r.rating > low && r.rating < peak);
+  box.innerHTML = `<svg width="${wide}" height="${high}" role="img" aria-label="Your rating over ${plural(me.games.length, 'game')}, from ${all[0]} to ${me.rating}.">
+    ${lines.map((r) => `<line class="level" x1="0" x2="${wide}" y1="${y(r.rating)}" y2="${y(r.rating)}"/><text x="0" y="${y(r.rating) - 4}">${esc(r.name)} ${r.rating}</text>`).join('')}
+    <line class="cross" y1="0" y2="${high}" visibility="hidden"/>
+    <polyline points="${all.map((r, i) => `${x(i)},${y(r)}`).join(' ')}"/>
+    <circle cx="${x(all.length - 1)}" cy="${y(me.rating)}" r="4"/><text class="now" x="${x(all.length - 1) + 8}" y="${y(me.rating) + 4}">${me.rating}</text></svg><p class="tip" hidden></p>`;
+  const [cross, dot, tip] = ['.cross', 'circle', '.tip'].map((q) => box.querySelector(q));
+  box.onpointermove = (e) => {
+    const i = Math.max(0, Math.min(all.length - 1, Math.round(((e.clientX - box.getBoundingClientRect().left - 5) / (wide - right - 5)) * (all.length - 1))));
+    for (const k of ['x1', 'x2']) cross.setAttribute(k, x(i));
+    cross.setAttribute('visibility', 'visible');
+    dot.setAttribute('cx', x(i));
+    dot.setAttribute('cy', y(all[i]));
+    tip.hidden = false;
+    tip.textContent = i ? `${all[i]} after ${me.games[i - 1].rivals.map((r) => r.name).join(', ')}` : `${all[0]} before`;
+    tip.style.left = `${Math.max(0, Math.min(wide - tip.offsetWidth, x(i) - tip.offsetWidth / 2))}px`;
+  };
+  box.onpointerleave = drawRating;
+}
 
 // ---------- online ----------
 
@@ -223,7 +312,7 @@ function heard(seat, n) { if (game && SHOUTS[n]) { banter(game.players[seat].nam
 mind.onChange = () => {
   const el = $('mind');
   el.hidden = mind.state === 'off';
-  el.textContent = { loading: 'The computer is still loading its neural network, so it plays by rules of thumb.', ready: 'The computer plays with its neural network.', failed: "The neural network can't run here, so the computer plays by rules of thumb." }[mind.state] ?? '';
+  el.textContent = { loading: 'The computer is loading its neural network and will play once it has it.', ready: 'The computer plays with its neural network.', failed: "The neural network can't run here, so the computer plays by rules of thumb." }[mind.state] ?? '';
 };
 
 function renderNet() {
@@ -246,12 +335,14 @@ function renderLobby() {
   const mine = table.host;
   $('seats').innerHTML = table.seats.map((s, i) => `<li>
     <span class="meta">${i + 1}</span>
-    ${mine && s.kind === 'here' && i ? `<input type="text" maxlength="18" data-name="${i}" aria-label="Name of player ${i + 1}" value="${esc(s.name)}" autocomplete="off">` : `<b>${esc(i || !mine ? s.name : myName())}</b>`}
-    <span class="tag" ${s.kind === 'net' ? 'data-kind="info"' : ''}>${{ here: mine ? (i ? 'on this device' : 'you') : 'host', bot: 'computer', net: 'online' }[s.kind]}</span>
+    ${mine && s.kind === 'here' && i ? `<input type="text" maxlength="18" data-name="${i}" aria-label="Name of player ${i + 1}" value="${esc(s.name)}" autocomplete="off">` : mine && s.kind === 'bot' ? '' : `<b>${esc(i || !mine ? s.name : myName())}</b>`}
+    ${mine && s.kind === 'bot' ? `<select data-rival="${i}" aria-label="Computer player ${i}">${RIVALS.map((r) => `<option ${r.name === s.name ? 'selected' : ''} ${r.name !== s.name && table.seats.some((o) => o.name === r.name) ? 'disabled' : ''} value="${esc(r.name)}">${esc(r.name)}, ${r.rating}</option>`).join('')}</select>` : ''}
+    ${mine && s.kind === 'bot' ? '' : `<span class="tag" ${s.kind === 'net' ? 'data-kind="info"' : ''}>${{ here: mine ? (i ? 'on this device' : 'you') : 'host', bot: 'computer', net: 'online' }[s.kind]}</span>`}
     ${mine && i ? `<button class="link" data-remove="${i}" aria-label="Remove ${esc(s.name)}">Remove</button>` : ''}</li>`).join('');
   const full = table.seats.length >= 4;
   for (const id of ['add-bot', 'add-here', 'invite']) $(id).disabled = full && id !== 'invite';
   $('start').disabled = table.seats.length < 2;
+  $('rate-box').hidden = !canRate();
 }
 
 function openTable() {
@@ -290,12 +381,23 @@ function setup() {
     return;
   }
 
-  const rival = () => pick(RIVALS.filter((r) => !table.seats.some((s) => s.name === r.name)));
-  table.seats = [{ name: myName(), kind: 'here' }, { name: rival().name, kind: 'bot' }];
+  const rival = () => closest(me.rating, RIVALS.filter((r) => !table.seats.some((s) => s.name === r.name)));
+  table.seats = [{ name: myName(), kind: 'here' }];
+  table.seats.push({ name: rival().name, kind: 'bot', auto: true }); // auto: nobody chose this one, so it may follow the rating
+  renderRating();
+  addEventListener('resize', drawRating);
+  $('rating-copy').addEventListener('click', () => copy(toCode(me), $('rating-copy')));
+  $('rating-load').addEventListener('click', () => {
+    const found = fromCode($('rating-code').value);
+    const say = $('rating-status');
+    say.dataset.kind = found ? '' : 'error';
+    say.textContent = found ? `Done. Your rating here is now ${found.rating}.` : "That isn't a rating code. Copy it again on the other device.";
+    if (found) { record(found); $('rating-code').value = ''; }
+  });
   const saved = store.get('airtight-table');
   if (saved?.state?.v) {
     $('resume').hidden = false;
-    $('resume-note').textContent = `${saved.seats.map((s) => s.name).join(', ')}, round ${saved.state.round} of ${saved.state.rounds}.`;
+    $('resume-note').textContent = `${saved.seats.map((s) => s.name).join(', ')}, round ${saved.state.round} of ${saved.state.rounds}.${left() ? ' It counts towards your rating, so starting a new game instead counts as a loss.' : ''}`;
     $('resume-button').addEventListener('click', () => {
       Object.assign(table, saved);
       viewer = E.mustAct(table.state, here()[0]) ? here()[0] : here().find((i) => E.mustAct(table.state, i)) ?? here()[0];
@@ -311,6 +413,13 @@ function setup() {
     if (!i) return;
     const [gone] = table.seats.splice(i, 1);
     if (gone.client) table.line.send(gone.client, { t: 'full' });
+    sendRound();
+    renderLobby();
+  });
+  $('seats').addEventListener('change', (e) => {
+    const i = Number(e.target.dataset?.rival);
+    if (!i) return;
+    table.seats[i] = { name: e.target.value, kind: 'bot' };
     sendRound();
     renderLobby();
   });
@@ -599,10 +708,8 @@ function renderEnd() {
   const read = (q) => E.readStation(q.rooms);
   if (prizesFor?.v !== game.v) prizesFor = { v: game.v, list: prizes(game, read) };
   const order = game.players.map((_, i) => i).sort((a, b) => game.final[b].total - game.final[a].total || game.players[b].coins - game.players[a].coins);
-  fill($('standings'), `<thead><tr><th>builder</th><th>total</th><th>modules</th><th>airtight</th><th>contracts</th><th>demand</th><th>coins</th></tr></thead><tbody>${order.map((i) => {
-    const f = game.final[i];
-    return `<tr><td>${esc(game.players[i].name)}</td><td><b>${f.total}</b></td><td>${f.station}</td><td>${f.airtight}</td><td>${f.contracts}</td><td>${f.demand}</td><td>${f.coins}</td></tr>`;
-  }).join('')}</tbody>`);
+  const rows = [['total', 'total'], ['modules', 'station'], ['airtight', 'airtight'], ['contracts', 'contracts'], ['demand', 'demand'], ['coins', 'coins']];
+  fill($('standings'), `<thead><tr><th>points</th>${order.map((i) => `<th scope="col">${esc(game.players[i].name)}</th>`).join('')}</tr></thead><tbody>${rows.map(([name, k]) => `<tr><th scope="row">${name}</th>${order.map((i) => `<td>${k === 'total' ? `<b>${game.final[i][k]}</b>` : game.final[i][k]}</td>`).join('')}</tr>`).join('')}</tbody>`);
   fill($('awards'), order.map((i) => `<li><b>${esc(prizesFor.list[i].title)}</b>: ${esc(game.players[i].name)}, ${esc(prizesFor.list[i].why)}.</li>`).join(''));
   const p = game.players[ui.shown];
   fill($('report'), `<h3>${esc(stationName(p.rooms))}</h3><p class="meta">inspector's report · builder: ${esc(p.name)} · ${game.final[ui.shown].total} points</p>${report(p.rooms, read(p)).map((l) => `<p>${esc(l)}</p>`).join('')}`);
@@ -733,8 +840,10 @@ $('again').addEventListener('click', () => {
   game = null;
   prizesFor = null;
   save();
+  if (canRate() && table.seats[1].auto) table.seats[1].name = closest(me.rating, RIVALS.filter((r) => !table.seats.some((s, i) => i > 1 && s.name === r.name))).name;
   sendRound();
   renderLobby();
+  drawRating();
   $('setup').scrollIntoView({ block: 'start' });
 });
 $('copy-report').addEventListener('click', () => copy(`${$('report').innerText}\n\nhttps://maybenull.com/airtight/`, $('copy-report')));

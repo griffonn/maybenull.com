@@ -48,10 +48,24 @@ import { GUIDE } from '../airtight/guide.js';
 
     <section class="step">
       <h2>2. launch</h2>
-      <div class="controls"><label class="inline"><input type="checkbox" id="sound" /> sound</label></div>
+      <div class="controls"><label class="inline"><input type="checkbox" id="sound" /> sound</label><label class="inline" id="rate-box" hidden><input type="checkbox" id="rate" checked /> count this game towards my rating</label></div>
       <div class="row" data-host><button id="start" class="primary">Start building</button> <span class="note">With a computer at the table: a 3 MB download.</span></div>
       <div class="row"><button id="join-button" class="primary" hidden>Join the table</button></div>
       <p id="join-status" class="status" aria-live="polite"></p>
+    </section>
+
+    <section class="step" data-host>
+      <h2>your rating</h2>
+      <p id="rating-now" class="rating-now"></p>
+      <div id="rating-chart" class="rating-chart" hidden></div>
+      <details id="rating-games" hidden><summary>your last games</summary><table id="rating-table"></table></details>
+      <details>
+        <summary>move it to another device</summary>
+        <p class="note">Your rating is kept in this browser only. Copy its code here, then paste it on the other device. It replaces the rating there.</p>
+        <div class="row"><button id="rating-copy">Copy my code</button></div>
+        <div class="row"><input id="rating-code" type="text" aria-label="Rating code from another device" placeholder="a code from another device" autocomplete="off" /><button id="rating-load">Use this code</button></div>
+        <p id="rating-status" class="note" aria-live="polite"></p>
+      </details>
     </section>
   </div>
 
@@ -71,6 +85,7 @@ import { GUIDE } from '../airtight/guide.js';
 
     <div id="ending" hidden>
       <h2>the verdict</h2>
+      <p id="rating-change" aria-live="polite"></p>
       <table id="standings"></table>
       <ul id="awards" class="plain"></ul>
       <div id="report" class="panel"></div>
@@ -112,13 +127,19 @@ import { GUIDE } from '../airtight/guide.js';
     <li>The host's browser knows where everyone pins their tags. Play with people who won't open the developer tools.</li>
     <li>
       The computer is a small neural network that learned by playing thousands of games against itself. It guesses the
-      final score of every station its turn could lead to and picks the best. It runs in this tab with{' '}
+      final score of every station its turn could lead to and picks the best. The easier opponents are the same network, but
+      they overlook most of their options each turn: Mr. Pemble notices about one in 20. It runs in this tab with{' '}
       <a href="https://ai.google.dev/edge/litert/web">LiteRT.js</a>, a download of about 3 MB the first time a computer joins a
       game. It sees only what a person in its seat would see, and has never been to space.
     </li>
     <li>
       Every module is designed at random when it comes up for sale. Its price and points are set so that no type, size or
       number of hatches is a better buy than another. I measured that by letting the network play itself.
+    </li>
+    <li>
+      The rating works like the ones on chess sites (it is Glicko, a relative of Elo): it moves a lot at first and calms down after about ten games. The computers' ratings come from thousands of games between them, on a scale where my
+      hand-written bot is 1000. Only games between you and computers count, and leaving one after the first round for a new game is a
+      loss. With more than one rival, you play a small match against each. Your rating stays in this browser, so it is as honest as you are.
     </li>
     <li>The crew walking around changes nothing. They just live there.</li>
   </ul>
@@ -146,17 +167,36 @@ import { GUIDE } from '../airtight/guide.js';
   .seats { list-style: none; padding: 0; margin: var(--space-3) 0; }
   .seats li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; margin: 0; border-bottom: var(--border); }
   .seats button { margin-left: auto; font-size: var(--text-sm); }
+  .seats select { flex: 0 1 auto; min-width: 0; }
+  .rating-now .big { font-family: var(--mono); font-size: var(--text-2xl); font-variant-numeric: tabular-nums; margin-right: var(--space-2); }
+  .rating-chart { position: relative; margin: var(--space-4) 0; touch-action: pan-y; }
+  .rating-chart svg { display: block; }
+  .rating-chart polyline { fill: none; stroke: var(--chart-1); stroke-width: 2; stroke-linejoin: round; }
+  .rating-chart circle { fill: var(--chart-1); stroke: var(--bg); stroke-width: 2; }
+  .rating-chart .level { stroke: var(--line); }
+  .rating-chart .cross { stroke: var(--muted); }
+  .rating-chart text { font-family: var(--mono); font-size: var(--text-xs); fill: var(--muted); stroke: var(--bg); stroke-width: 3; paint-order: stroke; }
+  #standings { display: table; table-layout: fixed; width: 100%; font-size: var(--text-sm); }
+  #standings th, #standings td { padding-inline: var(--space-1); white-space: normal; overflow-wrap: break-word; vertical-align: bottom; }
+  #standings th:first-child { width: 5rem; }
+  @media (max-width: 480px) { #standings thead th { font-size: var(--text-xs); } }
+  #standings tbody th { font-weight: 400; text-align: left; }
+  #rating-table td:first-child { white-space: nowrap; }
+  .rating-chart .now { fill: var(--fg); font-weight: 600; }
+  .rating-chart .tip { position: absolute; top: 0; margin: 0; padding: var(--space-1) var(--space-2); font-size: var(--text-xs); white-space: nowrap; background: var(--raised); border: var(--border); border-radius: var(--radius-sm); pointer-events: none; }
+  #rating-code { flex: 1 1 12rem; min-width: 0; font-family: var(--mono); }
   #invite-link { flex: 1 1 12rem; min-width: 0; font-family: var(--mono); }
 
-  .table { margin-bottom: var(--space-16); }
+  .table { margin-bottom: var(--space-16); overflow-x: clip; /* confetti */ }
   .table h3 { font-size: var(--text-base); margin: var(--space-6) 0 var(--space-2); }
   .round { margin: 0 0 var(--space-2); }
   .players { display: flex; gap: var(--space-2); }
-  .player.player { flex: 1 1 0; min-width: 0; text-align: left; display: grid; padding: var(--space-2); line-height: 1.35; }
+  .player.player { flex: 1 1 0; min-width: 0; text-align: left; display: grid; grid-template-columns: minmax(0, 1fr); padding: var(--space-2); line-height: 1.35; }
   .player[aria-pressed='true'] { border-color: var(--fg); background: var(--surface); }
   .player .who { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .player .nums, .player .doing { font-family: var(--mono); font-size: var(--text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .player .doing { color: var(--muted); }
+  .player .doing { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 480px) { .player:nth-child(1):nth-last-child(4) ~ .player .nums, .player:nth-child(1):nth-last-child(4) .nums { white-space: normal; } }
   .player.active .doing { color: var(--accent-strong); font-weight: 600; }
   .banter { position: absolute; left: var(--space-2); bottom: var(--space-2); max-width: 80%; display: flex; align-items: center; margin: 0; padding: var(--space-1) var(--space-3); font-size: var(--text-sm); line-height: 1.4; background: var(--raised); border: 1px solid var(--fg); border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) 0; pointer-events: none; animation: airtight-pop 3.6s both; }
   .banter:empty { display: none; }
@@ -274,7 +314,8 @@ import { GUIDE } from '../airtight/guide.js';
   #guide .tagged, #guide .fading { display: flex; align-items: center; gap: var(--space-2); }
   #guide .bonuses { list-style: none; padding: 0; margin: 0 0 var(--space-6); display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: var(--space-2) var(--space-4); }
   #guide .bonuses li { display: flex; align-items: center; gap: var(--space-3); margin: 0; font-size: var(--text-sm); line-height: 1.4; }
-  #guide .bonuses .plan-art { flex: 0 0 5.5rem; width: 5.5rem; }
+  #guide .bonuses .plan-art { flex: 0 0 5.5rem; width: 5rem; }
+  @media (max-width: 480px) { #standings thead th { font-size: var(--text-xs); } }
   .ring { width: 100%; max-width: 20rem; }
   .ring .node { stroke: var(--fg); stroke-width: 1.5; }
   .ring .points { font-size: 8px; }

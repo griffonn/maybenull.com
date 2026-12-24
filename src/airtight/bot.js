@@ -119,14 +119,16 @@ async function scores(judge, jobs) {
 /**
  * The network's move. `judge` takes the features of many positions in one Float32Array
  * and gives back the points each of them should still bring. `explore` is for training: how often
- * to try a move that only looks almost as good.
+ * to try a move that only looks almost as good. `sees` makes an easier opponent: the share of its
+ * options it notices each turn, picked at random. It never overlooks scavenging or ending the turn.
  */
-export async function thinkMove(state, seat, judge, { random = Math.random, explore = 0, onPick } = {}) {
+export async function thinkMove(state, seat, judge, { random = Math.random, explore = 0, sees = 1, onPick } = {}) {
+  const noticed = (m) => sees >= 1 || m.type === 'rest' || m.type === 'end' || random() < sees;
   if (state.phase === 'tag') {
     // Everything on the table is public, so it can put itself in the others' shoes.
     const jobs = [];
     state.players.forEach((_, i) => {
-      for (const m of moves(state, i)) jobs.push({ state, seat: i, m, to: preview(state, i, m) });
+      for (const m of moves(state, i).filter(noticed)) jobs.push({ state, seat: i, m, to: preview(state, i, m) });
     });
     const { score } = await scores(judge, jobs);
     const rest = [];
@@ -135,7 +137,7 @@ export async function thinkMove(state, seat, judge, { random = Math.random, expl
     jobs.forEach((j, k) => { if (j.m.type === 'build') want[j.seat][j.m.slot] = Math.max(want[j.seat][j.m.slot], score[k] - rest[j.seat]); });
     return pinTags(state, seat, want, random);
   }
-  const list = moves(state, seat);
+  const list = moves(state, seat).filter(noticed);
   const outcomes = list.map((m) => preview(state, seat, m));
   const { batch, score } = await scores(judge, outcomes.map((to) => ({ state, seat, to })));
   let best = 0;

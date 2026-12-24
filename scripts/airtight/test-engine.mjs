@@ -159,6 +159,7 @@ for (let g = shard[0]; g < games; g += shard[1]) {
     const t = performance.now();
     const a = botMove(v, seat, random);
     slow = Math.max(slow, performance.now() - t);
+    if (g % 5 === 0) await thinkMove(v, seat, () => new Float32Array(400), { random, sees: 0.02 }).then((m) => E.apply(s, seat, m)); // overlooking never leaves it stuck
     if (s.phase !== 'tag') {
       // preview() has to agree with apply(), for the move played and for a random one.
       const list = moves(v, seat);
