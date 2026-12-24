@@ -1,0 +1,512 @@
+// The rules of Airtight. No DOM, no clock, no Math.random: a game is a plain JSON
+// object, and apply(state, seat, action) returns the next one or throws a sentence
+// that can be shown to the player.
+
+import { CONTRACTS, LOT, TYPE_IDS } from './data.js';
+import { HUB, TUBES, TUBE_COST, design, emptyBags, piece } from './modules.js';
+
+export const TAGS = [4, 2]; // what each player pins on the modules, every round
+export const STIPEND = 2;
+export const REST = 5;
+export const START_COINS = 8;
+export const COINS_PER_POINT = 3;
+export const DEMAND = 4; // for the most modules of a type in demand
+export const ROUNDS = 9;
+export const FIRST = 5; // contract points
+export const LATER = 2;
+const DX = [0, 1, 0, -1];
+const DY = [-1, 0, 1, 0];
+export const key = (x, y) => y * LOT + x;
+const inLot = (x, y) => x >= 0 && y >= 0 && x < LOT && y < LOT;
+/** Not a tube and not the hub. */
+export const isModule = (id) => id.includes('.');
+
+// ---------- random ----------
+
+function rnd(s) {
+  s.rng = (s.rng + 0x6d2b79f5) | 0;
+  let t = Math.imul(s.rng ^ (s.rng >>> 15), 1 | s.rng);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+function shuffled(s, list) {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd(s) * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// ---------- pieces on the grid ----------
+
+let oriented = new Map();
+/** A piece's cells and hatches after flipping (f) and r quarter turns, moved back to 0,0. */
+export function orient(id, r = 0, f = 0) {
+  const p = piece(id);
+  let all = oriented.get(p.form);
+  if (!all) {
+    if (oriented.size > 5000) oriented = new Map();
+    oriented.set(p.form, (all = []));
+  }
+  return (all[r + 4 * f] ??= turned(p, r, f));
+}
+function turned({ cells, hatches }, r, f) {
+  if (f) {
+    cells = cells.map(([x, y]) => [-x, y]);
+    hatches = hatches.map(([x, y, d]) => [-x, y, d % 2 ? 4 - d : d]);
+  }
+  for (let i = 0; i < r; i++) {
+    cells = cells.map(([x, y]) => [-y, x]);
+    hatches = hatches.map(([x, y, d]) => [-y, x, (d + 1) % 4]);
+  }
+  const mx = Math.min(...cells.map((c) => c[0]));
+  const my = Math.min(...cells.map((c) => c[1]));
+  const out = {
+    cells: cells.map(([x, y]) => [x - mx, y - my]),
+    hatches: hatches.map(([x, y, d]) => [x - mx, y - my, d]),
+  };
+  out.w = Math.max(...out.cells.map((c) => c[0])) + 1;
+  out.h = Math.max(...out.cells.map((c) => c[1])) + 1;
+  return out;
+}
+
+const signature = (o) => o.cells.map(String).sort().join(';') + '|' + o.hatches.map(String).sort().join(';');
+let turnsOf = new Map();
+/** The [r, f] pairs that give different results. */
+export function turns(id) {
+  const { form } = piece(id);
+  if (!turnsOf.has(form)) {
+    const seen = new Map();
+    for (const f of [0, 1]) for (const r of [0, 1, 2, 3]) {
+      const s = signature(orient(id, r, f));
+      if (!seen.has(s)) seen.set(s, [r, f]);
+    }
+    if (turnsOf.size > 5000) turnsOf = new Map();
+    turnsOf.set(form, [...seen.values()]);
+  }
+  return turnsOf.get(form);
+}
+
+/** Which piece covers each cell, and which cells have a hatch on which side. */
+function survey(rooms) {
+  const at = new Map();
+  const hatches = new Set();
+  rooms.forEach((p, i) => {
+    const o = orient(p.id, p.r, p.f);
+    for (const [x, y] of o.cells) at.set(key(p.x + x, p.y + y), i);
+    for (const [x, y, d] of o.hatches) hatches.add(key(p.x + x, p.y + y) * 4 + d);
+  });
+  return { at, hatches };
+}
+
+/** Why this placement is illegal, or null if it is fine. */
+export function problem(rooms, place, map = survey(rooms)) {
+  const o = orient(place.id, place.r, place.f);
+  for (const [cx, cy] of o.cells) {
+    const x = place.x + cx;
+    const y = place.y + cy;
+    if (!inLot(x, y)) return 'That is outside the grid. Space is big, your permit is not.';
+    if (map.at.has(key(x, y))) return 'There is already something there.';
+  }
+  for (const [cx, cy, d] of o.hatches) {
+    const x = place.x + cx + DX[d];
+    const y = place.y + cy + DY[d];
+    if (inLot(x, y) && map.hatches.has(key(x, y) * 4 + ((d + 2) % 4))) return null;
+  }
+  return 'One of its hatches has to meet a hatch of your station.';
+}
+
+/** Every legal placement of a piece. */
+export function placements(rooms, id) {
+  const map = survey(rooms);
+  const open = [];
+  for (const code of map.hatches) {
+    const d = code % 4;
+    const cell = (code - d) / 4;
+    const x = (cell % LOT) + DX[d];
+    const y = Math.floor(cell / LOT) + DY[d];
+    if (inLot(x, y) && !map.at.has(key(x, y))) open.push([x, y, (d + 2) % 4]);
+  }
+  const out = new Map();
+  for (const [r, f] of turns(id)) {
+    const o = orient(id, r, f);
+    for (const [x, y, d] of open) for (const [cx, cy, cd] of o.hatches) {
+      if (cd !== d) continue;
+      const place = { id, r, f, x: x - cx, y: y - cy };
+      const k = `${place.x},${place.y},${r},${f}`;
+      if (!out.has(k) && !problem(rooms, place, map)) out.set(k, place);
+    }
+  }
+  return [...out.values()];
+}
+
+/**
+ * Reads a station: for each piece its hatches ('open', 'link' or 'blocked'), what it touches,
+ * what it leads to, whether it is airtight, and its points with the reasons.
+ */
+export function readStation(rooms) {
+  const map = survey(rooms);
+  const info = rooms.map((p, self) => {
+    const o = orient(p.id, p.r, p.f);
+    const near = new Set();
+    const linked = new Set();
+    const beside = new Set();
+    for (const [cx, cy] of o.cells) for (let d = 0; d < 4; d++) {
+      const x = p.x + cx + DX[d];
+      const y = p.y + cy + DY[d];
+      if (!inLot(x, y)) continue;
+      const other = map.at.get(key(x, y));
+      if (other === undefined) beside.add(key(x, y));
+      else if (other !== self) near.add(other);
+    }
+    const hatches = o.hatches.map(([cx, cy, d]) => {
+      const x = p.x + cx + DX[d];
+      const y = p.y + cy + DY[d];
+      let state = 'open';
+      if (!inLot(x, y)) state = 'blocked';
+      else if (map.at.has(key(x, y))) {
+        state = map.hatches.has(key(x, y) * 4 + ((d + 2) % 4)) ? 'link' : 'blocked';
+        if (state === 'link') linked.add(map.at.get(key(x, y)));
+      }
+      return { x: p.x + cx, y: p.y + cy, d, state };
+    });
+    return { hatches, near: [...near], linked: [...linked], empty: beside.size, airtight: hatches.every((d) => d.state === 'link') };
+  });
+  info.forEach((it, i) => {
+    const { value, effect } = piece(rooms[i].id);
+    const why = [];
+    if (value) why.push([value, 'on the card']);
+    if (effect) {
+      const count = it.near.filter((j) => piece(rooms[j].id).type === effect.type).length;
+      if (count) why.push([effect.n * count, `for ${count} ${effect.type}${count > 1 && effect.type !== 'quarters' ? 's' : ''} touching it`]);
+    }
+    it.blocked = it.hatches.filter((d) => d.state === 'blocked').length;
+    if (it.blocked) why.push([-it.blocked, it.blocked > 1 ? `for ${it.blocked} blocked hatches` : 'for a blocked hatch']);
+    it.why = why;
+    it.points = why.reduce((a, w) => a + w[0], 0);
+  });
+  return info;
+}
+
+export const stationPoints = (info) => info.reduce((a, r) => a + r.points, 0);
+
+/** The points a piece pays at the moment it becomes airtight. */
+export function sealPoints(rooms, info, i) {
+  const { type } = piece(rooms[i].id);
+  if (type === 'quarters') return Math.min(4, info[i].near.length);
+  if (type === 'garden') return Math.min(4, info[i].empty);
+  return 0;
+}
+
+// ---------- goals ----------
+
+export function bounds(rooms) {
+  const b = { x0: LOT, y0: LOT, x1: -1, y1: -1 };
+  for (const p of rooms) {
+    const o = orient(p.id, p.r, p.f);
+    b.x0 = Math.min(b.x0, p.x);
+    b.y0 = Math.min(b.y0, p.y);
+    b.x1 = Math.max(b.x1, p.x + o.w - 1);
+    b.y1 = Math.max(b.y1, p.y + o.h - 1);
+  }
+  return b;
+}
+
+/** Hatches from the hub to every piece. */
+export function distances(info) {
+  const dist = info.map(() => -1);
+  dist[0] = 0;
+  const queue = [0];
+  for (const i of queue) for (const j of info[i].linked) if (dist[j] < 0) { dist[j] = dist[i] + 1; queue.push(j); }
+  return dist;
+}
+
+/** How far a station is on each contract: [now, needed]. */
+export function progress(id, rooms, info) {
+  const real = rooms.map((r) => isModule(r.id));
+  const types = rooms.map((r) => piece(r.id).type);
+  switch (id) {
+    case 'rainbow': return [new Set(types.filter((_, i) => real[i])).size, 5];
+    case 'cluster': {
+      let most = 0;
+      const done = new Set();
+      rooms.forEach((_, i) => {
+        if (!real[i] || done.has(i)) return;
+        const group = [i];
+        done.add(i);
+        for (const a of group) for (const b of info[a].near) if (!done.has(b) && types[b] === types[i]) { done.add(b); group.push(b); }
+        most = Math.max(most, group.length);
+      });
+      return [most, 3];
+    }
+    case 'tight': return [info.filter((r, i) => real[i] && r.airtight).length, 6];
+    case 'span': {
+      const b = bounds(rooms);
+      return [Math.max(b.x1 - b.x0, b.y1 - b.y0) + 1, 11];
+    }
+    case 'ring': return [info.reduce((a, r) => a + r.linked.length, 0) / 2 - info.length + 1, 2]; // everything is connected, so every link beyond a tree closes a ring
+    case 'hug': return [Math.max(...info.map((r, i) => (real[i] ? r.near.filter((j) => real[j]).length : 0))), 4];
+    default: return [0, 1];
+  }
+}
+
+export const countType = (player, type) => player.rooms.filter((r) => piece(r.id).type === type).length;
+/** Points for the types in demand: to everyone who has the most modules of one. */
+export function demandPoints(state, seat) {
+  return state.demand.reduce((a, type) => {
+    const most = Math.max(...state.players.map((p) => countType(p, type)));
+    return a + (most && countType(state.players[seat], type) === most ? DEMAND : 0);
+  }, 0);
+}
+
+/** The score if the game ended now. Nothing is hidden. */
+export function score(state, seat) {
+  const p = state.players[seat];
+  const out = {
+    station: stationPoints(readStation(p.rooms)), airtight: p.sealing, contracts: p.contracts,
+    demand: demandPoints(state, seat), coins: Math.floor(p.coins / COINS_PER_POINT),
+  };
+  out.total = out.station + out.airtight + out.contracts + out.demand + out.coins;
+  return out;
+}
+
+// ---------- the game ----------
+
+/** seats: [{name, bot?}] */
+export function newGame({ seats, seed }) {
+  if (seats.length < 2 || seats.length > 4) throw new Error('Airtight is for 2 to 4 players.');
+  const s = { v: 1, rng: seed | 0, bags: emptyBags(), made: 0, rounds: ROUNDS, round: 0, phase: 'tag', log: [], events: [] };
+  s.contracts = shuffled(s, Object.keys(CONTRACTS)).slice(0, 3).map((id) => ({ id, by: [] }));
+  s.demand = shuffled(s, TYPE_IDS).slice(0, 2);
+  s.players = seats.map(({ name, bot = false }) => ({
+    name, bot, coins: START_COINS, sealing: 0, contracts: 0, free: 0, tags: null,
+    rooms: [{ id: HUB.id, x: 5, y: 5, r: 0, f: 0, airtight: false }],
+  }));
+  s.market = [];
+  s.first = Math.floor(rnd(s) * seats.length);
+  startRound(s);
+  return s;
+}
+
+function say(s, seat, text, event) {
+  s.log.push({ seat, text });
+  if (s.log.length > 60) s.log.shift();
+  if (event) s.events.push({ seat, ...event });
+}
+
+const newDid = () => ({ acts: 1, any: false, tube: false });
+function startRound(s) {
+  s.round++;
+  s.phase = 'tag';
+  const n = s.players.length;
+  if (s.round > 1) s.first = (s.first + 1) % n;
+  s.turn = s.first;
+  s.taken = 0;
+  s.did = newDid();
+  // What nobody bought gets a coin cheaper, and goes to scrap when it can't.
+  s.market = s.market.filter((m) => bankPrice(m) > 1).map((m) => ({ id: m.id, dust: m.dust + 1, tags: Array(n).fill(0) }));
+  while (s.market.length < n + 3) s.market.push({ id: design(() => rnd(s), s.bags, ++s.made), dust: 0, tags: Array(n).fill(0) });
+  for (const p of s.players) { if (s.round > 1) p.coins += STIPEND; p.tags = null; }
+  say(s, null, `Round ${s.round} of ${s.rounds}.`, { type: 'round' });
+}
+
+const bankPrice = (m) => piece(m.id).cost - m.dust;
+/** What a module costs, the same for everyone: the bank's price and every tag on it. */
+export function price(state, slot) {
+  const m = state.market[slot];
+  const base = bankPrice(m);
+  const tags = m.tags.reduce((a, t) => a + t, 0);
+  return { base, tags, total: base + tags };
+}
+export const tubeCost = (state, seat) => (state.players[seat].free ? 0 : TUBE_COST);
+
+/** Whether this seat has something to do now. */
+export function mustAct(state, seat) {
+  if (state.phase === 'tag') return !state.players[seat].tags;
+  return state.phase === 'build' && state.turn === seat;
+}
+
+export function apply(state, seat, action) {
+  const s = structuredClone(state);
+  s.v++;
+  s.events = [];
+  const p = s.players[seat];
+  if (!p) throw new Error('There is no such player.');
+  if (s.phase === 'end') throw new Error('The game is over.');
+
+  if (action.type === 'tag') {
+    if (s.phase !== 'tag') throw new Error('This is not the time for price tags.');
+    if (p.tags) throw new Error('You have already pinned your tags.');
+    const { slots } = action;
+    if (!Array.isArray(slots) || slots.length !== TAGS.length || new Set(slots).size !== TAGS.length || !slots.every((i) => Number.isInteger(i) && s.market[i])) {
+      throw new Error('Pin your two tags on two different modules.');
+    }
+    p.tags = slots;
+    if (s.players.every((q) => q.tags)) {
+      s.players.forEach((q, i) => q.tags.forEach((slot, t) => { s.market[slot].tags[i] = TAGS[t]; }));
+      s.phase = 'build';
+      say(s, null, 'The price tags are up.', { type: 'reveal' });
+    }
+    return s;
+  }
+
+  if (s.phase !== 'build') throw new Error('Nobody is building yet.');
+  if (s.turn !== seat) throw new Error('It is not your turn.');
+  switch (action.type) {
+    case 'build': {
+      if (!s.did.acts) throw new Error('You have had your action.');
+      const m = s.market[action.slot];
+      if (!m) throw new Error('That module is gone.');
+      const cost = price(s, action.slot).total;
+      if (cost > p.coins) throw new Error(`That costs ${cost} coins and you have ${p.coins}.`);
+      const place = clean(m.id, action);
+      const bad = problem(p.rooms, place);
+      if (bad) throw new Error(bad);
+      p.coins -= cost;
+      const paid = [];
+      m.tags.forEach((t, i) => { if (i !== seat && t) { s.players[i].coins += t; paid.push({ to: i, n: t }); } });
+      s.market.splice(action.slot, 1);
+      s.did.acts--;
+      s.did.any = true;
+      say(s, seat, `added the ${piece(m.id).name} for ${cost}.`, { type: 'build', id: m.id, cost, paid });
+      add(s, seat, place);
+      break;
+    }
+    case 'tube': {
+      if (!TUBES.some((r) => r.id === action.id)) throw new Error('There is no such tube.');
+      const cost = tubeCost(s, seat);
+      if (cost && s.did.tube) throw new Error('One paid tube per turn.');
+      if (cost > p.coins) throw new Error('You cannot afford a tube.');
+      const place = clean(action.id, action);
+      const bad = problem(p.rooms, place);
+      if (bad) throw new Error(bad);
+      if (cost) { p.coins -= cost; s.did.tube = true; } else p.free--;
+      say(s, seat, `added a tube (${piece(action.id).name.toLowerCase()}).`, { type: 'build', id: action.id, cost: 0, paid: [] });
+      add(s, seat, place);
+      break;
+    }
+    case 'rest':
+      if (!s.did.acts) throw new Error('You have had your action.');
+      p.coins += REST;
+      s.did.acts--;
+      s.did.any = true;
+      say(s, seat, `went scavenging and found ${REST} coins.`, { type: 'rest' });
+      break;
+    case 'end':
+      if (!s.did.any) throw new Error('Add a module or go scavenging first.');
+      s.did = newDid();
+      s.taken++;
+      s.turn = (s.turn + 1) % s.players.length;
+      if (s.taken === s.players.length) {
+        if (s.round === s.rounds) finish(s);
+        else startRound(s);
+      }
+      return s;
+    default:
+      throw new Error('That is not a move.');
+  }
+  checkContracts(s, seat);
+  return s;
+}
+
+function clean(id, a) {
+  const n = { x: a.x, y: a.y, r: a.r, f: a.f };
+  if (!Object.values(n).every(Number.isInteger) || n.r < 0 || n.r > 3 || n.f < 0 || n.f > 1) throw new Error('That is not a place.');
+  return { id, ...n, airtight: false };
+}
+
+/**
+ * What a move leads to, without copying the whole game: for the computer, which looks at
+ * hundreds of moves. test-engine.mjs checks it against apply().
+ */
+export function preview(state, seat, action) {
+  const p = state.players[seat];
+  const to = { rooms: p.rooms, info: null, coins: p.coins, free: p.free, sealing: p.sealing, paid: 0, slot: -1, ...state.did };
+  let place = null;
+  if (action.type === 'rest') { to.coins += REST; to.acts--; }
+  if (action.type === 'end') { to.acts = 0; to.tube = true; }
+  if (action.type === 'build') {
+    const m = state.market[action.slot];
+    const { total, tags } = price(state, action.slot);
+    to.coins -= total;
+    to.paid = tags - m.tags[seat];
+    to.acts--;
+    to.slot = action.slot;
+    place = { id: m.id, x: action.x, y: action.y, r: action.r, f: action.f, airtight: false };
+  }
+  if (action.type === 'tube') {
+    if (to.free) to.free--;
+    else { to.coins -= TUBE_COST; to.tube = true; }
+    place = { id: action.id, x: action.x, y: action.y, r: action.r, f: action.f, airtight: false };
+  }
+  if (place) to.rooms = [...p.rooms, place];
+  to.info = readStation(to.rooms);
+  if (place) {
+    to.rooms.forEach((r, i) => {
+      if (r.airtight || !to.info[i].airtight) return;
+      const { type, hatches } = piece(r.id);
+      to.sealing += sealPoints(to.rooms, to.info, i);
+      if (type === 'engine') to.coins += 2 * hatches.length;
+      if (type === 'tank') to.free++;
+      if (type === 'reactor') to.acts++;
+    });
+  }
+  return to;
+}
+
+function add(s, seat, place) {
+  const p = s.players[seat];
+  p.rooms.push(place);
+  const info = readStation(p.rooms);
+  p.rooms.forEach((r, i) => {
+    if (r.airtight || !info[i].airtight) return;
+    r.airtight = true;
+    const { type, hatches, name } = piece(r.id);
+    const n = sealPoints(p.rooms, info, i);
+    p.sealing += n;
+    let got = '';
+    if (type === 'quarters' || type === 'garden') got = `${n} ${n === 1 ? 'point' : 'points'}`;
+    if (type === 'engine') { p.coins += 2 * hatches.length; got = `${2 * hatches.length} coins`; }
+    if (type === 'tank') { p.free++; got = 'a free tube'; }
+    if (type === 'reactor') { s.did.acts++; got = 'one more action'; }
+    const event = { type: 'seal', id: r.id, room: i, kind: type, got };
+    if (got) say(s, seat, `made the ${name} airtight: ${got}.`, event);
+    else s.events.push({ seat, ...event });
+  });
+}
+
+function checkContracts(s, seat) {
+  const p = s.players[seat];
+  const info = readStation(p.rooms);
+  for (const c of s.contracts) {
+    if (c.by.includes(seat)) continue;
+    const [now, needed] = progress(c.id, p.rooms, info);
+    if (now < needed) continue;
+    const n = c.by.length ? LATER : FIRST;
+    c.by.push(seat);
+    p.contracts += n;
+    say(s, seat, `won “${CONTRACTS[c.id].name}”: ${n} points.`, { type: 'contract', id: c.id, n });
+  }
+}
+
+function finish(s) {
+  s.phase = 'end';
+  s.final = s.players.map((_, i) => score(s, i));
+  // The richest of the best wins. If that is a tie too, they share it.
+  const rank = (i) => s.final[i].total * 1000 + s.players[i].coins;
+  const best = Math.max(...s.players.map((_, i) => rank(i)));
+  s.winners = s.players.flatMap((_, i) => (rank(i) === best ? [i] : []));
+  if (s.winners.length > 1) say(s, null, `A tie between ${s.winners.map((i) => s.players[i].name).join(' and ')}, with ${s.final[s.winners[0]].total} points.`, { type: 'end' });
+  else say(s, s.winners[0], `wins with ${s.final[s.winners[0]].total} points.`, { type: 'end' });
+}
+
+/** The state as one seat may see it: nothing about modules to come, nor where others pin their tags. */
+export function view(state, seat) {
+  const s = structuredClone(state);
+  delete s.rng;
+  delete s.bags;
+  s.seat = seat;
+  if (s.phase === 'tag') s.players.forEach((p, i) => { if (i !== seat) p.tags = p.tags && []; });
+  return s;
+}

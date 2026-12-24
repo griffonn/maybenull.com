@@ -3,6 +3,8 @@ import { defineConfig, fontProviders } from 'astro/config';
 
 export default defineConfig({
   site: 'https://maybenull.com',
+  // The game had another name and theme for a while.
+  redirects: { '/folly/': '/airtight/' },
   // The design system's two typefaces (see DESIGN.md). Astro downloads them from
   // Fontsource at build time and serves them from this site: no request to a
   // font CDN from the reader's browser, plus metric-matched fallbacks.
