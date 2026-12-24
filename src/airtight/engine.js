@@ -3,7 +3,7 @@
 // that can be shown to the player.
 
 import { CONTRACTS, LOT, TYPE_IDS } from './data.js';
-import { HUB, TUBES, TUBE_COST, design, emptyBags, newDeck, piece } from './modules.js';
+import { HUB, TUBES, TUBE_COST, design, emptyBags, isCorner, newDeck, piece } from './modules.js';
 
 export const TAGS = [4, 2]; // what each player pins on the modules, every round
 export const STIPEND = 2;
@@ -92,12 +92,17 @@ export function turns(id) {
 function survey(rooms) {
   const at = new Map();
   const hatches = new Set();
+  const corners = new Set(); // cells of round rooms where they touch nothing
   rooms.forEach((p, i) => {
     const o = orient(p.id, p.r, p.f);
-    for (const [x, y] of o.cells) at.set(key(p.x + x, p.y + y), i);
+    const def = piece(p.id);
+    for (const [x, y] of o.cells) {
+      at.set(key(p.x + x, p.y + y), i);
+      if (isCorner(def, x, y)) corners.add(key(p.x + x, p.y + y));
+    }
     for (const [x, y, d] of o.hatches) hatches.add(key(p.x + x, p.y + y) * 4 + d);
   });
-  return { at, hatches };
+  return { at, hatches, corners };
 }
 
 /** Why this placement is illegal, or null if it is fine. */
@@ -155,7 +160,7 @@ export function readStation(rooms) {
     for (const [cx, cy] of o.cells) for (let d = 0; d < 4; d++) {
       const x = p.x + cx + DX[d];
       const y = p.y + cy + DY[d];
-      if (!inLot(x, y)) continue;
+      if (!inLot(x, y) || map.corners.has(key(p.x + cx, p.y + cy)) || map.corners.has(key(x, y))) continue;
       const other = map.at.get(key(x, y));
       if (other === undefined) beside.add(key(x, y));
       else if (other !== self) near.add(other);

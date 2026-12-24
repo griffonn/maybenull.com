@@ -143,7 +143,7 @@ import { GUIDE } from '../airtight/guide.js';
     <li>
       In Airtight, every module is designed at random when it comes up for sale. Its price and points are set so that no type,
       size or number of hatches is a better buy than another. Airtight Classic has a fixed set of 75, fifteen of each type,
-      and you see about half of them in a game. I balanced both by letting a network play itself, one network for each.
+      and you see about half of them in a game. A round room there touches others only in the middles of its sides, and nothing fits in the corners around it. I balanced both by letting a network play itself, one network for each.
     </li>
     <li>
       The rating works like the ones on chess sites (it is Glicko, a relative of Elo): it moves a lot at first and calms down after about ten games. The computers' ratings come from thousands of games between them, on a scale where my
@@ -221,8 +221,6 @@ import { GUIDE } from '../airtight/guide.js';
   .stars { fill: var(--sky-ink); }
   .hull { fill: var(--hull); stroke: var(--hull); stroke-width: 6; stroke-linejoin: round; }
   .hull.lit { fill: var(--lamp); stroke: var(--lamp); }
-  .corners { fill: var(--hull); }
-  .module.airtight .corners { fill: var(--lamp); }
   .neck { fill: var(--module-tube); }
   .module.quarters .neck { fill: var(--module-quarters); }
   .module.garden .neck { fill: var(--module-garden); }

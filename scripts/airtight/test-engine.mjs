@@ -67,6 +67,7 @@ for (const t of TYPE_IDS) {
   }
   for (const p of M.CLASSIC) {
     const has = (x, y) => p.cells.some((c) => c[0] === x && c[1] === y);
+    if (p.round) for (const [x, y, d] of p.hatches) assert.deepEqual([x, y], [1 + DX[d], 1 + DY[d]], `${p.id}: a hatch off the middle`);
     assert(p.value >= 1 && p.value <= 10 && p.cost >= 1 && p.cost <= 8, p.id);
     const inFront = p.hatches.map(([x, y, d]) => `${x + DX[d]},${y + DY[d]}`);
     assert(inFront.length > 0 && new Set(inFront).size === inFront.length, p.id);
@@ -113,11 +114,14 @@ assert.match(E.problem([hub], { id: bay, x: 11, y: 6, r: 0, f: 0 }), /outside th
   const at = (id, x, y, r = 0, f = 0) => ({ id, x, y, r, f });
   const count = (rooms, i) => E.readStation(rooms)[i].points + E.readStation(rooms)[i].blocked - card(rooms[i].id);
   const rose = 'garden.rose-court'; // +2 per tank anywhere
-  assert.equal(count([hub, at(rose, 7, 6)], 1), 0);
-  assert.equal(count([hub, at(rose, 7, 6), at('tank.kettle-room', 9, 7), at('tank.eel-tank', 0, 0)], 1), 4);
+  assert.equal(count([hub, at(rose, 7, 5)], 1), 0);
+  assert.equal(count([hub, at(rose, 7, 5), at('tank.kettle-room', 10, 6), at('tank.eel-tank', 0, 0)], 1), 4);
   const dome = 'garden.salad-dome'; // +2 per type touching it; tubes and the hub are no type
   assert.equal(count([hub, at(dome, 7, 5), at('cross', 8, 4)], 1), 0);
-  assert.equal(count([hub, at(dome, 7, 5), at('tank.kettle-room', 10, 6), at('tank.mop-cupboard', 10, 7), at('quarters.sock-exchange', 7, 8)], 1), 4);
+  assert.equal(count([hub, at(dome, 7, 5), at('tank.kettle-room', 10, 6), at('quarters.sock-exchange', 7, 8)], 1), 4);
+  // A round room touches only in the middles of its sides, and nothing can be built in its corners.
+  assert.equal(count([hub, at(dome, 7, 5), at('tank.mop-cupboard', 10, 7), at('quarters.post-room', 9, 8)], 1), 0);
+  assert.match(E.problem([hub, at(dome, 7, 5)], at('cross', 7, 5)), /already something/);
 }
 
 // ---------- tags, money, actions ----------

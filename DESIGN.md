@@ -112,7 +112,9 @@ image processing (padding a crop with black) are not design colors and stay in c
 drawings and text on them in `--fg`. Each type also has its own floor pattern and icon, and its name
 is written on every card, so the color is never needed to play. In Airtight Classic a painting takes the place
 of the floor, pattern and emblem, and the type's icon stands on its floor color next to the points. Rooms there are
-squares, rectangles, circles and corners only; a circle fills its square with `--hull` in the corners. `--sky`, `--sky-2` and `--sky-ink`
+squares, rectangles, circles and corners only; a circle is always 3 × 3 cells with
+its hatches in the middles of its sides, and the hull follows it, so space shows in the corners. Paintings are never
+mirrored or upside down, whichever way a room is turned. `--sky`, `--sky-2` and `--sky-ink`
 are space, its grid, and stars and open hatches: dark in both modes. `--hull` is the edge of a station
 against it, `--lamp` the same edge around airtight modules, `--cloth-1…4` what the crew wears.
 

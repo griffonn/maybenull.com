@@ -26,9 +26,12 @@ export const HUB = fixed('hub', 'Hub', 'hub', 'xx-xx', '00W10N11E01S', 0, 'Wipe 
 
 /**
  * The outlines in Airtight Classic. Only squares, rectangles, circles, and corners made of two
- * rectangles. A circle takes the whole square it stands in: the hull fills its corners.
+ * rectangles. A circle has its hatches in the middles of its sides and touches others only
+ * there. Nothing fits in the corners it leaves, so they belong to it too: see isCorner.
  */
-export const SHAPES = { R2: 'xx', R3: 'xxx', R6: 'xxx-xxx', S4: 'xx-xx', C4: 'xx-xx', C9: 'xxx-xxx-xxx', L3: 'xx-xo', L5: 'xxx-xoo-xoo' };
+export const SHAPES = { R2: 'xx', R3: 'xxx', R6: 'xxx-xxx', S4: 'xx-xx', C9: 'xxx-xxx-xxx', L3: 'xx-xo', L5: 'xxx-xoo-xoo' };
+/** Is this cell (0..2, 0..2) one of the four corners that a round room only just reaches into? */
+export const isCorner = (p, x, y) => p.round && x !== 1 && y !== 1;
 /**
  * Effects, as set.js writes them:
  *   '+2 tank'            2 points for every tank touching it (or minus, for a dislike)

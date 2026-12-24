@@ -16,13 +16,12 @@ CELL = 96  # pixels per cell
 # The shape in cells, the closest aspect the model paints, and how to use the room.
 SHAPES = {
     'R2': (2, 1, '16:9', 'Keep the subject away from the top and bottom edges.'),
-    'R3': (3, 1, '4:1', 'The subject is spread along the whole length.'),
+    'R3': (3, 1, '4:1', 'The first and last eighth of the length are bare floor and will be cut away.'),
     'R6': (3, 2, '3:2', ''),
     'S4': (2, 2, '1:1', ''),
-    'C4': (2, 2, '1:1', 'The room is round: the composition is one circle that touches all four edges.'),
     'C9': (3, 3, '1:1', 'The room is round: the composition is one circle that touches all four edges.'),
-    'L3': (2, 2, '1:1', 'Only the top half and the left half of the picture matter. The bottom right quarter is bare floor.'),
-    'L5': (3, 3, '1:1', 'The room is a corner: a band along the top and a band down the left, each a third of the picture wide. The rest is bare floor.'),
+    'L3': (2, 2, '1:1', 'The room is a corner, and any quarter of the picture may be cut away: spread the subject evenly over the whole picture, with nothing single in the middle.'),
+    'L5': (3, 3, '1:1', 'Only a band a third of the picture wide along two of the four edges will be seen, and it can be any two: repeat the subject all the way around along the four edges. The middle is bare floor.'),
 }
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
