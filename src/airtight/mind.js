@@ -1,5 +1,5 @@
 // The page's end of the computer player. The network is only downloaded once a computer
-// sits down. Until it is ready, or if this browser can't run it, the rules of thumb play.
+// sits down. If this browser can't run it, the rules of thumb play.
 
 import { botMove } from './bot.js';
 
@@ -19,8 +19,9 @@ function ask(message, limit) {
   });
 }
 
-export async function wakeMind() {
-  if (mind.state !== 'off') return;
+let loading;
+export function wakeMind() { return (loading ??= load()); }
+async function load() {
   become('loading');
   try {
     worker = new Worker(new URL('./mind-worker.js', import.meta.url), { type: 'module' });
@@ -41,13 +42,14 @@ export async function wakeMind() {
   }
 }
 
-/** The computer's next action. `view` is what its seat can see. */
-export async function computerMove(view, seat) {
+/** The computer's next action, and whether the network chose it. `view` is what its seat can see. */
+export async function computerMove(view, seat, sees = 1) {
+  await wakeMind();
   if (mind.state === 'ready') {
-    try { return await ask({ op: 'move', view, seat }, 8000); } catch (e) {
+    try { return { action: await ask({ op: 'move', view, seat, sees }, 8000), network: true }; } catch (e) {
       console.warn('Airtight plays by rules of thumb:', e.message);
       become('failed');
     }
   }
-  return botMove(view, seat);
+  return { action: botMove(view, seat), network: false };
 }

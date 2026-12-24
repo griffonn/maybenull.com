@@ -3,11 +3,11 @@
   python3 scripts/airtight/paint.py garden-1 "what is in the picture" [--aspect 3:2] [--out folder]
   python3 scripts/airtight/paint.py --spent
 
-The cloud session's network proxy adds the API key, so this script never sees it. The key has to be saved
-for generativelanguage.googleapis.com under the header x-goog-api-key, with no prefix. Every request is
+The API key comes from the environment variable GAI_API_KEY and is never printed. In a cloud session, don't also
+save it as a network secret with the header Authorization: Google refuses a request that carries both. Every request is
 written to paint-ledger.jsonl before it is sent. Commit that file: it is what keeps the cap honest.
 """
-import argparse, base64, fcntl, json, sys, time, urllib.error, urllib.request
+import argparse, base64, fcntl, json, os, sys, time, urllib.error, urllib.request
 from pathlib import Path
 
 MODEL = 'gemini-nano-banana-3'
@@ -35,16 +35,17 @@ def book(name, usd, note=''):
 
 
 def paint(name, prompt, aspect='1:1'):
+    key = os.environ.get('GAI_API_KEY') or sys.exit('GAI_API_KEY is not set.')
     body = json.dumps({'contents': [{'parts': [{'text': f'{prompt}\n\n{STYLE}'}]}],
                        'generationConfig': {'responseModalities': ['IMAGE'],
                                             'imageConfig': {'aspectRatio': aspect, 'imageSize': '1K'}}}).encode()
     for attempt in range(3):
         book(name, EACH)
         try:
-            request = urllib.request.Request(URL, body, {'Content-Type': 'application/json'})
+            request = urllib.request.Request(URL, body, {'Content-Type': 'application/json', 'x-goog-api-key': key})
             reply = json.load(urllib.request.urlopen(request, timeout=140))
         except urllib.error.HTTPError as e:
-            text = ' '.join(e.read().decode(errors='replace').split())[:300]
+            text = ' '.join(e.read().decode(errors='replace').split()).replace(key, '[key]')[:300]
             if e.code in (400, 401, 403, 404, 429):
                 book(name, -EACH, f'HTTP {e.code}, not painted')
             if e.code in (429, 500, 503) and attempt < 2:

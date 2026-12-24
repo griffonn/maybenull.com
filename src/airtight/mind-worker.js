@@ -1,7 +1,7 @@
 // The computer player's network, on LiteRT.js (plain Wasm, no GPU needed), away from the
 // page so the crew keeps walking while it thinks.
 //
-// Messages in:  {id, op: 'load', wasmDir, model}   {id, op: 'move', view, seat}
+// Messages in:  {id, op: 'load', wasmDir, model}   {id, op: 'move', view, seat, sees}
 // Messages out: {id, result} or {id, error}
 
 import * as lrt from '@litertjs/core';
@@ -39,7 +39,7 @@ async function judge(batch, count) {
 
 self.onmessage = async ({ data }) => {
   try {
-    const result = data.op === 'load' ? await load(data) : data.op === 'judge' ? await judge(data.batch, data.count) : await thinkMove(data.view, data.seat, judge);
+    const result = data.op === 'load' ? await load(data) : data.op === 'judge' ? await judge(data.batch, data.count) : await thinkMove(data.view, data.seat, judge, { sees: data.sees });
     self.postMessage({ id: data.id, result });
   } catch (e) {
     self.postMessage({ id: data.id, error: String(e?.message ?? e) });

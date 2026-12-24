@@ -85,9 +85,14 @@ export const CONTRACTS = {
 };
 
 /** Computer opponents. They all play the same way; they do not all lose the same way. */
+/**
+ * The computer players, from easy to hard. They share one network; `sees` is the share of its options each
+ * one notices in a turn. The ratings are measured: scripts/airtight/ladder.mjs.
+ */
 export const RIVALS = [
-  { name: 'Captain Umber', build: ['Load-bearing? Nothing is, up here.', 'I measured once. Oxygen is short.', 'The manual was upside down. So was I.'], pay: ['Robbery! Which I respect.'], rest: ['I am not idle. I am in orbit.'], seal: ['Snug as a bug in a hull.'] },
-  { name: 'Dame Ivy Sprocket', build: ['Mine has ONE more window than yours. Count them.', 'Note the elegance. Note it louder.', 'I drew this in a dream, and in biro.'], pay: ['Bill it to my late husband. He is only running late.'], rest: ['Tea. Then triumph.'], seal: ['Every hatch leads to me.'] },
-  { name: 'Mr. Pemble', build: ['Sorry. Is this in the way? Sorry.', 'I have put a module there. If that is all right.', 'It wobbles, but politely.'], pay: ['Oh. That much? No, no, it is fine.'], rest: ['I will just float here, if nobody minds.'], seal: ['It holds air! I did not expect that.'] },
-  { name: 'Contessa Grout', build: ['Darling, tubes are for people without ideas.', 'More is more. This is more.', 'Do not touch it. It is wet. It will always be wet.'], pay: ['Money is only ballast.'], rest: ['I am between masterpieces.'], seal: ['Finished! Never look at it again.'] },
+  { name: 'Mr. Pemble', sees: 0.053, rating: 500, build: ['Sorry. Is this in the way? Sorry.', 'I have put a module there. If that is all right.', 'It wobbles, but politely.'], pay: ['Oh. That much? No, no, it is fine.'], rest: ['I will just float here, if nobody minds.'], seal: ['It holds air! I did not expect that.'] },
+  { name: 'Captain Umber', sees: 0.11, rating: 800, build: ['Load-bearing? Nothing is, up here.', 'I measured once. Oxygen is short.', 'The manual was upside down. So was I.'], pay: ['Robbery! Which I respect.'], rest: ['I am not idle. I am in orbit.'], seal: ['Snug as a bug in a hull.'] },
+  { name: 'Dame Ivy Sprocket', sees: 0.19, rating: 1000, build: ['Mine has ONE more window than yours. Count them.', 'Note the elegance. Note it louder.', 'I drew this in a dream, and in biro.'], pay: ['Bill it to my late husband. He is only running late.'], rest: ['Tea. Then triumph.'], seal: ['Every hatch leads to me.'] },
+  { name: 'Contessa Grout', sees: 0.36, rating: 1200, build: ['Darling, tubes are for people without ideas.', 'More is more. This is more.', 'Do not touch it. It is wet. It will always be wet.'], pay: ['Money is only ballast.'], rest: ['I am between masterpieces.'], seal: ['Finished! Never look at it again.'] },
+  { name: 'Professor Nought', sees: 1, rating: 1400, build: ['As predicted.', 'There were 49 options. I was thorough.', 'You may take notes.'], pay: ['A rounding error.'], rest: ['Even I need spare parts.'], seal: ['Airtight. As is my argument.'] },
 ];
