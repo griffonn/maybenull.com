@@ -71,6 +71,15 @@
   --sky-2: #2a3556;         /* the grid on it */
   --sky-ink: #e6eaf5;       /* stars */
 
+  /* ---------- Color: players in /airtight/ (always with the player's letter) ---------- */
+  --seat-1: #2a64b0;        /* blue */
+  --seat-2: #a8326e;        /* berry */
+  --seat-3: #7a5c00;        /* ochre */
+  --seat-4: #07493f;        /* dark teal */
+  --on-seat: #ffffff;       /* text on them */
+  --coin: #ffd24a;          /* money */
+  --on-coin: #1c1c1a;
+
   /* ---------- Color: over photos and 3D views (same in both modes: the image is the background) ---------- */
   --on-photo: #fb923c;        /* the main face box, landmarks, wireframe: bright ember */
   --on-photo-quiet: #ffffffcc; /* other face boxes */
@@ -200,6 +209,14 @@
     --sky: #0c1020;
     --sky-2: #1a2138;
     --sky-ink: #c3c9da;
+
+    --seat-1: #7cb0ec;
+    --seat-2: #ee7fb4;
+    --seat-3: #e0bd4f;
+    --seat-4: #a5ecdc;
+    --on-seat: #141413;
+    --coin: #e0a92a;
+    --on-coin: #141413;
 
     --astro-code-token-comment: #7d7b75;
     --astro-code-token-keyword: #fb923c;

@@ -9,7 +9,7 @@
 //
 // Computers play by rules of thumb. With MIND=mind.json (from train.sh) at `new`, they use that network.
 import { existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, writeFileSync } from 'node:fs';
-import { CONTRACTS, LOT, TYPES } from '../../src/airtight/data.js';
+import { CONTRACTS, TYPES } from '../../src/airtight/data.js';
 import * as E from '../../src/airtight/engine.js';
 import { TUBES, piece } from '../../src/airtight/modules.js';
 import { botMove, thinkMove } from '../../src/airtight/bot.js';
@@ -45,10 +45,12 @@ function draw(id, r = 0, f = 0) {
 function station(s, seat) {
   const { rooms } = s.players[seat];
   const info = E.readStation(rooms);
-  const g = Array.from({ length: LOT }, () => Array(LOT).fill('.'));
-  rooms.forEach((p, i) => E.orient(p.id, p.r, p.f).cells.forEach(([x, y]) => { g[p.y + y][p.x + x] = String.fromCharCode(97 + i); }));
-  console.log('   ' + [...Array(LOT).keys()].map((x) => String(x).padStart(2)).join(''));
-  g.forEach((l, y) => console.log(String(y).padStart(2), l.map((ch) => ' ' + ch).join('')));
+  const b = E.bounds(rooms);
+  const [x0, y0] = [b.x0 - 4, b.y0 - 4]; // some space around it
+  const g = Array.from({ length: b.y1 - y0 + 5 }, () => Array(b.x1 - x0 + 5).fill('.'));
+  rooms.forEach((p, i) => E.orient(p.id, p.r, p.f).cells.forEach(([x, y]) => { g[p.y + y - y0][p.x + x - x0] = String.fromCharCode(97 + i); }));
+  console.log('   ' + g[0].map((_, x) => String(x + x0).padStart(3)).join(''));
+  g.forEach((l, y) => console.log(String(y + y0).padStart(3), l.map((ch) => '  ' + ch).join('')));
   info.forEach((r, i) => console.log(` ${String.fromCharCode(97 + i)} ${piece(rooms[i].id).name} (${piece(rooms[i].id).type}) ${r.points} pts${r.airtight ? ', airtight' : ''}; hatches ${r.hatches.map((d) => `${d.x},${d.y}${'NESW'[d.d]}:${d.state}`).join(' ')}`));
 }
 

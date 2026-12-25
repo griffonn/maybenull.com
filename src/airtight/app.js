@@ -3,16 +3,18 @@
 // One browser, the host, holds the whole game (state). Everyone else, bots included,
 // gets view(state, seat) and sends actions back. A local game is a host without guests.
 
-import { CONTRACTS, LOT, RIVALS, TYPES, TYPE_IDS } from './data.js';
+import { CONTRACTS, RIVALS, TYPES, TYPE_IDS } from './data.js';
 import * as E from './engine.js';
 import { TUBES, TUBE_COST, piece } from './modules.js';
 import { botMove } from './bot.js';
 import { computerMove, mind, wakeMind } from './mind.js';
-import { SKY, U, VIEW, drawable, hullArt, planArt, stationArt, typeIcon } from './art.js';
+import { U, drawable, flagArt, hullArt, outlineOf, planArt, stationArt, typeIcon } from './art.js';
+import { Camera } from './camera.js';
 import { START, closest, expected, fromCode, newRating, rate, readRating, results, settling, toCode } from './rating.js';
 import { SHOUTS, prizes, report, stationName } from './flavour.js';
 import { Line, randomId } from './net.js';
 import { Crew } from './crew.js';
+import { animate, calm, coins, deal, fall, flyIn, flyTo, lift, pop, rectOf, rise, roll, slide, still, within } from './motion.js';
 import { play, setSound, soundOn } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
@@ -24,7 +26,6 @@ const store = {
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 const hash = new URLSearchParams(location.hash.slice(1));
 const invited = hash.get('join');
@@ -41,7 +42,10 @@ let viewer = null; // the seat looking at it
 let away = [];
 let net = { relays: 0, direct: [] };
 const seen = new Map(); // guest → { at, n }
-const ui = { shown: 0, tags: [], placing: null, room: null, curtain: null, info: null, busy: false };
+const NO_TAGS = E.TAGS.map(() => null);
+// tags: the module each of your tags is on. peek: { slot, stay }, a module shown on its best spot. held: someone chose
+// which station to look at, so it stays. scene: what the next render has to act out.
+const ui = { shown: 0, tags: NO_TAGS, placing: null, peek: null, room: null, curtain: null, info: null, busy: false, held: false, scene: null, flight: null };
 
 const people = () => table.seats.filter((s) => s.kind !== 'bot').length;
 const here = () => table.seats.flatMap((s, i) => (s.kind === 'here' ? [i] : []));
@@ -54,7 +58,7 @@ function start() {
   $('rating-change').textContent = '';
   table.state = E.newGame({ seats: table.seats.map((s) => ({ name: s.name, bot: s.kind === 'bot' })), seed: crypto.getRandomValues(new Int32Array(1))[0], mode: table.mode });
   viewer = here()[0];
-  Object.assign(ui, { shown: viewer, tags: [], placing: null, room: null, curtain: here().length > 1 ? viewer : null, info: null });
+  Object.assign(ui, { shown: viewer, tags: NO_TAGS, placing: null, peek: null, held: false, room: null, curtain: here().length > 1 ? viewer : null, info: null });
   publish();
 }
 
@@ -90,7 +94,9 @@ async function bots() {
   thinking = true;
   wakeMind(table.state.mode);
   const { v } = table.state;
-  const pause = table.state.phase !== 'build' ? 300 : table.state.did.any ? 900 : 1300;
+  // Long enough to see what happened: the tags flying up, the last module landing.
+  const just = (type) => table.state.events.some((e) => e.type === type);
+  const pause = table.state.phase !== 'build' ? 300 : just('reveal') ? (still() ? 1300 : 2600) : table.state.did.any ? (still() ? 900 : 1500) : 1200;
   const [answer] = await Promise.all([
     computerMove(E.view(table.state, seat), seat, rivalAt(seat)?.sees).catch(() => null),
     new Promise((r) => { setTimeout(r, pause); }),
@@ -445,62 +451,190 @@ async function copy(text, button) {
 // ---------- the table on screen ----------
 
 let crew;
+let camera;
 let quietUntil = 0;
 
-/** A new view of the game: play what happened, then draw it. */
+/** A new view of the game: draw it, and act out what happened. */
 function show(next) {
   const before = game;
   const fresh = !before || next.v !== before.v;
   game = next;
-  if (!before || before.phase !== game.phase || before.round !== game.round) { ui.tags = []; ui.placing = null; }
+  if (!before || before.phase !== game.phase || before.round !== game.round) Object.assign(ui, { tags: NO_TAGS, placing: null, peek: null });
+  if (fresh) ui.peek = null;
   $('setup').hidden = true;
   $('table').hidden = false;
   crew ??= new Crew($('people'));
+  camera ??= new Camera($('board'), $('grid'), $('sky'));
 
   // Several people on this device: hide everything until the right one holds it.
   if (table.host && here().length > 1 && game.phase !== 'end') {
     const next1 = here().find((i) => E.mustAct(table.state, i));
     if (next1 !== undefined && next1 !== viewer) {
       viewer = next1;
-      ui.curtain = next1;
-      ui.placing = null;
-      ui.tags = [];
+      Object.assign(ui, { curtain: next1, placing: null, peek: null, tags: NO_TAGS, held: false });
       game = E.view(table.state, viewer);
     }
   }
 
   const events = fresh ? game.events : [];
+  const has = (type) => events.find((e) => e.type === type);
   const actor = events.find((e) => e.seat !== null)?.seat;
   const mine = E.mustAct(game, viewer);
   if (mine && (!before || !E.mustAct(before, viewer) || before.seat !== viewer)) {
+    ui.held = false;
     if (game.phase === 'build') { play('yours'); ui.info = null; }
-    // Leave a rival's station on show for a moment before coming home.
-    if (actor === undefined || actor === viewer) ui.shown = viewer;
-    else setTimeout(() => { if (E.mustAct(game, viewer)) { ui.shown = viewer; render(); } }, 1200);
   }
-  if (actor !== undefined && !ui.placing) { ui.shown = actor; ui.room = null; }
-  if (game.phase === 'end' && before?.phase !== 'end') ui.shown = game.winners[0];
+
+  if (has('reveal')) ui.held = false;
+
+  // Whose station to look at: the one being worked on, unless you chose another. Let the tags land first.
+  if (!before) ui.shown = viewer;
+  if (game.phase === 'end') { if (before?.phase !== 'end') ui.shown = game.winners[0]; }
+  else if (actor !== undefined) follow(actor);
+  else if (game.phase === 'build') follow(game.turn, has('reveal') && !still() ? 1500 : 0);
+  else if (has('round')) follow(viewer, before && !still() ? 500 : 0);
+
+  // A module that someone else buys flies from the shelf to their station, and is only there once it lands.
+  const built = has('build');
+  const landing = built && before && built.seat !== viewer && ui.shown === built.seat && !still() ? 720 : 0;
+  ui.flight = landing ? { v: game.v, seat: built.seat, until: performance.now() + landing } : null;
+  ui.scene = before && fresh && !still() ? { before, events, landing } : null;
+  const { scene } = ui;
+  const shelf = scene && readShelf();
   render();
+  if (scene) act1(scene, shelf);
   if (!before) $('table').scrollIntoView({ block: 'start' });
-  events.forEach((e, i) => setTimeout(() => happen(e), i * 420));
+  events.forEach((e, i) => setTimeout(() => happen(e), landing + i * 420));
 
   // Nothing left to decide this turn: end it.
   if (mine && viewer !== null && ui.curtain === null && game.phase === 'build' && game.did.any && !game.did.acts && !canTube()) {
     const v = game.v;
-    setTimeout(() => { if (game.v === v && !ui.busy) move({ type: 'end' }); }, 1500);
+    setTimeout(() => { if (game.v === v && !ui.busy) move({ type: 'end' }); }, 1700);
   }
 }
 
+let following;
+/** Turns to a station, now or in a moment. */
+function follow(seat, delay = 0) {
+  clearTimeout(following);
+  const go = () => {
+    if (ui.placing || ui.held || ui.shown === seat) return;
+    Object.assign(ui, { shown: seat, room: null, peek: null });
+    return true;
+  };
+  if (!delay) { go(); return; }
+  following = setTimeout(() => { if (game && game.phase !== 'end' && go()) render(); }, delay);
+}
+
+// ---------- acting out what happened ----------
+
+const chip = (seat, part = '.badge') => document.querySelector(`.player[data-seat="${seat}"] ${part}`);
+/** Where every card, picture and tag is before the next render moves them. */
+function readShelf() {
+  const out = new Map();
+  for (const [id, c] of cards) {
+    if (within(c.li, $('market'))) out.set(id, { card: c.button.cloneNode(true), rect: rectOf(c.button), pic: rectOf(c.pic), pins: [...c.pins.children].map((el) => ({ seat: Number(el.dataset.by), el: el.cloneNode(true), rect: rectOf(el) })) });
+  }
+  return out;
+}
+
+/** Points without coins, as they are in a view. */
+const pointsOf = (g, seat) => { const s = E.score(g, seat); return s.total - s.coins; };
+
+function act1({ before, events, landing }, shelf) {
+  // Every number at the top counts to its new value. What someone is paid counts when it arrives.
+  const built = events.find((e) => e.type === 'build');
+  const wait = game.players.map((_, i) => (built?.paid.some((p) => p.to === i) ? 700 : events.some((e) => e.type === 'rest' && e.seat === i) ? 760 : 0));
+  game.players.forEach((p, i) => {
+    const old = before.players[i];
+    if (!old) return;
+    const [a, b] = [E.score(before, i).total, (game.phase === 'end' ? game.final[i] : E.score(game, i)).total];
+    roll(chip(i, '.pts'), a, b, { delay: landing + wait[i] });
+    if (a !== b) pop(chip(i, '.pts'), landing + wait[i]);
+    roll(chip(i, '.purse b'), old.coins, p.coins, { delay: wait[i] });
+    const got = p.coins - old.coins;
+    if (got) rise(got > 0 ? `+${got}` : `−${-got}`, rectOf(chip(i, '.purse')), { delay: wait[i], cls: got > 0 ? 'gold' : '', down: got < 0 });
+  });
+
+  if (built && E.isModule(built.id)) {
+    const was = shelf.get(built.id);
+    if (was) {
+      for (const pin of was.pins) if (built.paid.some((p) => p.to === pin.seat)) flyTo(pin.el, pin.rect, chip(pin.seat, '.purse'), { delay: 80, ms: 640 });
+      if (landing) {
+        haul(was.pic, built.id);
+        was.card.querySelector('.plan-pic').style.visibility = 'hidden';
+      }
+      was.card.querySelector('.pins').style.visibility = 'hidden';
+      const copy = lift(was.card, was.rect);
+      animate(copy, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.92)' }], { duration: 260, fill: 'both' });
+      setTimeout(() => copy.remove(), 260);
+    }
+  }
+  if (built) {
+    const more = pointsOf(game, built.seat) - pointsOf(before, built.seat);
+    setTimeout(() => { if (ui.shown === built.seat) { land(); if (more) rise(`${more > 0 ? '+' : '−'}${Math.abs(more)}`, roomRect(game.players[built.seat].rooms.at(-1)), { cls: 'score', ms: 1700 }); } }, landing);
+  }
+  const rest = events.find((e) => e.type === 'rest');
+  if (rest) coins(ui.shown === rest.seat ? rectOf($('stage')) : rectOf(chip(rest.seat)), chip(rest.seat, '.purse'), E.REST);
+}
+
+/** Where a placed piece will be in the window once the camera stands still. */
+function roomRect(p) {
+  const box = rectOf($('space'));
+  const o = E.orient(p.id, p.r, p.f);
+  const [x, y] = camera.share(p.x, p.y);
+  const k = camera.scale(box);
+  return new DOMRect(box.left + x * box.width, box.top + y * box.height, o.w * k, o.h * k);
+}
+/** A module on its way from the shelf to the newest place on the station on show. */
+function haul(from, id) {
+  const p = game.players[ui.shown].rooms.at(-1);
+  const to = roomRect(p);
+  const o = E.orient(id, p.r, p.f);
+  const pad = 9;
+  const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  el.setAttribute('viewBox', `${-pad} ${-pad} ${o.w * U + 2 * pad} ${o.h * U + 2 * pad}`);
+  el.innerHTML = stationArt([{ id, x: 0, y: 0, r: p.r, f: p.f }]);
+  const k = to.width / (o.w * U);
+  const copy = lift(el, new DOMRect(to.left - pad * k, to.top - pad * k, to.width + 2 * pad * k, to.height + 2 * pad * k));
+  copy.classList.add('haul');
+  const [dx, dy] = [from.left + from.width / 2 - to.left - to.width / 2, from.top + from.height / 2 - to.top - to.height / 2];
+  const small = Math.min(1, from.width / (to.width + 2 * pad * k), from.height / (to.height + 2 * pad * k));
+  animate(copy, [
+    { transform: `translate(${dx}px, ${dy}px) scale(${small})`, easing: 'cubic-bezier(.3,0,.3,1)' },
+    { transform: 'translate(0, -14px) scale(1.12)', offset: 0.78, easing: 'cubic-bezier(.6,0,.9,.4)' },
+    { transform: 'none' },
+  ], { duration: 720, fill: 'both' });
+  setTimeout(() => copy.remove(), 740);
+}
+/** The module is there: draw it, and let the station feel it. */
+function land() {
+  ui.flight = null;
+  renderBoard();
+  const g = $('station');
+  g.classList.remove('thud');
+  void g.getBoundingClientRect();
+  g.classList.add('thud');
+}
+/** Light runs around a module that has become airtight. */
+function shine(room) {
+  const p = game.players[ui.shown].rooms[room];
+  if (!p || still()) return;
+  const el = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  el.setAttribute('class', 'pulse');
+  el.setAttribute('d', outlineOf(p));
+  $('pulses').append(el);
+  setTimeout(() => el.remove(), 1200);
+}
+
 function happen(e) {
+  if (!game) return;
   const who = e.seat === null ? null : game.players[e.seat];
   const rival = who?.bot && RIVALS.find((r) => r.name === who.name);
-  if (e.type === 'round' && game.round > 1) banner(`Round ${game.round}${game.round === game.rounds ? ', the last' : ''}`);
-  if (e.type === 'reveal') { play('coin'); banner('Price tags up!'); }
+  if (e.type === 'round' && game.round > 1) banner(`Round ${game.round}${game.round === game.rounds ? ', the last' : ''}`, 'big');
+  if (e.type === 'reveal') { play('coin'); banner('Price tags up!', 'big'); }
   if (e.type === 'build') {
     play('build');
-    $('board').classList.remove('thud');
-    void $('board').getBoundingClientRect();
-    $('board').classList.add('thud');
     if (e.seat === viewer) { ui.info = { text: piece(e.id).line, kind: 'line' }; renderInfo(); }
     const toMe = e.paid.find((p) => p.to === viewer);
     if (toMe) { setTimeout(() => play('coin'), 300); banner(`${who.name} pays you ${plural(toMe.n, 'coin')}`); }
@@ -509,17 +643,17 @@ function happen(e) {
   if (e.type === 'rest' && rival) banter(who.name, pick(rival.rest));
   if (e.type === 'seal') {
     play(e.kind);
-    if (ui.shown === e.seat) burst(e.room, e.kind);
+    if (ui.shown === e.seat) { burst(e.room, e.kind); shine(e.room); }
     if (e.got) banner(`${piece(e.id).name} airtight: ${e.got}`);
     if (rival && Math.random() < 0.5) banter(who.name, pick(rival.seal));
   }
   if (e.type === 'contract') { play('prize'); banner(`${e.seat === viewer ? 'You win' : `${who.name} wins`} “${CONTRACTS[e.id].name}”: ${plural(e.n, 'point')}`); if (ui.shown === e.seat) burst(0, 'hub'); }
-  if (e.type === 'end') { play('win'); for (let i = 0; i < 6; i++) setTimeout(() => burst(Math.floor(Math.random() * game.players[ui.shown].rooms.length), pick(TYPE_IDS)), i * 260); }
+  if (e.type === 'end') { play('win'); for (let i = 0; i < 6; i++) setTimeout(() => { if (game) burst(Math.floor(Math.random() * game.players[ui.shown].rooms.length), pick(TYPE_IDS)); }, i * 260); }
 }
 
-function banner(text) {
+function banner(text, cls = '') {
   const el = document.createElement('div');
-  el.className = 'banner';
+  el.className = `banner ${cls}`;
   el.textContent = text;
   $('banners').append(el);
   while ($('banners').children.length > 3) $('banners').firstChild.remove();
@@ -535,17 +669,18 @@ function banter(name, text) {
 }
 /** Confetti that suits the module. */
 function burst(room, type) {
-  if (calm.matches) return;
+  if (still()) return;
   const p = game.players[ui.shown].rooms[room];
   if (!p) return;
   const o = E.orient(p.id, p.r, p.f);
+  const [x, y] = camera.share(p.x + o.w / 2, p.y + o.h / 2);
   const bits = { quarters: 'z', garden: '✿', tank: '●', engine: '✱', reactor: '▲', tube: '·', hub: '★' }[type];
   for (let i = 0; i < (type === 'tube' ? 5 : 16); i++) {
     const el = document.createElement('span');
     el.className = `bit ${type}`;
     el.textContent = bits;
-    el.style.left = `${(((p.x + o.w / 2) * U - VIEW[0]) / VIEW[2]) * 100}%`;
-    el.style.top = `${(((p.y + o.h / 2) * U - VIEW[1]) / VIEW[3]) * 100}%`;
+    el.style.left = `${x * 100}%`;
+    el.style.top = `${y * 100}%`;
     $('stage').append(el);
     const a = Math.random() * Math.PI * 2;
     const d = 30 + Math.random() * 80;
@@ -575,6 +710,7 @@ const canTube = () => {
 function render() {
   if (!game) return;
   if (ui.placing && !mustI()) ui.placing = null;
+  if (ui.peek && !game.market[ui.peek.slot]) ui.peek = null;
   renderTop();
   renderBoard();
   renderInfo();
@@ -585,32 +721,132 @@ function render() {
   renderNet();
 }
 
+/** Whose something is: a colour and a letter, the same everywhere on the table. */
+const seatStyle = (i) => `--seat: var(--seat-${i + 1})`;
+const letter = (i) => esc(game.players[i].name.trim().split(/\s+/).at(-1)[0]?.toUpperCase() ?? '?');
+const badge = (i) => `<span class="badge" style="${seatStyle(i)}" aria-hidden="true">${letter(i)}</span>`;
+/** A price tag of one player. Without a player it is just the number. */
+const pinHtml = (n, i, said = '') => `<span class="pin" data-by="${i}" data-n="${n}" style="${seatStyle(i)}"${said ? ` title="${said}"` : ''}><b>${n}</b><i>${letter(i)}</i></span>`;
+const isMe = (i) => i === viewer && here().length < 2;
+
 function renderTop() {
-  fill($('round'), `<b>${game.phase === 'end' ? 'the end' : `round ${game.round}/${game.rounds}`}</b>${game.phase === 'end' ? '' : ` · in demand: ${game.demand.map((t) => TYPES[t].name.toLowerCase()).join(', ')}`}`);
+  const over = game.phase === 'end';
+  fill($('round'), `<b>${over ? 'the end' : `round ${game.round}/${game.rounds}`}</b> <span class="pips" aria-hidden="true">${Array.from({ length: game.rounds }, (_, i) => `<i class="${over || i + 1 < game.round ? 'done' : i + 1 === game.round ? 'now' : ''}"></i>`).join('')}</span>${over ? '' : ` in demand: ${game.demand.map((t) => TYPES[t].name.toLowerCase()).join(', ')}`}`);
+  const n = game.players.length;
   fill($('players'), game.players.map((p, i) => {
-    const sc = game.phase === 'end' ? game.final[i] : E.score(game, i);
-    const doing = game.phase === 'end' ? (game.winners.includes(i) ? 'winner' : '')
-      : away.includes(i) ? 'away' : game.phase === 'tag' ? `${p.tags ? 'ready' : 'tagging'} · ${['1st', '2nd', '3rd', '4th'][(i - game.first + game.players.length) % game.players.length]}` : game.turn === i ? 'building' : '';
-    return `<button data-key="p${i}" data-seat="${i}" aria-pressed="${ui.shown === i}" class="player ${doing === 'building' || doing === 'winner' ? 'active' : ''}">
-      <span class="who">${esc(p.name)}</span><span class="nums"><b>${sc.total}</b> pts · ${p.coins} c</span><span class="doing">${doing || ' '}</span></button>`;
+    const sc = over ? game.final[i] : E.score(game, i);
+    const doing = over ? (game.winners.includes(i) ? 'winner' : '')
+      : away.includes(i) ? 'away' : game.phase === 'tag' ? `${['1st', '2nd', '3rd', '4th'][(i - game.first + n) % n]}${p.tags ? ' ✓' : ''}<span class="more">${p.tags ? ' ready' : ' · tagging'}</span>` : game.turn === i ? 'building' : (i - game.first + n) % n === game.taken + 1 ? 'next' : '';
+    return `<button data-key="p${i}" data-seat="${i}" aria-pressed="${ui.shown === i}" class="player ${doing === 'building' || doing === 'winner' ? 'active' : ''}" style="${seatStyle(i)}">
+      <span class="who">${badge(i)}<span class="name">${esc(p.name)}</span></span><span class="nums"><span><b class="pts">${sc.total}</b> pts</span> <span class="purse"><span class="coin" aria-hidden="true"></span><b>${p.coins}</b><span class="visually-hidden"> coins</span></span></span><span class="doing">${doing || '&nbsp;'}</span></button>`;
   }).join(''));
+  const roster = $('roster');
+  roster.style.setProperty('--n', n);
+  roster.classList.toggle('full', n === 4);
+  roster.style.setProperty('--turn', game.turn);
+  roster.classList.toggle('building', game.phase === 'build');
 }
 
+let onBoard = null; // whose station is drawn
+/** Fly on to another station: they lie next to each other in the order of the table. */
+function travel(to) {
+  const from = onBoard;
+  onBoard = to;
+  if (from === null || from === to || still()) return false;
+  const way = to > from ? 1 : -1;
+  for (const old of $('space').querySelectorAll('.leaving')) old.remove();
+  const gone = $('board').cloneNode(true);
+  for (const el of [gone, ...gone.querySelectorAll('[id]')]) el.removeAttribute('id');
+  gone.setAttribute('class', 'leaving');
+  gone.setAttribute('aria-hidden', 'true');
+  $('board').before(gone);
+  const options = { duration: 620, easing: 'cubic-bezier(.65,0,.2,1)', fill: 'both' };
+  animate(gone, [{ transform: 'none' }, { transform: `translateX(${-100 * way}%)` }], options);
+  setTimeout(() => gone.remove(), options.duration);
+  $('board').animate([{ transform: `translateX(${100 * way}%)` }, { transform: 'none' }], { ...options, fill: 'none' });
+  animate($('plate'), [{ transform: `translateX(${28 * way}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 360, delay: 260, fill: 'backwards' });
+  return true;
+}
+
+/** What each module for sale would add to a station now, on its best spot: { slot, spots, best }. */
+let worthOf = { v: null, by: new Map() };
+function worth(seat) {
+  if (worthOf.v !== game.v || worthOf.game !== game) worthOf = { v: game.v, game, by: new Map() };
+  if (!worthOf.by.has(seat)) worthOf.by.set(seat, game.market.map((_, slot) => E.spots(game, seat, slot)));
+  return worthOf.by.get(seat);
+}
+
+/** Cells that a set of placed pieces takes up, with some space around it. */
+function around(rooms, space) {
+  const b = E.bounds(rooms);
+  return { x0: b.x0 - space, y0: b.y0 - space, x1: b.x1 + 1 + space, y1: b.y1 + 1 + space };
+}
+const both = (a, b) => ({ x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) });
+
 function renderBoard() {
-  const p = game.players[ui.shown];
-  const info = E.readStation(p.rooms);
-  const rooms = drawable(p.rooms, info, E.isModule);
+  const seat = ui.shown;
+  const p = game.players[seat];
+  const jump = travel(seat);
+  const flying = ui.flight && ui.flight.v === game.v && ui.flight.seat === seat && performance.now() < ui.flight.until - 20;
+  const standing = flying ? p.rooms.slice(0, -1) : p.rooms;
+  const info = E.readStation(standing);
+  const rooms = drawable(standing, info, E.isModule);
   if (rooms[ui.room]) rooms[ui.room].cls = 'chosen';
-  fill($('station'), SKY + hullArt(p.rooms, info) + stationArt(rooms));
-  $('board').setAttribute('aria-label', `${p.name}'s station: ${p.rooms.map((r, i) => `${piece(r.id).name}, ${plural(info[i].points, 'point')}${info[i].airtight ? ', airtight' : ''}`).join('; ')}`);
-  crew.setStation(`${ui.shown}`, p.rooms, info);
-  const g = ui.placing;
-  $('stage').classList.toggle('placing', !!g);
-  $('ghost').setAttribute('class', `ghost ${g?.bad ? 'bad' : ''}`);
-  fill($('ghost'), g ? stationArt([{ ...g, cls: g.bad ? 'bad' : 'good', hatches: g.bad ? undefined : E.readStation([...game.players[viewer].rooms, g]).at(-1).hatches }]) : '');
+  fill($('station'), hullArt(standing, info) + stationArt(rooms));
+  $('board').setAttribute('aria-label', `${p.name}'s station: ${p.rooms.map((r, i) => (info[i] ? `${piece(r.id).name}, ${plural(info[i].points, 'point')}${info[i].airtight ? ', airtight' : ''}` : piece(r.id).name)).join('; ')}`);
+  fill($('plate'), `${badge(seat)} <b>${esc(p.name)}</b>${game.phase === 'build' && game.turn === seat ? '<span class="hint">building</span>' : ''}`);
+
+  // What is being placed, or shown on its best spot.
+  let g = ui.placing;
+  let flag = '';
+  let cls = '';
+  if (g) {
+    cls = g.bad ? 'bad' : 'good';
+    if (!g.bad) flag = signed(gainOf(seat, g).total);
+  } else if (ui.peek) {
+    const [best] = worth(seat)[ui.peek.slot];
+    if (best) { g = best; cls = 'good'; flag = signed(best.gain); }
+  }
+  let view = around(p.rooms, 3);
+  // With room above for the sign.
+  const near = ui.placing ? ui.spots : g ? [g] : null;
+  if (near) { const b = around(near, 0.6); b.y0 -= Math.max(0.7, (b.y1 - b.y0) * 0.08); view = both(view, b); }
+  camera.lane = seat;
+  camera.aim(view, jump || !camera.to);
+  crew.setView(camera.to.x, camera.to.x + camera.to.size);
+  crew.setStation(`${seat}`, standing, info);
+
+  $('stage').classList.toggle('placing', !!ui.placing);
+  const ghost = $('ghost');
+  const was = ghost.dataset.id;
+  ghost.setAttribute('class', `ghost ${g ? cls : ''} ${ui.placing ? '' : 'peek'} ${g && was === g.id ? 'glide' : ''}`);
+  ghost.setAttribute('style', g ? `transform: translate(${g.x * U}px, ${g.y * U}px); ${seatStyle(seat)}` : '');
+  if (g) ghost.dataset.id = g.id; else delete ghost.dataset.id;
+  fill(ghost, g ? `<g class="hold">${stationArt([{ ...g, x: 0, y: 0, cls, hatches: g.bad ? undefined : E.readStation([...p.rooms, g]).at(-1).hatches }])}${flag ? flagArt(flag, E.orient(g.id, g.r, g.f).w, camera.to.size / 10) : ''}</g>` : '');
+}
+
+const signed = (n) => (n < 0 ? `−${-n}` : `+${n}`);
+const moveOf = (g) => (g.slot === undefined ? { type: 'tube', ...g } : { type: 'build', ...g });
+/** What placing this adds to the score now, and what preview() says about it. */
+function gainOf(seat, g) {
+  const to = E.preview(game, seat, moveOf(g));
+  return { ...E.gain(game, seat, to), to };
 }
 
 const reasons = (why) => why.map(([n, t]) => `${n > 0 ? '+' : ''}${n} ${t}`).join(', ');
+
+/** One line about a legal placement: the points, where they come from, and what becomes airtight. */
+function placeWords(seat, g) {
+  const p = game.players[seat];
+  const { total, to, won, demand } = gainOf(seat, g);
+  const why = reasons(to.info.at(-1).why);
+  const sealed = to.info.flatMap((it, i) => (it.airtight && !p.rooms[i]?.airtight ? [piece(to.rooms[i].id)] : []));
+  const got = sealed.map((d) => ` <b>Airtight:</b> ${esc(d.name)}${TYPES[d.type] ? ` (${sealGain(d, to)})` : ''}.`).join('');
+  const deal = won.map((id) => ` Wins “${esc(CONTRACTS[id].name)}”.`).join('');
+  const most = demand ? ` ${signed(demand)} for modules in demand.` : '';
+  const never = E.isModule(g.id) && to.info.at(-1).blocked > 0 ? ' With a blocked hatch it can never become airtight.' : '';
+  return `<b>${signed(total)} ${Math.abs(total) === 1 ? 'point' : 'points'}</b>${isMe(seat) ? '' : ` for ${esc(p.name)}`} with the ${esc(piece(g.id).name)}${why ? ` (${why})` : ''}.${got}${deal}${most}${never}`;
+}
 
 /** The line under the board: the placement preview, a chosen room, or what to do next. */
 function renderInfo() {
@@ -622,16 +858,14 @@ function renderInfo() {
     const g = ui.placing;
     if (g.bad) html = esc(g.bad);
     else {
-      const p = game.players[viewer];
-      const to = E.preview(game, viewer, g.slot === undefined ? { type: 'tube', ...g } : { type: 'build', ...g });
-      const old = E.readStation(p.rooms);
-      const gain = E.stationPoints(to.info) - E.stationPoints(old) + to.sealing - p.sealing;
-      const why = reasons(to.info.at(-1).why);
-      const sealed = to.info.flatMap((it, i) => (it.airtight && !p.rooms[i]?.airtight ? [piece(to.rooms[i].id)] : []));
-      const got = sealed.map((d) => `<b>Airtight:</b> ${esc(d.name)}${TYPES[d.type] ? ` (${sealGain(d, to)})` : ''}.`).join(' ');
-      const never = E.isModule(g.id) && to.info.at(-1).blocked > 0;
-      html = `<b>${gain >= 0 ? '+' : ''}${plural(gain, 'point')}</b> for the ${esc(piece(g.id).name)}${why ? ` (${why})` : ''}. ${got}${never ? ' With a blocked hatch it can never become airtight.' : ''}`;
+      html = placeWords(viewer, g);
     }
+  } else if (ui.peek?.stay && worth(ui.shown)[ui.peek.slot]) {
+    const { slot } = ui.peek;
+    const [best] = worth(ui.shown)[slot];
+    const { total } = E.price(game, slot);
+    const short = game.phase === 'build' && total > game.players[ui.shown].coins;
+    html = best ? `${placeWords(ui.shown, { ...best, slot })}${short ? ` It costs ${total}, too much for ${isMe(ui.shown) ? 'you' : esc(game.players[ui.shown].name)} now.` : ''}` : `The ${esc(piece(game.market[slot].id).name)} doesn't fit anywhere on this station.`;
   } else if (ui.room !== null && game.players[ui.shown].rooms[ui.room]) {
     const p = game.players[ui.shown];
     const r = E.readStation(p.rooms)[ui.room];
@@ -655,25 +889,147 @@ function sealGain(def, to) {
   return { quarters: plural(n, 'point'), garden: plural(n, 'point'), tank: 'a free tube', engine: `${2 * def.hatches.length} coins`, reactor: 'one more action' }[def.type];
 }
 
+const cards = new Map(); // module id → the parts of its card that change
+/** A card, with everything on it that never changes. */
+function makeCard(id) {
+  const def = piece(id);
+  const li = document.createElement('li');
+  li.innerHTML = `<button class="plan ${def.type}" data-key="m${id}">
+    <span class="fit"><span class="fit-bar"></span><b class="fit-n"></b><span class="fit-word"></span></span>
+    <span class="plan-price"><span class="coin"></span><s class="was" hidden></s><span class="pins"></span></span>
+    <span class="plan-name">${esc(def.name)}</span>
+    <span class="plan-type">${typeIcon(def.type)} ${TYPES[def.type].name}</span>
+    <span class="plan-pic">${planArt(id)}</span>
+    <span class="plan-text"><span><b>${def.value}</b> ${def.value === 1 ? 'point' : 'points'}</span>${def.effect ? `<span><b class="${def.effect.n < 0 ? 'minus' : ''}">${def.effect.n > 0 ? '+' : '−'}${Math.abs(def.effect.n)}</b> per ${def.effect.reach === 'kinds' ? '<span class="m">different type</span> touching it' : `<span class="kind">${typeIcon(def.effect.type)}<span class="m">${TYPES[def.effect.type].name}</span></span> ${def.effect.reach === 'station' ? '<b>anywhere</b>' : 'touching it'}`}</span>` : ''}<span class="hint">airtight: ${TYPES[def.type].seal}</span></span>
+  </button>`;
+  const q = (c) => li.querySelector(c);
+  return { li, def, button: q('button'), fit: q('.fit'), n: q('.fit-n'), word: q('.fit-word'), coin: q('.plan-price .coin'), was: q('.was'), pins: q('.pins'), pic: q('.plan-pic'), points: null, price: null, due: 0, busy: 0 };
+}
+
 function renderMarket() {
   $('market-box').hidden = game.phase === 'end';
-  if (game.phase === 'end') return;
+  const { scene } = ui;
+  ui.scene = null;
+  if (game.phase === 'end') { for (const c of cards.values()) c.li.remove(); cards.clear(); return; }
+  const list = $('market');
   const mine = mustI();
   const buying = game.phase === 'build';
-  fill($('market'), game.market.map((m, i) => {
-    const def = piece(m.id);
-    const cost = E.price(game, i);
-    const tag = ui.tags.indexOf(i);
-    const poor = buying && cost.total > game.players[viewer].coins;
-    const parts = [`${cost.base} bank`, ...m.tags.flatMap((t, k) => (t ? [`${t} ${k === viewer ? 'your tag' : esc(game.players[k].name)}`] : []))];
-    return `<li><button class="plan ${def.type}" data-key="m${m.id}" data-slot="${i}" aria-pressed="${ui.placing?.slot === i || tag >= 0}" ${mine && !(buying && (poor || !game.did.acts)) ? '' : 'disabled'}>
-      <span class="plan-head"><span class="plan-name">${esc(def.name)}</span>${tag >= 0 ? `<span class="pinned">${E.TAGS[tag]}</span>` : ''}</span>
-      <span class="plan-type">${typeIcon(def.type)} ${TYPES[def.type].name} · <b>${def.value}</b> pts</span>
-      <span class="plan-price">${buying ? `<b>${plural(cost.total, 'coin')}</b><span class="hint">${parts.join(', ')}</span>` : `<b>${plural(cost.base, 'coin')}</b><span class="hint">plus tags</span>`}</span>
-      <span class="plan-pic">${planArt(m.id)}</span>
-      <span class="plan-text">${def.effect ? `<span><b class="${def.effect.n < 0 ? 'minus' : ''}">${def.effect.n > 0 ? '+' : '−'}${Math.abs(def.effect.n)}</b> per ${def.effect.reach === 'kinds' ? '<span class="m">different type</span> touching it' : `${typeIcon(def.effect.type)}<span class="m">${TYPES[def.effect.type].name}</span> ${def.effect.reach === 'station' ? '<b>anywhere</b>' : 'touching it'}`}</span>` : ''}<span class="hint">airtight: ${TYPES[def.type].seal}</span></span>
-    </button></li>`;
-  }).join(''));
+  const has = (type) => scene?.events.some((e) => e.type === type);
+  const [reveal, round] = [has('reveal'), has('round')];
+
+  // Which cards go, stay and come.
+  const left = new Map([...cards.values()].map((c) => [c.li, c.li.offsetLeft]));
+  for (const [id, c] of cards) {
+    if (game.market.some((m) => m.id === id)) continue;
+    if (round && within(c.li, list)) { // nobody wanted it, even for one coin
+      const copy = fall(c.button, rectOf(c.button), { ms: 700 });
+      copy?.insertAdjacentHTML('beforeend', '<span class="scrap">scrap</span>');
+    }
+    left.delete(c.li);
+    c.li.remove();
+    cards.delete(id);
+  }
+  let fresh = 0;
+  game.market.forEach((m) => {
+    if (cards.has(m.id)) return;
+    const c = makeCard(m.id);
+    cards.set(m.id, c);
+    list.append(c.li);
+    deal(c.li, (round ? 800 : 0) + 90 * fresh++);
+  });
+  slide(left, { delay: round ? 420 : 120 });
+  if (round) list.scrollTo({ left: 0, behavior: calm.matches ? 'auto' : 'smooth' });
+
+  // What each would add to the station on show, and which is the best that its builder can pay for.
+  const fits = worth(ui.shown).map((spots) => spots[0]?.gain ?? null);
+  const purse = game.players[ui.shown].coins;
+  const cost = game.market.map((_, i) => E.price(game, i));
+  const due = (i) => (buying ? cost[i].total : cost[i].base);
+  const most = Math.max(1, ...fits);
+  let best = -1;
+  fits.forEach((n, i) => { if (n > 0 && due(i) <= purse && (best < 0 || n > fits[best] || (n === fits[best] && due(i) < due(best)))) best = i; });
+  fill($('worth'), `${badge(ui.shown)} <span>Points for <b>${isMe(ui.shown) ? 'you' : esc(game.players[ui.shown].name)}</b><span class="more"> right now</span></span>${best < 0 ? '' : `<button class="link" data-key="best" data-best="${best}">★ ${esc(piece(game.market[best].id).name)}, ${signed(fits[best])}</button>`}`);
+  list.classList.toggle('tall', buying && game.market.some((m) => m.tags.filter(Boolean).length > 2));
+
+  game.market.forEach((m, i) => {
+    const c = cards.get(m.id);
+    const n = fits[i];
+    const dear = due(i) > purse;
+    const mineToBuy = buying && mine && game.did.acts > 0 && cost[i].total <= game.players[viewer].coins;
+    const own = game.players[viewer].tags ?? ui.tags;
+    const tags = buying ? m.tags.flatMap((t, k) => (t ? [{ k, t }] : [])) : E.TAGS.flatMap((t, k) => (own[k] === i && ui.curtain === null ? [{ k: viewer, t }] : []));
+    c.button.dataset.slot = i;
+    c.button.className = `plan ${c.def.type} ${i === best ? 'best' : ''} ${dear ? 'dear' : ''} ${mineToBuy || (mine && !buying) ? 'live' : ''} ${ui.peek?.stay && ui.peek.slot === i ? 'peeked' : ''}`;
+    c.button.setAttribute('style', `${seatStyle(ui.shown)}; --fit: ${Math.max(0, (n ?? 0) / most).toFixed(3)}`);
+    c.button.setAttribute('aria-pressed', ui.placing?.slot === i || (!buying && tags.length > 0));
+    const whose = (k) => (isMe(k) ? 'you' : game.players[k].name);
+    c.button.setAttribute('aria-label', `${c.def.name}, ${TYPES[c.def.type].name}, ${plural(c.def.value, 'point')} on the card. ${plural(buying ? cost[i].total : cost[i].base, 'coin')}${tags.length ? `: ${cost[i].base} for the bank, ${tags.map(({ k, t }) => `${t} for ${whose(k)}`).join(', ')}` : ''}. ${n === null ? 'Fits nowhere' : `${signed(n)} points now`} for ${whose(ui.shown)}${i === best ? ', the best buy' : dear ? ', too expensive' : ''}. ${c.button.querySelector('.plan-text').textContent}`);
+
+    if (c.points !== n) {
+      if (n === null || c.points === null) c.n.textContent = n === null ? '–' : signed(n);
+      else roll(c.n, c.points, n, { show: signed, ms: 360 });
+      c.points = n;
+    }
+    c.n.classList.toggle('minus', n < 0);
+    c.word.textContent = n === null ? 'no room' : dear ? 'too dear' : i === best ? '★ best' : '';
+
+    // The tags, then the price they add up to.
+    const wanted = new Set(tags.map(({ k, t }) => `${k}:${t}`));
+    const there = new Set();
+    for (const el of [...c.pins.children]) {
+      const key = `${el.dataset.by}:${el.dataset.n}`;
+      if (wanted.has(key)) { there.add(key); continue; }
+      if (round || !buying) fall(el, rectOf(el), { ms: 480, turn: 40, delay: round ? 40 * i : 0 });
+      el.remove();
+    }
+    c.due = due(i);
+    for (const { k, t } of tags) {
+      if (there.has(`${k}:${t}`)) continue;
+      c.pins.insertAdjacentHTML('beforeend', pinHtml(t, k, `${t} for ${esc(whose(k))}`));
+      const el = c.pins.lastElementChild;
+      if (reveal && within(c.li, list)) {
+        // Everyone's tags come flying, one builder after the other.
+        const turn = (k - game.first + game.players.length) % game.players.length;
+        c.busy++;
+        flyIn(el, rectOf(chip(k)), { delay: 150 + turn * 230 + (t === E.TAGS[0] ? 0 : 110), land: () => { c.busy--; count(c, c.busy ? Math.min(c.due, c.price + t) : c.due); play('tick'); } });
+      } else if (ui.from) { flyIn(el, ui.from, { ms: 380 }); ui.from = null; }
+    }
+    const { dust } = m;
+    c.was.hidden = !dust;
+    if (dust) c.was.textContent = c.def.cost;
+    if (round && c.price !== null) {
+      // The tags are off, and it is a coin cheaper than it was.
+      c.price = c.due + 1;
+      c.coin.textContent = c.price;
+      c.busy++;
+      setTimeout(() => {
+        c.busy--;
+        count(c, c.due);
+        c.coin.classList.add('cut');
+        setTimeout(() => c.coin.classList.remove('cut'), 900);
+        if (within(c.li, list)) rise('−1', rectOf(c.was), { cls: 'off', down: true });
+        if (i === 0) play('tick');
+      }, 950 + 90 * i);
+    } else if (!c.busy && c.price !== c.due) count(c, c.due); // busy: tags are still on their way
+  });
+
+  // Another station, another best: bring it into sight. Not while the shelf itself is moving.
+  const now = best < 0 ? null : `${ui.shown} ${game.market[best].id}`;
+  if (now && now !== starred && !reveal && !round && !ui.placing) showCard(best);
+  starred = now;
+}
+let starred = null;
+function showCard(slot) {
+  const { li } = cards.get(game.market[slot].id);
+  const list = $('market');
+  const [a, b] = [li.offsetLeft - 4, li.offsetLeft + li.offsetWidth + 4 - list.clientWidth];
+  const to = Math.max(b, Math.min(a, list.scrollLeft));
+  if (Math.abs(to - list.scrollLeft) > 2) list.scrollTo({ left: to, behavior: calm.matches ? 'auto' : 'smooth' });
+}
+function count(c, to) {
+  roll(c.coin, c.price ?? to, to, { ms: 240 });
+  if (c.price !== null) pop(c.coin);
+  c.price = to;
 }
 
 function renderBar() {
@@ -685,7 +1041,10 @@ function renderBar() {
   if (ui.curtain !== null) html = `<span class="ask">Pass the device to <b>${esc(game.players[ui.curtain].name)}</b>.</span>${b('uncover', `I'm ${esc(game.players[ui.curtain].name)}`, 'primary')}`;
   else if (ui.busy) html = '<span class="ask">Sending…</span>';
   else if (!mustI()) html = `<span class="ask">${table.line && table.host && away.includes(game.turn) && game.phase === 'build' ? `${esc(game.players[game.turn].name)} is away. ${b('replace', 'Let the computer play for them')}` : game.phase !== 'build' ? 'Waiting for the others…' : `${esc(game.players[game.turn].name)} is thinking…`}</span>`;
-  else if (game.phase === 'tag') html = `<span class="ask">${ui.tags.length < E.TAGS.length ? `Next tag: <b>${E.TAGS[ui.tags.length]}</b>` : 'Both pinned'}</span>${ui.tags.length ? b('untag', 'Undo') : ''}${b('tag', 'Pin the tags', 'primary', ui.tags.length < E.TAGS.length ? 'disabled' : '')}`;
+  else if (game.phase === 'tag') {
+    const next = ui.tags.indexOf(null);
+    html = `<span class="ask tray">${next < 0 ? 'Both pinned' : 'Your tags'} ${E.TAGS.map((t, k) => (ui.tags[k] === null ? pinHtml(t, viewer).replace('class="pin"', `class="pin ${k === next ? 'next' : ''}"`) : '<span class="pin-gone"></span>')).join('')}</span>${ui.tags.some((x) => x !== null) ? b('untag', 'Undo') : ''}${b('tag', 'Pin the tags', 'primary', next < 0 ? '' : 'disabled')}`;
+  }
   else if (ui.placing) html = `${b('turn', 'Turn')}${b('flip', 'Flip')}${b('next', 'Next')}${b('cancel', 'Cancel')}${b('place', ui.placing.slot === undefined ? (p.free ? 'Build, free' : `Build: ${TUBE_COST}`) : `Build: ${E.price(game, ui.placing.slot).total}`, 'primary', ui.placing.bad ? 'disabled' : '')}`;
   else {
     const tubes = canTube() ? `<span class="group"><span class="hint">${p.free ? `${plural(p.free, 'free tube')}:` : `tube, ${TUBE_COST} coins:`}</span>${TUBES.map((t) => b(`p-${t.id}`, t.name, 'small')).join('')}</span>` : '';
@@ -735,9 +1094,11 @@ function snap(g, reach) {
 }
 function setGhost(g, reach = 0) {
   const to = snap(g, reach);
+  // Space has no edge, but the board does: don't lose it out there.
   const o = E.orient(to.id, to.r, to.f);
-  to.x = Math.max(0, Math.min(LOT - o.w, to.x));
-  to.y = Math.max(0, Math.min(LOT - o.h, to.y));
+  const v = camera.to;
+  to.x = Math.max(Math.ceil(v.x), Math.min(Math.floor(v.x + v.size) - o.w, to.x));
+  to.y = Math.max(Math.ceil(v.y), Math.min(Math.floor(v.y + v.size) - o.h, to.y));
   to.bad = legal(to);
   ui.placing = to;
   ui.info = null;
@@ -747,11 +1108,13 @@ function setGhost(g, reach = 0) {
 }
 function startPlacing(id, slot) {
   const p = game.players[viewer];
+  // The one that adds the most points first. A tube seldom adds any, so there it is the one that blocks the fewest hatches.
   const blocked = (rooms) => E.readStation(rooms).reduce((a, r) => a + r.blocked, 0);
-  const spots = E.placements(p.rooms, id).map((s) => ({ ...s, b: blocked([...p.rooms, s]) })).sort((a, b) => a.b - b.b);
+  const spots = slot === undefined
+    ? E.placements(p.rooms, id).map((s) => ({ ...s, gain: gainOf(viewer, s).total, blocked: blocked([...p.rooms, s]) })).sort((a, b) => b.gain - a.gain || a.blocked - b.blocked)
+    : worth(viewer)[slot];
   if (!spots.length) { complain(`The ${piece(id).name} doesn't fit anywhere on your station.`); return; }
-  ui.shown = viewer;
-  ui.room = null;
+  Object.assign(ui, { shown: viewer, room: null, peek: null, held: false });
   ui.spots = spots;
   ui.spot = 0;
   const { x, y, r, f } = spots[0];
@@ -759,7 +1122,7 @@ function startPlacing(id, slot) {
   ui.placing = { id, slot, x, y, r, f, bad: null };
   render();
   const box = $('stage').getBoundingClientRect();
-  if (box.top < 0 || box.top > innerHeight * 0.4) $('stage').scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' });
+  if (box.top < $('roster').offsetHeight || box.top > innerHeight * 0.4) $('stage').scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' });
 }
 function turnGhost(dr, flip) {
   const g = ui.placing;
@@ -776,8 +1139,8 @@ function turnGhost(dr, flip) {
 
 const DO = {
   uncover() { ui.curtain = null; ui.shown = viewer; game.events = []; show(game); },
-  untag() { ui.tags.pop(); render(); },
-  tag() { const slots = ui.tags; ui.tags = []; if (!move({ type: 'tag', slots })) ui.tags = slots; },
+  untag() { const k = ui.tags.findLastIndex((x) => x !== null); ui.tags = ui.tags.map((x, i) => (i === k ? null : x)); render(); },
+  tag() { const slots = ui.tags; if (!move({ type: 'tag', slots })) ui.tags = slots; },
   rest() { play('coin'); move({ type: 'rest' }); },
   end() { ui.room = null; ui.info = null; move({ type: 'end' }); },
   turn() { turnGhost(1); },
@@ -815,19 +1178,46 @@ $('bar').addEventListener('click', (e) => {
 $('market').addEventListener('click', (e) => {
   const slot = Number(e.target.closest('[data-slot]')?.dataset.slot ?? -1);
   if (slot < 0) return;
-  if (game.phase === 'tag') {
+  if (game.phase === 'tag' && mustI()) {
     const at = ui.tags.indexOf(slot);
-    if (at >= 0) ui.tags.splice(at, 1);
-    else if (ui.tags.length < E.TAGS.length) ui.tags.push(slot);
+    const k = at >= 0 ? at : ui.tags.indexOf(null);
+    if (k >= 0) {
+      if (at < 0) ui.from = rectOf(document.querySelector('.tray .pin.next')); // it comes from your hand
+      ui.tags = ui.tags.map((x, i) => (i === k ? (at >= 0 ? null : slot) : x));
+    }
     play('tick');
     render();
-  } else if (ui.placing?.slot === slot) DO.cancel();
-  else startPlacing(game.market[slot].id, slot);
+    ui.from = null;
+  } else if (game.phase === 'build' && mustI() && game.did.acts && E.price(game, slot).total <= game.players[viewer].coins) {
+    if (ui.placing?.slot === slot) DO.cancel(); else startPlacing(game.market[slot].id, slot);
+  } else if (!ui.placing) {
+    // Not for sale to you now: show where it would go on the station you are looking at.
+    ui.peek = ui.peek?.stay && ui.peek.slot === slot ? null : { slot, stay: true };
+    Object.assign(ui, { room: null, info: null });
+    render();
+  }
 });
+// Point at a card (or tab to it) to see its best spot on the station on show.
+const peekAt = (e) => {
+  const slot = Number(e.target.closest?.('[data-slot]')?.dataset.slot ?? -1);
+  if (!game || ui.placing || ui.peek?.stay || (e.type === 'pointerover' && e.pointerType !== 'mouse') || (e.type === 'focusin' && !e.target.matches(':focus-visible'))) return;
+  if ((ui.peek?.slot ?? -1) === slot) return;
+  ui.peek = slot < 0 ? null : { slot };
+  renderBoard();
+};
+const peekOff = () => { if (game && ui.peek && !ui.peek.stay) { ui.peek = null; renderBoard(); } };
+$('worth').addEventListener('click', (e) => { const slot = e.target.dataset?.best; if (slot !== undefined) showCard(Number(slot)); });
+$('market').addEventListener('pointerover', peekAt);
+$('market').addEventListener('pointerleave', peekOff);
+$('market').addEventListener('focusin', peekAt);
+$('market').addEventListener('focusout', peekOff);
 $('players').addEventListener('click', (e) => {
   const seat = e.target.closest('[data-seat]')?.dataset.seat;
   if (seat === undefined) return;
-  Object.assign(ui, { shown: Number(seat), placing: null, room: null });
+  clearTimeout(following);
+  Object.assign(ui, { shown: Number(seat), placing: null, peek: null, room: null });
+  // It stays there, unless it is the station where something is going on.
+  ui.held = game.phase === 'build' ? ui.shown !== game.turn : ui.shown !== viewer;
   render();
 });
 $('shouts').innerHTML = SHOUTS.map((s, i) => `<button class="small" data-shout="${i}">${esc(s)}</button>`).join('');
@@ -843,6 +1233,8 @@ $('again').addEventListener('click', () => {
   $('resume').hidden = true;
   table.state = null;
   game = null;
+  onBoard = null;
+  camera.to = null;
   prizesFor = null;
   save();
   if (canRate() && table.seats[1].auto) table.seats[1].name = closest(me.rating, RIVALS.filter((r) => !table.seats.some((s, i) => i > 1 && s.name === r.name))).name;
@@ -855,10 +1247,7 @@ $('copy-report').addEventListener('click', () => copy(`${$('report').innerText}\
 
 // Dragging: the module follows the finger, and drops into the closest spot that fits.
 const stage = $('stage');
-const cellAt = (e) => {
-  const box = $('board').getBoundingClientRect();
-  return [(((e.clientX - box.left) / box.width) * VIEW[2] + VIEW[0]) / U, (((e.clientY - box.top) / box.height) * VIEW[3] + VIEW[1]) / U];
-};
+const cellAt = (e) => camera.cell(e, rectOf($('space')));
 let drag = null;
 stage.addEventListener('pointerdown', (e) => {
   const [x, y] = cellAt(e);
@@ -886,7 +1275,7 @@ stage.addEventListener('click', (e) => {
   const rooms = game.players[ui.shown].rooms;
   const i = rooms.findIndex((p) => E.orient(p.id, p.r, p.f).cells.some(([cx, cy]) => p.x + cx === x && p.y + cy === y));
   ui.room = i < 0 || i === ui.room ? null : i;
-  ui.info = null;
+  Object.assign(ui, { info: null, peek: null });
   render();
 });
 stage.addEventListener('keydown', (e) => {

@@ -2,7 +2,7 @@
 // object, and apply(state, seat, action) returns the next one or throws a sentence
 // that can be shown to the player.
 
-import { CONTRACTS, LOT, TYPE_IDS } from './data.js';
+import { CONTRACTS, TYPE_IDS } from './data.js';
 import { HUB, TUBES, TUBE_COST, design, emptyBags, isCorner, newDeck, piece } from './modules.js';
 
 export const TAGS = [4, 2]; // what each player pins on the modules, every round
@@ -19,8 +19,11 @@ export const FIRST = 5; // contract points
 export const LATER = 2;
 const DX = [0, 1, 0, -1];
 const DY = [-1, 0, 1, 0];
-export const key = (x, y) => y * LOT + x;
-const inLot = (x, y) => x >= 0 && y >= 0 && x < LOT && y < LOT;
+// Space has no edge. A cell is one number, so that sets of them are quick. Everything has to be connected to the hub, so
+// no station gets anywhere near FAR cells away from it.
+const FAR = 2000;
+const ROW = 2 * FAR;
+export const key = (x, y) => (y + FAR) * ROW + x + FAR;
 /** Not a tube and not the hub. */
 export const isModule = (id) => id.includes('.');
 
@@ -113,13 +116,12 @@ export function problem(rooms, place, map = survey(rooms)) {
   for (const [cx, cy] of o.cells) {
     const x = place.x + cx;
     const y = place.y + cy;
-    if (!inLot(x, y)) return 'That is outside the grid. Space is big, your permit is not.';
     if (map.at.has(key(x, y))) return 'There is already something there.';
   }
   for (const [cx, cy, d] of o.hatches) {
     const x = place.x + cx + DX[d];
     const y = place.y + cy + DY[d];
-    if (inLot(x, y) && map.hatches.has(key(x, y) * 4 + ((d + 2) % 4))) return null;
+    if (map.hatches.has(key(x, y) * 4 + ((d + 2) % 4))) return null;
   }
   return 'One of its hatches has to meet a hatch of your station.';
 }
@@ -131,9 +133,9 @@ export function placements(rooms, id) {
   for (const code of map.hatches) {
     const d = code % 4;
     const cell = (code - d) / 4;
-    const x = (cell % LOT) + DX[d];
-    const y = Math.floor(cell / LOT) + DY[d];
-    if (inLot(x, y) && !map.at.has(key(x, y))) open.push([x, y, (d + 2) % 4]);
+    const x = (cell % ROW) - FAR + DX[d];
+    const y = Math.floor(cell / ROW) - FAR + DY[d];
+    if (!map.at.has(key(x, y))) open.push([x, y, (d + 2) % 4]);
   }
   const out = new Map();
   for (const [r, f] of turns(id)) {
@@ -162,7 +164,7 @@ export function readStation(rooms) {
     for (const [cx, cy] of o.cells) for (let d = 0; d < 4; d++) {
       const x = p.x + cx + DX[d];
       const y = p.y + cy + DY[d];
-      if (!inLot(x, y) || map.corners.has(key(p.x + cx, p.y + cy)) || map.corners.has(key(x, y))) continue;
+      if (map.corners.has(key(p.x + cx, p.y + cy)) || map.corners.has(key(x, y))) continue;
       const other = map.at.get(key(x, y));
       if (other === undefined) beside.add(key(x, y));
       else if (other !== self) near.add(other);
@@ -171,8 +173,7 @@ export function readStation(rooms) {
       const x = p.x + cx + DX[d];
       const y = p.y + cy + DY[d];
       let state = 'open';
-      if (!inLot(x, y)) state = 'blocked';
-      else if (map.at.has(key(x, y))) {
+      if (map.at.has(key(x, y))) {
         state = map.hatches.has(key(x, y) * 4 + ((d + 2) % 4)) ? 'link' : 'blocked';
         if (state === 'link') linked.add(map.at.get(key(x, y)));
       }
@@ -215,7 +216,7 @@ export function sealPoints(rooms, info, i) {
 // ---------- goals ----------
 
 export function bounds(rooms) {
-  const b = { x0: LOT, y0: LOT, x1: -1, y1: -1 };
+  const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
   for (const p of rooms) {
     const o = orient(p.id, p.r, p.f);
     b.x0 = Math.min(b.x0, p.x);
@@ -265,11 +266,11 @@ export function progress(id, rooms, info) {
 }
 
 export const countType = (player, type) => player.rooms.filter((r) => piece(r.id).type === type).length;
-/** Points for the types in demand: to everyone who has the most modules of one. */
-export function demandPoints(state, seat) {
+/** Points for the types in demand: to everyone who has the most modules of one. `rooms`: if this seat had these. */
+export function demandPoints(state, seat, rooms = state.players[seat].rooms) {
   return state.demand.reduce((a, type) => {
-    const most = Math.max(...state.players.map((p) => countType(p, type)));
-    return a + (most && countType(state.players[seat], type) === most ? DEMAND : 0);
+    const own = countType({ rooms }, type);
+    return a + (own && state.players.every((p, i) => i === seat || countType(p, type) <= own) ? DEMAND : 0);
   }, 0);
 }
 
@@ -429,7 +430,7 @@ export function apply(state, seat, action) {
 
 function clean(id, a) {
   const n = { x: a.x, y: a.y, r: a.r, f: a.f };
-  if (!Object.values(n).every(Number.isInteger) || n.r < 0 || n.r > 3 || n.f < 0 || n.f > 1) throw new Error('That is not a place.');
+  if (!Object.values(n).every((v) => Number.isInteger(v) && Math.abs(v) < FAR / 2) || n.r < 0 || n.r > 3 || n.f < 0 || n.f > 1) throw new Error('That is not a place.');
   return { id, ...n, airtight: false };
 }
 
@@ -472,6 +473,38 @@ export function preview(state, seat, action) {
   return to;
 }
 
+/** What a contract pays this seat if it is done now. */
+const pays = (c) => (c.by.length ? LATER : FIRST);
+
+/**
+ * How many points a move adds to the score at once, from what preview() says about it. Without coins: those come and go.
+ * test-engine.mjs checks it against apply().
+ */
+export function gain(state, seat, to) {
+  const p = state.players[seat];
+  const won = state.contracts.filter((c) => {
+    if (c.by.includes(seat)) return false;
+    const [now, needed] = progress(c.id, to.rooms, to.info);
+    return now >= needed;
+  });
+  const out = {
+    station: stationPoints(to.info) - stationPoints(readStation(p.rooms)), airtight: to.sealing - p.sealing,
+    contracts: won.reduce((a, c) => a + pays(c), 0), demand: demandPoints(state, seat, to.rooms) - demandPoints(state, seat), won: won.map((c) => c.id),
+  };
+  out.total = out.station + out.airtight + out.contracts + out.demand;
+  return out;
+}
+
+/** Everywhere this seat could put a module that is for sale, the spot that adds the most points first. */
+export function spots(state, seat, slot) {
+  return placements(state.players[seat].rooms, state.market[slot].id).map((place) => {
+    const to = preview(state, seat, { type: 'build', slot, ...place });
+    const blocked = to.info.reduce((a, r) => a + r.blocked, 0);
+    const tight = to.info.filter((r) => r.airtight).length;
+    return { ...place, gain: gain(state, seat, to).total, blocked, tight };
+  }).sort((a, b) => b.gain - a.gain || a.blocked - b.blocked || b.tight - a.tight);
+}
+
 function add(s, seat, place) {
   const p = s.players[seat];
   p.rooms.push(place);
@@ -500,7 +533,7 @@ function checkContracts(s, seat) {
     if (c.by.includes(seat)) continue;
     const [now, needed] = progress(c.id, p.rooms, info);
     if (now < needed) continue;
-    const n = c.by.length ? LATER : FIRST;
+    const n = pays(c);
     c.by.push(seat);
     p.contracts += n;
     say(s, seat, `won “${CONTRACTS[c.id].name}”: ${n} points.`, { type: 'contract', id: c.id, n });
