@@ -71,6 +71,22 @@
   --sky-2: #2a3556;         /* the grid on it */
   --sky-ink: #e6eaf5;       /* stars */
 
+  /* ---------- Color: the island in /moat/ (floors; --fg is drawn on them, never color alone) ---------- */
+  --guild-cooks: #f6c6a4;
+  --guild-ghosts: #c4e4e0;
+  --guild-knights: #bdd0ea;
+  --guild-scholars: #f3e08f;
+  --guild-beasts: #d9bd9d;
+  --guild-gardeners: #bfe0a9;
+  --isle-passage: #f1ede3;  /* passages and the gatehouse */
+  --isle-rock: #b3b0a4;     /* dry ground */
+  --isle-sand: #ead7a4;     /* what the spring tide covers */
+  --isle-sea: #6fa6bf;
+  --isle-foam: #d5e8ee;     /* waves */
+  --castle-wall: #55514a;
+  --castle-door: #7a4a1e;   /* an open door and its step */
+  --castle-flag: #c2410c;   /* on a finished room */
+
   /* ---------- Color: over photos and 3D views (same in both modes: the image is the background) ---------- */
   --on-photo: #fb923c;        /* the main face box, landmarks, wireframe: bright ember */
   --on-photo-quiet: #ffffffcc; /* other face boxes */
@@ -200,6 +216,21 @@
     --sky: #0c1020;
     --sky-2: #1a2138;
     --sky-ink: #c3c9da;
+
+    --guild-cooks: #70402a;
+    --guild-ghosts: #1d5350;
+    --guild-knights: #2a4670;
+    --guild-scholars: #665510;
+    --guild-beasts: #56412f;
+    --guild-gardeners: #2f5a2a;
+    --isle-passage: #45433d;
+    --isle-rock: #2b2b29;
+    --isle-sand: #5d4f30;
+    --isle-sea: #12303e;
+    --isle-foam: #3d6474;
+    --castle-wall: #b5afa2;
+    --castle-door: #e0a868;
+    --castle-flag: #fb923c;
 
     --astro-code-token-comment: #7d7b75;
     --astro-code-token-keyword: #fb923c;
