@@ -1,8 +1,6 @@
 // The words and constants of Airtight. Pure data. Modules are designed at random in
 // modules.js, the rules are in engine.js, the drawings in art.js.
 
-export const LOT = 12; // a station fits in LOT × LOT cells
-
 /** The five types of module, and what each does at the moment it becomes airtight. */
 export const TYPES = {
   quarters: { name: 'Quarters', seal: '1 point for everything touching it, up to 4' },

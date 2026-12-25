@@ -1,7 +1,7 @@
 // A position as numbers, for the network. Change anything here and the network has to
 // be trained again (scripts/airtight/train.sh): the order and scale are part of what it learned.
 
-import { CONTRACTS, LOT, TYPE_IDS } from './data.js';
+import { CONTRACTS, TYPE_IDS } from './data.js';
 import { bounds, countType, isModule, key, kindsNear, orient, progress, stationPoints } from './engine.js';
 import { piece } from './modules.js';
 
@@ -46,7 +46,7 @@ export function features(state, seat, to, out) {
 
   // Hatches, and how much room there is to build outside them.
   const used = new Set(rooms.flatMap((p) => orient(p.id, p.r, p.f).cells.map(([x, y]) => key(p.x + x, p.y + y))));
-  const empty = (x, y) => x >= 0 && y >= 0 && x < LOT && y < LOT && !used.has(key(x, y));
+  const empty = (x, y) => !used.has(key(x, y));
   let airy = 0;
   let openAll = 0;
   for (const r of info) for (const d of r.hatches) {

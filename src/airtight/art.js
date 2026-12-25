@@ -5,15 +5,12 @@
 // behind it. Everything here is drawn in that order: floors, then from the back of the station to the front. The walls are
 // drawn here, because every station has its own.
 
-import { LOT } from './data.js';
 import { orient } from './engine.js';
 import { furnish, ground } from './furnish.js';
 import { piece } from './modules.js';
 import SPRITES from './sprites.js';
 
 export const U = 20;
-/** What the board shows, in units: the grid and a little more, for the walls and hatches at its edge. */
-export const VIEW = [-5, -7, 250, 250];
 const DX = [0, 1, 0, -1];
 const DY = [-1, 0, 1, 0];
 const FILES = '/airtight/sprites';
@@ -184,15 +181,29 @@ export function planArt(id) {
   return `<svg class="plan-art" viewBox="${-pad} ${-pad} ${o.w * U + 2 * pad} ${o.h * U + 2 * pad}" style="--w:${o.w * U + 2 * pad}" aria-hidden="true">${stationArt([{ id, x: 0, y: 0, r: 0, f: 0 }])}</svg>`;
 }
 
-/** Space, and the grid to build on. */
-export const SKY = (() => {
-  let grid = '';
-  for (let i = 0; i <= LOT; i++) for (let j = 0; j <= LOT; j++) grid += `M${i * U - 1.2} ${j * U}h2.4M${i * U} ${j * U - 1.2}v2.4`;
+/** The grid to build on, for the cells from x0, y0 to x1, y1. Space has no edge, so the page draws what it shows of it. */
+export function gridArt({ x0, y0, x1, y1 }) {
   let full = '';
-  for (let i = 1; i < LOT; i++) full += `M${i * U} 0V${LOT * U}M0 ${i * U}H${LOT * U}`;
-  const [x, y, w, h] = VIEW;
-  return `<image href="${FILES}/sky.webp" x="${x}" y="${y}" width="${w}" height="${h}"/><path class="grid" d="${full}"/><path class="grid cross" d="${grid}"/>`;
-})();
+  let cross = '';
+  for (let i = x0; i <= x1; i++) {
+    full += `M${i * U} ${y0 * U}V${y1 * U}`;
+    for (let j = y0; j <= y1; j++) cross += `M${i * U - 1.2} ${j * U}h2.4M${i * U} ${j * U - 1.2}v2.4`;
+  }
+  for (let j = y0; j <= y1; j++) full += `M${x0 * U} ${j * U}H${x1 * U}`;
+  return `<path class="grid" d="${full}"/><path class="grid cross" d="${cross}"/>`;
+}
+
+/** The outside of a placed piece, for the light that runs around it when it becomes airtight. */
+export function outlineOf(p) {
+  const m = { def: piece(p.id), o: orient(p.id, p.r, p.f), x: p.x, y: p.y };
+  return m.def.round ? outline(m) : edge(m, (x, y) => m.o.cells.some((c) => c[0] === x && c[1] === y));
+}
+
+/** A little sign with what a move is worth, above a piece that is `w` cells wide and drawn at 0,0. `big`: for when the camera is far away. */
+export function flagArt(text, w, big = 1) {
+  const wide = text.length * 6.2 + 7;
+  return `<g class="flag" transform="translate(${(w * U) / 2} -4.6) scale(${n2(big)}) translate(0 4.6)"><path d="M${n2(-wide / 2)} -20h${n2(wide)}v12h${n2(-wide / 2 + 3)}l-3 3.4l-3 -3.4h${n2(-wide / 2 + 3)}z"/><text y="-10.4">${text}</text></g>`;
+}
 
 /** The hull around a station. It lights up around airtight modules. */
 export function hullArt(rooms, info) {
