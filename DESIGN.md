@@ -122,6 +122,15 @@ sprites, and of the shade and lamp light on a floor that go with them, are the s
 price tags, and what modules are worth to them. They are checked for colorblind safety against each other (protan/deutan ΔE ≥ 8, both
 modes), and always come with the player's letter. `--coin` and `--on-coin` are money.
 
+### The island (`/moat/` only)
+
+`--guild-cooks`, `--guild-ghosts`, `--guild-knights`, `--guild-scholars`, `--guild-beasts` and `--guild-gardeners`
+are the floors of the rooms, with text and icons on them in `--fg`. Each guild also has its own floor pattern and
+icon, and its name is on every cart, so the color is never needed to play. `--isle-rock` is dry ground, `--isle-sand`
+what the spring tide covers, `--isle-sea` and `--isle-foam` the sea, `--isle-passage` passages and the gatehouse.
+`--castle-wall` is every wall, `--castle-door` an open door, `--castle-flag` the flag on a finished room. A
+bricked-up door is `--danger`, with bricks on it.
+
 ### Charts
 
 Eight categorical slots, validated together for colorblind safety (protan/deutan
@@ -254,7 +263,7 @@ panel, then index lists. New sections are another `index-heading` + `index-list`
 an accent `#` before each h2. Tables, code, quotes and lists are styled by element,
 so plain Markdown needs no classes.
 
-**In-browser tools** (`faces.astro`, `gmr.astro`, `room.astro`, `play.astro`, `dory.astro`, `airtight.astro`): wordmark with a `/`, a lede
+**In-browser tools** (`faces.astro`, `gmr.astro`, `room.astro`, `play.astro`, `dory.astro`, `airtight.astro`, `moat.astro`): wordmark with a `/`, a lede
 that says the data stays in the tab, then numbered steps as lowercase h2s
 ("1. chats or photos"), each a `<section class="step">`. The flow is: primary
 action → `note` with what will happen (download size, where things are stored) →
@@ -297,6 +306,11 @@ expensive ones are gray and say so. The lobby has a choice to hide the star, or 
 
 The rules on the page are pictures from the same code
 (`guide.js`): show a rule as a small station with one line under it, not as a paragraph.
+
+**The castle game** (`moat.astro`) works the same way: a tool page that turns into a table, with one sticky action bar.
+It is made for a phone held upright: the island, the carts and the bar fit one screen of 390 × 844, and
+buttons in the bar are at least 44px high. The drawings are flat plans in SVG (`src/moat/art.js`), with no picture files. The
+only motion is a gift floating up from a finished room and the tide at the end.
 
 ## 7. Charts in posts
 

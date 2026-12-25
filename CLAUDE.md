@@ -35,5 +35,6 @@ npm run dev      # http://localhost:4321
 npm run build    # into dist/ (downloads the fonts from Fontsource on first build)
 node scripts/faces/test-chat.mjs   # chat parser tests
 node scripts/airtight/test-rooms.mjs   # Airtight: furniture fits, hatches free
+node scripts/moat/test-engine.mjs   # Moat Point rules tests (add a number of games for balance figures)
 node scripts/folly/test-engine.mjs  # Folly Hill rules tests (add a number of games for balance figures)
 ```

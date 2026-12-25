@@ -1,0 +1,199 @@
+---
+import Base from '../layouts/Base.astro';
+import Wordmark from '../components/Wordmark.astro';
+import { CARTS, GUILDS, PASSAGE_COST, RENT, TOLL, TURNS } from '../moat/data.js';
+import { DEFS, icon } from '../moat/art.js';
+import { GUIDE } from '../moat/guide.js';
+---
+
+<Base
+  title="Moat Point, a castle for one"
+  description="A solo tile-laying game in the browser: build a castle on a tidal island, one awkward room at a time, before the spring tide."
+  building="tower"
+>
+  <Fragment set:html={DEFS} />
+  <div class="m-lobby">
+    <Wordmark before="moat" punct="/" after="point" />
+    <p class="lede">
+      The Duchess has bought an island that is only there half the time. Build her a castle on it, one
+      awkward room at a time, before the spring tide. A game for one, about 15 minutes. It runs in this tab
+      and sends nothing anywhere.
+    </p>
+
+    <section class="step">
+      <h2>1. pick an island</h2>
+      <div id="starts" class="row" hidden>
+        <button id="resume" class="primary" hidden>Go on</button>
+        <button id="daily" class="primary">Today’s island</button>
+        <button id="random">A random island</button>
+      </div>
+      <p id="record" class="note">The game needs JavaScript.</p>
+    </section>
+  </div>
+
+  <div id="table" hidden>
+    <div id="stats"></div>
+    <div id="board" role="img" aria-label="Your castle"></div>
+    <div id="ending" aria-live="polite" hidden></div>
+    <p id="info" aria-live="polite"></p>
+    <ul id="carts" aria-label="Carts, wishes and passages to choose from"></ul>
+    <div id="bar"></div>
+    <h2>the Duchess wishes for</h2>
+    <ul id="wishes"></ul>
+    <p class="note">The number is what each wish is worth now. <button class="link" data-do="leave">Leave the island</button>: the game is kept.</p>
+  </div>
+
+  <section class="step" id="moat-rules">
+    <h2><span class="m-lobby">2. </span>how to play</h2>
+    <p>
+      You have {TURNS} turns. Each turn, <b>build a room</b> from one of the {CARTS} carts on the causeway,
+      or{' '}<b>collect {RENT} coins</b> of rent. Most points at the end is your record to beat.
+    </p>
+    <ul>
+      <li><b>The first cart is free.</b> For any other, leave {TOLL} coins on each cart you walk past. Coins on a cart are yours when you take it.</li>
+      <li><b>The sea takes the first cart</b> after every turn, coins and all, unless you just took it.</li>
+      <li><b>Once a turn you may add a passage</b> for {PASSAGE_COST} coins before you build. Passages are no rooms: they score nothing and never flood.</li>
+      <li><b>Never shut your last open door</b>, except on the last turn.</li>
+    </ul>
+    <div class="m-examples">
+      {GUIDE.map((g) => (
+        <figure>
+          <div class="m-scenes">{g.scenes.map((s) => <div set:html={s} />)}</div>
+          <figcaption><b>{g.title}.</b> {g.text}</figcaption>
+        </figure>
+      ))}
+    </div>
+    <h3>who gives what when their room is finished</h3>
+    <ul class="m-gifts">
+      {Object.entries(GUILDS).map(([id, g]) => (
+        <li class={`m-guild ${id}`}><span class="m-chip"><Fragment set:html={icon(id)} /> {g.name}</span> <span>{g.gift}</span></li>
+      ))}
+    </ul>
+    <h3>on the phone</h3>
+    <p>
+      Tap a cart, then tap or drag on the island: the room jumps to the nearest place where it fits. Tap a room you
+      have built to read about it. On a keyboard, the arrow keys move a room and R turns it.
+    </p>
+  </section>
+
+  <div class="m-lobby">
+    <h2>notes</h2>
+    <ul class="notes">
+      <li>The end score is the points of your dry rooms, the gifts, the wishes, and 1 point per 4 coins.</li>
+      <li>There are 42 rooms and you will see at most 34 of them, so the one you are waiting for may not come.</li>
+      <li>The game, your best score and nothing else are kept in this browser’s storage.</li>
+    </ul>
+    <h2>credits</h2>
+    <p class="note">
+      Rules, rooms and drawings were made for this page. It belongs to a large family of board games about building
+      castles out of rooms, and is a fan of all of them. For building with others, there is <a href="/airtight/">Airtight</a>.
+    </p>
+  </div>
+</Base>
+
+<script>
+  import '../moat/app.js';
+</script>
+
+<style is:global>
+  /* Global: the table is built from JavaScript. Everything is under an id or an m- class that only this page has. */
+  .m-defs { position: absolute; }
+  .at-table .m-lobby { display: none; }
+  .at-table .site-header { margin-bottom: var(--space-3); }
+
+  #stats > span:not(.tag) { display: inline-flex; align-items: center; gap: var(--space-1); }
+  .m-icon { width: 1.25em; height: 1.25em; flex: none; vertical-align: -0.25em; }
+  .m-icon path, .m-emblem { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .m-emblem { stroke: var(--fg); }
+
+  #stats { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); font-family: var(--mono); font-size: var(--text-sm); font-variant-numeric: tabular-nums; scroll-margin-top: var(--space-2); }
+  #table { scroll-margin-top: var(--space-2); }
+
+  /* As wide as the column, but never so tall that the carts leave the window. */
+  #board { position: relative; width: min(100%, 50svh); margin: var(--space-2) auto 0; border-radius: var(--radius-md); overflow: hidden; user-select: none; -webkit-user-select: none; cursor: pointer; }
+  #board.placing { touch-action: none; cursor: grab; }
+  #board > svg, .m-scenes svg { display: block; width: 100%; height: auto; }
+
+  .m-sea { fill: var(--isle-sea); }
+  .m-wave path { fill: none; stroke: var(--isle-foam); stroke-width: 1; opacity: 0.5; }
+  .m-sand { fill: var(--isle-sand); stroke: var(--isle-sand); stroke-width: 9; stroke-linejoin: round; }
+  .m-rock { fill: var(--isle-rock); stroke: var(--isle-rock); stroke-width: 5; stroke-linejoin: round; }
+  .m-grid { fill: none; stroke: var(--fg); stroke-width: 0.5; opacity: 0.12; }
+  .placing .m-grid { opacity: 0.3; }
+  .m-pattern path { fill: var(--fg); opacity: 0.06; }
+  .m-pattern .line { fill: none; stroke: var(--fg); stroke-width: 1; opacity: 0.16; }
+
+  .m-floor { fill: var(--isle-passage); }
+  .cooks .m-floor { fill: var(--guild-cooks); }
+  .ghosts .m-floor { fill: var(--guild-ghosts); }
+  .knights .m-floor { fill: var(--guild-knights); }
+  .scholars .m-floor { fill: var(--guild-scholars); }
+  .beasts .m-floor { fill: var(--guild-beasts); }
+  .gardeners .m-floor { fill: var(--guild-gardeners); }
+  .m-wall { fill: none; stroke: var(--castle-wall); stroke-width: 3.6; stroke-linecap: square; }
+  .m-merlons { fill: none; stroke: var(--castle-wall); stroke-width: 4.5; stroke-dasharray: 4.571 4.571; }
+  .m-way { fill: var(--isle-passage); }
+  .m-door { fill: var(--castle-door); }
+  .m-step { fill: var(--castle-door); opacity: 0.55; }
+  .m-bricks { fill: var(--danger); }
+  .m-mortar { fill: none; stroke: var(--bg); stroke-width: 0.8; }
+  .m-name { font: 600 8px var(--sans); fill: var(--fg); text-anchor: middle; }
+  .m-pole { fill: none; stroke: var(--fg); stroke-width: 1.2; }
+  .m-flag { fill: var(--castle-flag); stroke: var(--fg); stroke-width: 0.6; }
+  .m-outline { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: square; }
+  .m-flood path { fill: var(--isle-sea); }
+  .m-flood .shallow { opacity: 0.72; }
+  .m-flood path[fill] { fill: url(#m-waves); }
+  .m-flood { animation: moat-tide 1.6s ease-out; }
+  @keyframes moat-tide { from { opacity: 0; } }
+  .m-bit { font: 600 11px var(--mono); fill: var(--fg); stroke: var(--bg); stroke-width: 3.5; paint-order: stroke; text-anchor: middle; pointer-events: none; animation: moat-rise 2.8s both; }
+  @keyframes moat-rise { 0% { opacity: 0; } 12%, 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px); } }
+
+  #info { font-size: var(--text-sm); line-height: 1.45; min-height: 4.35em; margin: var(--space-2) 0; }
+  .at-end #info { min-height: 0; }
+  #info[data-kind='error'] { color: var(--danger); }
+
+  #carts { list-style: none; display: flex; gap: var(--space-2); overflow-x: auto; scroll-snap-type: x proximity; padding: var(--space-1) var(--space-1) var(--space-3); margin: 0 calc(-1 * var(--space-1)); }
+  #carts li { margin: 0; flex: 0 0 13rem; scroll-snap-align: start; display: grid; }
+  #carts li.wide { flex: 1 1 0; }
+  .m-cart.m-cart { display: grid; grid-template-columns: auto 1fr; align-content: start; gap: 0 var(--space-2); text-align: left; padding: var(--space-2); font-size: var(--text-xs); line-height: 1.45; }
+  .m-cart[aria-pressed='true'] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .m-pic { display: grid; grid-template-rows: auto 1fr; place-items: center start; width: 4.5rem; min-height: 5.75rem; }
+  .m-price { font-family: var(--mono); font-weight: 600; white-space: nowrap; }
+  .m-plan { width: calc(var(--w) * 0.5px); max-height: 4.4rem; }
+  .m-about { display: grid; align-content: start; }
+  .m-tags { display: flex; gap: var(--space-1); }
+  .m-tags .tag { padding: 0 var(--space-1); }
+  .wide .m-cart > * { grid-column: 1 / -1; }
+  .m-title { font-weight: 600; }
+  .m-cart .m-icon { vertical-align: -0.3em; }
+  .m-minus { color: var(--danger); }
+
+  #bar { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; gap: var(--space-2); min-height: 3.75rem; padding: var(--space-2) 0 calc(var(--space-2) + env(safe-area-inset-bottom)); background: var(--bg); border-top: var(--border); }
+  #bar button:not(.link) { min-height: 2.75rem; }
+  #bar .link { min-height: 2.75rem; padding-inline: var(--space-1); }
+  #bar .primary { flex: 1; }
+  .m-gap { flex: 1; }
+  .m-ask { flex: 1; font-size: var(--text-sm); }
+
+  #table h2 { font-size: var(--text-lg); margin: var(--space-6) 0 var(--space-3); }
+  #wishes { list-style: none; padding: 0; }
+  #wishes li { display: flex; gap: var(--space-3); font-size: var(--text-sm); }
+  .m-worth { flex: none; min-width: 2ch; text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  #ending { margin-top: var(--space-4); }
+  #ending table { margin-bottom: var(--space-2); }
+
+  .m-examples { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--space-4); margin: var(--space-6) 0; }
+  .m-examples figure { margin: 0; }
+  .m-examples figcaption { color: var(--fg); }
+  .m-scenes > div { border-radius: var(--radius); overflow: hidden; }
+  .m-gifts { list-style: none; padding: 0; }
+  .m-gifts li { display: flex; align-items: baseline; gap: var(--space-3); font-size: var(--text-sm); }
+  .m-chip { flex: 0 0 8rem; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); }
+  .cooks .m-chip { background: var(--guild-cooks); }
+  .ghosts .m-chip { background: var(--guild-ghosts); }
+  .knights .m-chip { background: var(--guild-knights); }
+  .scholars .m-chip { background: var(--guild-scholars); }
+  .beasts .m-chip { background: var(--guild-beasts); }
+  .gardeners .m-chip { background: var(--guild-gardeners); }
+</style>
