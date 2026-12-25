@@ -1,61 +1,25 @@
-// All drawings: SVG strings, made in code. One cell is U units.
-// Colors come from the --module-*, --sky* and --hull tokens through the classes in airtight.astro.
+// Draws stations: SVG strings, put together in code. One cell is U units.
+//
+// The pictures of furniture, hatches, crew and floors are rendered from models by scripts/airtight/render.py, all seen from
+// above and a little from the front. So a square of floor is a square, and what is high shows its front and covers what is
+// behind it. Everything here is drawn in that order: floors, then from the back of the station to the front. The walls are
+// drawn here, because every station has its own.
 
 import { LOT } from './data.js';
 import { orient } from './engine.js';
+import { furnish, ground } from './furnish.js';
 import { piece } from './modules.js';
+import SPRITES from './sprites.js';
 
 export const U = 20;
+/** What the board shows, in units: the grid and a little more, for the walls and hatches at its edge. */
+export const VIEW = [-5, -7, 250, 250];
 const DX = [0, 1, 0, -1];
 const DY = [-1, 0, 1, 0];
-
-/** Line drawings in a 24 × 24 box, in the order of KINDS in data.js. */
-const EMBLEM = {
-  quarters: [
-    'M3 18V8M3 14h18v4M21 14a4 4 0 0 0-4-4h-6v4M7 11.5h.01M15 6h3l-3 -3h3',
-    'M4 5h3v14H4zM9 5h3v14H9zM14.5 5.8l2.9-.8 3.4 13.4-2.9.8z',
-    'M3 6h18v12H3zM3 7l9 6 9-6',
-    'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M8.5 16.5c2-2.4 5-2.4 7 0M9 10h.01M15 10h.01M7 8l3-1M17 8l-3-1',
-    'M9 19c-3-1-4-4-4-7a6.5 6.5 0 0 1 13-1c0 4-4 4-4 7a2.5 2.5 0 0 1-5 1M9 12a2.7 2.7 0 0 1 5.4 0c0 1.6-1.9 1.8-1.9 3.4',
-    'M5 9V7a2 2 0 0 1 2-2h13v4zM5 9v4h15V9M5 13v5h15v-5M8 11h4M8 15.5h4',
-  ],
-  garden: [
-    'M12 3v7M12 10a5 5 0 1 0 0 10a5 5 0 0 0 0-10M8 3h8M10 14h.01M14 14h.01M12 17h.01',
-    'M12 21V4M12 9c-3 0-5-1-6-4M12 9c3 0 5-1 6-4M12 13c-4 0-6-1-8-4M12 13c4 0 6-1 8-4M12 17c-3 0-6-1-8-4M12 17c3 0 6-1 8-4',
-    'M3 18c1-4 3-4 4-1 1-6 3-6 4 0 1-8 4-8 5 0 1-4 3-4 5 1zM9 7h.01M14 5h.01M18 9h.01',
-    'M10 19V6a2 2 0 0 1 4 0v13M10 14H8a2 2 0 0 1-2-2v-2M14 12h2a2 2 0 0 0 2-2V8M7 19h10l-1 3H8z',
-    'M7 20h10c3-2 3-5 1-6 1.5-2 .5-4.5-1-5 0-3-2-5-5-5S7 6 7 9c-1.5.5-2.5 3-1 5-2 1-2 4 1 6M7 9h10M6 14h12M11 20v-2.5h2V20M20 5h.01M3 7h.01',
-    'M4 4h16v16H4V8h12v8H8v-4h4',
-  ],
-  tank: [
-    'M3 12h18v2a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5zM6 12V6a2 2 0 0 1 4 0M7 19l-1 2M17 19l1 2M14 9h.01M17 7h.01',
-    'M3 8c3-5 6 5 9 0s6 4 9-1M3 16c3-5 6 5 9 0s6 4 9-1M20 5h.01M20 13h.01',
-    'M4 8c2-2 3 0 5-1s4 0 6-.5 4-.5 5 1.5v9c-2 2-4 0-6 1s-4 0-6 0-3 0-4-1zM8 11h.01M12 14h.01M16 10.5h.01M9 15h.01M16 15h.01',
-    'M5 11a2.5 2.5 0 1 1 4-3c2-.6 4-.6 6 0a2.5 2.5 0 1 1 4 3c3 4 0 8-7 8s-10-4-7-8M8 14c2 2 6 2 8 0M7 8.5h.01M17 8.5h.01',
-    'M7 12a4 4 0 0 1 .5-8A5 5 0 0 1 17 5.5 3.3 3.3 0 0 1 17 12zM8 15l-1 4M12.5 15l-1 4M17 15l-1 4',
-    'M12 2v10M8 12h8l2 8H6zM9.5 14l-.8 6M12 14v6M14.5 14l.8 6',
-  ],
-  engine: [
-    'M4 10c0-4 16-4 16 0v7c0 4-16 4-16 0zM4 10c0 4 16 4 16 0M3 2l6 6M21 2l-6 6',
-    'M4 10h3l10-6v14L7 14H4zM20 8a4 4 0 0 1 0 6M8 14v6h3v-4.5',
-    'M12 2v4M12 6a7 7 0 1 0 0 14a7 7 0 0 0 0-14M5 13h14M12 6c-4 4-4 10 0 14M12 6c4 4 4 10 0 14M6.5 9h11M6.5 17h11',
-    'M5 12h.01M9 8a6 6 0 0 1 0 8M13 5.5a10 10 0 0 1 0 13M17 3a14 14 0 0 1 0 18',
-    'M8 3a2 2 0 0 1 2 2.5c0 1.5-.6 2 .6 5 1.5 4 .8 7-.6 10H6c-1.4-3-2.1-6-.6-10 1.2-3 .6-3.5.6-5A2 2 0 0 1 8 3M17.5 13a3.5 3.5 0 1 0 0 7a3.5 3.5 0 0 0 0-7M17 15.5h.01M6 9h4',
-    'M3 4h11v8H8l-3 3v-3H3zM17 9h4v8h-2v3l-3-3h-6v-2',
-  ],
-  reactor: [
-    'M5 10a3.5 3.5 0 0 1 3-6h8a3.5 3.5 0 0 1 3 6v10H5zM9 11v2M12 14v2M15 11v2',
-    'M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM2 12h2M20 12h2M9 7c-1.5-2 1.5-2 0-4M14 7c-1.5-2 1.5-2 0-4',
-    'M9 11h6v10H9zM12 11V9M12 3c2.5 3 2 5.5 0 5.5S9.5 6 12 3M9 14c2 0 1 3 2.5 3M6 21h12',
-    'M4 18c0-7 4-10 8-10l2-4 2 4c3 1 5 4 5 6h-6l-2 2 4 1c-3 3-9 3-13 1zM16.5 11h.01M6 13l-3-2M8.5 10L7 7',
-    'M8 8h8l1.5 12h-11zM8 8a4 4 0 0 1 8 0M11 6h.01M13 6h.01M10 13h4',
-    'M10 3h4M11 3v6a6 6 0 1 0 2 0V3M9 15a3 3 0 0 1 2-2.5',
-  ],
-  cross: 'M6 9h12v6H6zM9 11v2M12 11v2M15 11v2',
-  long: 'M3 9h18v6H3zM6 9v6M18 9v6M9 12h6',
-  elbow: 'M5 19v-7l-2-3 3-3 3 3h7l3-3v13M9 19v-4h6v4M6.5 9h.01',
-  hub: 'M7 21V8a5 5 0 0 1 10 0v13zM14 14h.01M4 21h16M12 3v2',
-};
+const FILES = '/airtight/sprites';
+const THICK = 2.6; // a wall, from above
+const HIGH = 3.6; // how far up the screen its top is
+const GAP = 0.25; // where in the side of a cell a hatch begins
 
 const TYPE_ICON = {
   quarters: 'M3 19V6M3 15h18v4M21 15v-2a3 3 0 0 0-3-3h-8v5M6.5 11h.01',
@@ -64,123 +28,186 @@ const TYPE_ICON = {
   engine: 'M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M18.4 5.6l-2.2 2.2M7.8 16.2l-2.2 2.2',
   reactor: 'M13 2L5 14h6l-1 8 8-12h-6z',
 };
-
-const emblem = (def) => (Array.isArray(EMBLEM[def.type]) ? EMBLEM[def.type][def.look] : EMBLEM[def.id]);
-
-/** The painting of a module of Airtight Classic (public/airtight/art, made by scripts/airtight/paint-set.py), cut to its outline. x, y: the module's top left cell. */
-function painting(def, o, x, y, r, f, floor) {
-  const { w, h } = orient(def.id);
-  // Never upside down and never mirrored. Only a long picture has to lie on its side when its room stands up.
-  const side = w !== h && r % 2;
-  const [cx, cy] = [(x + o.w / 2) * U, (y + o.h / 2) * U];
-  const cut = def.round || def.shape[0] === 'L' ? `cut-${def.id}-${x}-${y}-${r}${f}`.replace(/\./g, '-') : '';
-  return `${cut ? `<clipPath id="${cut}"><path d="${floor}"/></clipPath>` : ''}<g${cut ? ` clip-path="url(#${cut})"` : ''}><image class="painting" href="/airtight/art/${def.id}.webp" width="${w * U}" height="${h * U}" transform="translate(${cx} ${cy}) rotate(${side ? 90 : 0}) translate(${(-w * U) / 2} ${(-h * U) / 2})"/></g>`;
-}
-
 const line = (d, x, y, size, cls) => `<path class="${cls}" d="${d}" transform="translate(${x} ${y}) scale(${size / 24})"/>`;
 export const typeIcon = (type) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${TYPE_ICON[type]}"/></svg>`;
 
-/** Where the emblem goes: in the middle of a 2 × 2 patch if there is one, or on the middle cell. */
-function emblemSpot(cells) {
-  const has = (x, y) => cells.some((c) => c[0] === x && c[1] === y);
-  const cx = cells.reduce((a, c) => a + c[0], 0) / cells.length;
-  const cy = cells.reduce((a, c) => a + c[1], 0) / cells.length;
-  const near = (a, b) => Math.hypot(a[0] - cx, a[1] - cy) - Math.hypot(b[0] - cx, b[1] - cy);
-  const patch = cells.filter(([x, y]) => has(x + 1, y) && has(x, y + 1) && has(x + 1, y + 1)).map(([x, y]) => [x + 0.5, y + 0.5]).sort(near)[0];
-  if (patch) return { x: patch[0], y: patch[1], size: 1.35 };
-  const [x, y] = [...cells].sort(near)[0];
-  return { x, y, size: 0.76 };
+const n2 = (n) => Math.round(n * 100) / 100;
+
+/** A picture of a thing. x, y: the middle of its footprint, in units. */
+function sprite(name, x, y, h = 0, s = 1) {
+  const { at } = SPRITES[name];
+  const k = h % at.length;
+  const [dx, dy, w, high] = at[k];
+  return `<image href="${FILES}/${name}-${k}.webp" x="${n2(x + dx * s)}" y="${n2(y + dy * s)}" width="${n2(w * s)}" height="${n2(high * s)}"/>`;
 }
 
-/** One edge of a cell, from a to b (0..1 along it). */
-function edge(x, y, d, a, b, cls) {
-  const px = (x + (d === 1 ? 1 : 0)) * U;
-  const py = (y + (d === 2 ? 1 : 0)) * U;
-  const [dx, dy] = d % 2 ? [0, U] : [U, 0];
-  return `<path class="${cls}" d="M${px + dx * a} ${py + dy * a}L${px + dx * b} ${py + dy * b}"/>`;
-}
+const circle = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
+/** The floor of a placed piece. */
+const outline = ({ def, o, x, y }) => (def.round ? circle((x + 1.5) * U, (y + 1.5) * U, 1.5 * U) : o.cells.map(([cx, cy]) => `M${(x + cx) * U} ${(y + cy) * U}h${U}v${U}h-${U}z`).join(''));
 
-const circle = (o, x, y, r) => `M${x * U + (o.w * U) / 2 - r} ${y * U + (o.h * U) / 2}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
-const outline = (o, x, y, round) => (round ? circle(o, x, y, (o.w * U) / 2) : o.cells.map(([cx, cy]) => `M${(x + cx) * U} ${(y + cy) * U}h${U}v${U}h-${U}z`).join(''));
+/** Straight walls: [x, y, length, up and down?] in units. */
+const slabs = (list, cls = '') => {
+  const t = THICK / 2;
+  const face = list.map(([x, y, l, v]) => (v ? `M${n2(x - t)} ${n2(y - t - HIGH)}h${THICK}v${n2(l + THICK + HIGH)}h${-THICK}z` : `M${n2(x - t)} ${n2(y - t - HIGH)}h${n2(l + THICK)}v${THICK + HIGH}h${n2(-l - THICK)}z`)).join('');
+  const top = list.map(([x, y, l, v]) => (v ? `M${n2(x - t)} ${n2(y - t - HIGH)}h${THICK}v${n2(l + THICK)}h${-THICK}z` : `M${n2(x - t)} ${n2(y - t - HIGH)}h${n2(l + THICK)}v${THICK}h${n2(-l - THICK)}z`)).join('');
+  const shine = list.map(([x, y, l, v]) => (v ? `M${n2(x - t + 0.35)} ${n2(y - t - HIGH + 0.35)}v${n2(l + THICK - 0.7)}` : `M${n2(x - t + 0.35)} ${n2(y - t - HIGH + 0.35)}h${n2(l + THICK - 0.7)}`)).join('');
+  return `<g class="walls ${cls}"><path class="wall-face" d="${face}"/><path class="wall-top" d="${top}"/><path class="wall-shine" d="${shine}"/></g>`;
+};
+/** Part of the wall of a round room, from angle a to b, in degrees clockwise from the right. */
+const bend = (x, y, a, b) => {
+  const at = (d) => `${n2((x + 1.5) * U + 1.5 * U * Math.cos((d * Math.PI) / 180))} ${n2((y + 1.5) * U + 1.5 * U * Math.sin((d * Math.PI) / 180))}`;
+  return `M${at(a)}A${1.5 * U} ${1.5 * U} 0 0 1 ${at(b)}`;
+};
+const bends = (d, cls = '') => `<g class="walls ${cls}">${[0, 0.9, 1.8, 2.7].map((up) => `<path class="bend-face" d="${d}" transform="translate(0 ${-up})"/>`).join('')}<path class="bend-top" d="${d}" transform="translate(0 ${-HIGH})"/></g>`;
+
+/** The light something throws on the floor around it. */
+const spill = (t, x, y) => {
+  const { light, w, d } = SPRITES[t.name];
+  if (!light) return '';
+  const [a, b] = (t.h % 2 ? [d, w] : [w, d]).map((n) => (n * t.s * 0.5 + 0.3) * U);
+  return `<ellipse fill="url(#light-${light})" cx="${n2((x + t.x) * U)}" cy="${n2((y + t.y) * U)}" rx="${n2(a)}" ry="${n2(b)}"/>`;
+};
+
+/** Points, with the icon of the type, on the piece of floor with the least on it. */
+function tag({ def, o, x, y, r, f }, points) {
+  const wide = `${points}`.length > 1 ? 10.6 : 8.6;
+  const icon = def.type in TYPE_ICON;
+  const w = wide + (icon ? 8.4 : 0);
+  let spot = [(x + 3) * U - w / 2 - 1.5, (y + 3) * U - 5.2];
+  if (!def.round) {
+    const full = furnish(def, r, f).filter((t) => !SPRITES[t.name].flat).map((t) => { const b = ground(t); return [b[0] * U, b[1] * U - SPRITES[t.name].h * U * 0.6, b[2] * U, b[3] * U]; });
+    let best = Infinity;
+    for (const [cx, cy] of o.cells) for (const [sx, sy] of [[1, 1], [0, 1], [1, 0], [0, 0]]) {
+      const [px, py] = [cx * U + (sx ? U - w / 2 - 2.2 : w / 2 + 2.2), cy * U + (sy ? U - 9.6 : 7)];
+      const b = [px - w / 2, py - 3.9, px + w / 2, py + 3.9];
+      const cost = full.reduce((a, q) => a + Math.max(0, Math.min(b[2], q[2]) - Math.max(b[0], q[0])) * Math.max(0, Math.min(b[3], q[3]) - Math.max(b[1], q[1])), 0) - 6 * sy - 3 * sx;
+      if (cost < best) { best = cost; spot = [x * U + px, y * U + py]; }
+    }
+  }
+  const [cx, cy] = spot.map(n2);
+  const left = n2(cx - w / 2);
+  return `<g class="module ${def.type}"><rect class="tag" x="${left}" y="${n2(cy - 3.9)}" width="${w}" height="7.8" rx="2.2"/>${icon ? `<path class="floor" d="M${n2(left + 2.2)} ${n2(cy - 3.6)}h6.4v7.2h-6.4a1.9 1.9 0 0 1-1.9-1.9v-3.4a1.9 1.9 0 0 1 1.9-1.9z"/>${line(TYPE_ICON[def.type], n2(left + 1.3), n2(cy - 3.2), 6.4, 'emblem')}` : ''}<text class="points" x="${n2(left + w - wide / 2)}" y="${n2(cy + 2.5)}">${points}</text></g>`;
+}
 
 /**
- * A module at x, y (cells). `hatches`: states from readStation, or nothing for a card,
- * where every hatch is drawn open.
+ * Draws pieces with their walls and furniture. rooms: { id, x, y, r, f, hatches?, points?, airtight?, cls? }.
+ * `hatches` are the states from readStation; without them every hatch is drawn open.
  */
-export function moduleArt(id, { x = 0, y = 0, r = 0, f = 0 }, { hatches, points, cls = '', attrs = '' } = {}) {
-  const def = piece(id);
-  const o = orient(id, r, f);
-  const has = (cx, cy) => o.cells.some((c) => c[0] === cx && c[1] === cy);
-  let walls = '';
-  let openings = '';
-  for (const [cx, cy] of o.cells) for (let d = 0; d < 4; d++) {
-    if (has(cx + DX[d], cy + DY[d])) continue;
-    const i = o.hatches.findIndex((q) => q[0] === cx && q[1] === cy && q[2] === d);
-    if (i < 0) { if (!def.round) walls += edge(x + cx, y + cy, d, 0, 1, 'wall'); continue; }
-    const state = hatches ? hatches[i].state : 'open';
-    const middle = `translate(${(x + cx + 0.5 + DX[d] / 2) * U} ${(y + cy + 0.5 + DY[d] / 2) * U}) rotate(${d * 90})`;
-    // A round room reaches its hatches through a short neck.
-    if (def.round) walls += `<path class="neck" d="M-5.2 0V3H5.2V0z" transform="${middle}"/><path class="wall" d="M-5.2 -0.6V2.4M5.2 -0.6V2.4" transform="${middle}"/>`;
-    else walls += edge(x + cx, y + cy, d, 0, 0.24, 'wall') + edge(x + cx, y + cy, d, 0.76, 1, 'wall');
-    if (state === 'blocked') openings += edge(x + cx, y + cy, d, 0.2, 0.8, 'blocked');
-    // An open hatch: a docking collar that sticks out into space.
-    if (state === 'open') openings += `<path class="collar" d="M-4.6 0V-5H4.6V0M-6.2 -5H6.2" transform="${middle}"/>`;
+export function stationArt(rooms) {
+  const all = rooms.map((p) => ({ ...p, def: piece(p.id), o: orient(p.id, p.r, p.f) }));
+  let floors = '';
+  let marks = '';
+  const items = []; // [how far to the front, svg]
+  const drawn = new Map(); // walls and hatches: two rooms share one
+  const rows = new Map();
+  const put = (y, svg) => items.push([y, svg]);
+  const wall = (x, y, from, to, v) => {
+    const at = v ? (y + 1) * U - 0.02 : y * U;
+    const key = `${v ? 'v' : 'h'}${y}`;
+    if (!rows.has(key)) rows.set(key, { at, list: [] });
+    rows.get(key).list.push([(x + (v ? 0 : from)) * U + (v || !from ? 0 : THICK / 2), (y + (v ? from : 0)) * U + (v && from ? THICK / 2 : 0), (to - from) * U - (from ? THICK / 2 : 0) - (to < 1 ? THICK / 2 : 0), v]);
+  };
+  const lit = new Set(all.flatMap((m) => (m.airtight ? m.o.cells.map(([cx, cy]) => `${m.x + cx},${m.y + cy}`) : [])));
+  const used = new Set(all.flatMap((m) => m.o.cells.map(([cx, cy]) => `${m.x + cx},${m.y + cy}`)));
+
+  for (const m of all) {
+    const { def, o, x, y, r, f } = m;
+    const has = (cx, cy) => o.cells.some((c) => c[0] === cx && c[1] === cy);
+    const d = outline(m);
+    // The floor turns with the room, and starts at its corner.
+    const [ox, oy] = [x * U, y * U];
+    let shade = '';
+    if (def.round) {
+      shade += `<path fill="url(#shade-round)" d="${d}"/>`;
+      const at = o.hatches.map((q) => [0, 90, 180, 270][(q[2] + 3) % 4]).sort((a, b) => a - b);
+      const cuts = [];
+      let from = 0;
+      for (const a of [...at, 360]) {
+        if (a > from) cuts.push([from + (at.includes(from) ? 9.6 : 0), a - (at.includes(a % 360) ? 9.6 : 0)]);
+        from = a;
+      }
+      const cut = cuts.flatMap(([a, b]) => (a < 180 && b > 180 ? [[a, 180], [180, b]] : [[a, b]]));
+      const part = (back) => cut.filter(([a]) => (a >= 180) === back).map(([a, b]) => bend(x, y, a, b)).join('');
+      put(y * U + 0.01, bends(part(true)));
+      put((y + 3) * U - 0.01, bends(part(false)));
+    }
+    for (const [cx, cy] of o.cells) for (let side = 0; side < 4; side++) {
+      if (has(cx + DX[side], cy + DY[side])) continue;
+      const v = side % 2;
+      const [wx, wy] = [x + cx + (side === 1 ? 1 : 0), y + cy + (side === 2 ? 1 : 0)];
+      const i = o.hatches.findIndex((q) => q[0] === cx && q[1] === cy && q[2] === side);
+      if (!def.round && side === 0) shade += `<rect fill="url(#shade-n)" x="${(x + cx) * U}" y="${wy * U}" width="${U}" height="7"/>`;
+      if (!def.round && side === 3) shade += `<rect fill="url(#shade-w)" x="${wx * U}" y="${(y + cy) * U}" width="8" height="${U}"/>`;
+      if (!def.round && side === 1) shade += `<rect fill="url(#shade-e)" x="${wx * U - 5}" y="${(y + cy) * U}" width="5" height="${U}"/>`;
+      const key = `${wx},${wy},${v}`;
+      const state = i < 0 ? 'wall' : m.hatches ? m.hatches[i].state : 'open';
+      const before = drawn.get(key);
+      const [hx, hy] = [(wx + (v ? 0 : 0.5)) * U, (wy + (v ? 0.5 : 0)) * U];
+      if (before === undefined || (before === 'wall' && state === 'blocked')) {
+        // A hatch leads out: down the screen when it is on the lower side.
+        const turn = (side + 2) % 4;
+        const front = v ? (wy + 0.78) * U : hy + (side === 2 ? 0.03 : 0.02);
+        if (state === 'open') put(side === 0 ? hy - 0.1 : front, sprite('port', hx, hy, turn));
+        if (state === 'blocked') put(front, sprite('shut', hx, hy, turn));
+        if (state === 'link') put(front, sprite('sill', hx, hy, turn));
+      }
+      if (!def.round) {
+        if (state === 'wall') { if (before === undefined || before === 'round') wall(wx, wy, 0, 1, v); }
+        else if (before === undefined || before === 'round') { wall(wx, wy, 0, GAP, v); wall(wx, wy, 1 - GAP, 1, v); }
+        // Portholes in the outside of a wall that faces us.
+        if (state === 'wall' && side === 2 && !used.has(`${x + cx},${y + cy + 1}`)) for (const k of [0.27, 0.73]) put(wy * U + 0.05, `<rect class="porthole ${lit.has(`${x + cx},${y + cy}`) ? 'lit' : ''}" x="${n2((x + cx + k) * U - 2)}" y="${n2(wy * U - 1.6)}" width="4" height="1.9" rx="0.95"/>`);
+      }
+      if (before === undefined || state !== 'wall') drawn.set(key, def.round && state === 'wall' ? 'round' : state);
+    }
+    const things = furnish(def, r, f);
+    const flats = things.filter((t) => SPRITES[t.name].flat).map((t) => sprite(t.name, (x + t.x) * U, (y + t.y) * U, t.h, t.s)).join('');
+    floors += `<g transform="translate(${ox} ${oy})"><path fill="url(#floor-${def.type}${r % 2 ? '-turned' : ''})" d="${outline({ def, o, x: 0, y: 0 })}"/></g>${m.airtight ? `<path class="lamplight" d="${d}"/>` : ''}${shade}${flats}${things.map((t) => spill(t, x, y)).join('')}`;
+    for (const t of things) if (!SPRITES[t.name].flat) put((y + ground(t)[3]) * U, sprite(t.name, (x + t.x) * U, (y + t.y) * U, t.h, t.s));
+    if (m.cls) marks += `<path class="mark ${m.cls}" d="${def.round ? d : edge(m, has)}" transform="translate(0 ${-HIGH})"/>`;
+    if (m.points !== undefined) marks += tag(m, m.points);
   }
-  const spot = emblemSpot(o.cells);
-  const size = spot.size * U;
-  const [ex, ey] = [(x + spot.x + 0.5) * U, (y + spot.y + 0.5) * U];
-  const floor = outline(o, x, y, def.round);
-  const painted = def.classic;
-  let marks = painted ? '' : `<ellipse class="rug" cx="${ex}" cy="${ey}" rx="${size * 0.56}" ry="${size * 0.52}"/>${line(emblem(def), ex - size / 2, ey - size / 2, size, 'emblem')}`;
-  if (points !== undefined) {
-    // In a corner of the cell furthest from the drawing.
-    const [px, py] = [...o.cells].sort((a, b) => Math.hypot(b[0] - spot.x, b[1] - spot.y) - Math.hypot(a[0] - spot.x, a[1] - spot.y) || b[1] - a[1] || b[0] - a[0])[0];
-    const [cx, cy] = [(x + px + 1) * U - 6, (y + py + 1) * U - 5.4];
-    const half = `${points}`.length > 1 ? 5.4 : 4.4;
-    // A painting has no pattern to tell its type by, so the type's icon stands next to the points.
-    if (painted) marks += `<rect class="tag floor" x="${cx - half - 8}" y="${cy - 3.8}" width="10" height="7.6" rx="2"/>${line(TYPE_ICON[def.type], cx - half - 7.2, cy - 3.2, 6.4, 'emblem')}`;
-    marks += `<rect class="tag" x="${cx - half}" y="${cy - 3.8}" width="${half * 2}" height="7.6" rx="2"/><text class="points" x="${cx}" y="${cy + 2.4}">${points}</text>`;
-  }
-  let ground = `<path class="floor" d="${floor}"/><path class="pattern" d="${floor}" fill="url(#floor-${def.type})"/>`;
-  if (def.round) {
-    // The wall runs round behind the necks of the hatches.
-    walls = `<path class="wall" d="${floor}"/>${walls}`;
-  }
-  if (painted) ground += painting(def, o, x, y, r, f, floor);
-  return `<g class="module ${def.type} ${cls}" ${attrs}>${ground}${walls}${openings}${marks}</g>`;
+  for (const { at, list } of rows.values()) put(at, slabs(list));
+  return `<g class="floors">${floors}</g>${items.sort((a, b) => a[0] - b[0]).map((i) => i[1]).join('')}${marks}`;
 }
+
+/** The outside of a piece as separate lines, to mark it. */
+const edge = ({ o, x, y }, has) => o.cells.flatMap(([cx, cy]) => [0, 1, 2, 3].filter((d) => !has(cx + DX[d], cy + DY[d])).map((d) =>
+  `M${(x + cx + (d === 1 ? 1 : 0)) * U} ${(y + cy + (d === 2 ? 1 : 0)) * U}${d % 2 ? 'v' : 'h'}${U}`)).join('');
+
+/** What readStation says about a station, in the form stationArt wants. */
+export const drawable = (rooms, info, isModule) => rooms.map((p, i) => ({ ...p, hatches: info[i].hatches, airtight: info[i].airtight, points: isModule(p.id) || info[i].points ? info[i].points : undefined }));
 
 /** A module on a card. */
 export function planArt(id) {
   const o = orient(id);
   const pad = 9;
-  return `<svg class="plan-art" viewBox="${-pad} ${-pad} ${o.w * U + 2 * pad} ${o.h * U + 2 * pad}" style="--w:${o.w * U + 2 * pad}" aria-hidden="true">${moduleArt(id, {})}</svg>`;
+  return `<svg class="plan-art" viewBox="${-pad} ${-pad} ${o.w * U + 2 * pad} ${o.h * U + 2 * pad}" style="--w:${o.w * U + 2 * pad}" aria-hidden="true">${stationArt([{ id, x: 0, y: 0, r: 0, f: 0 }])}</svg>`;
 }
 
-/** The sky: a grid to build on, and stars, always the same ones. */
+/** Space, and the grid to build on. */
 export const SKY = (() => {
-  let seed = 11;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   let grid = '';
-  for (let i = 1; i < LOT; i++) grid += `M${i * U} 0V${LOT * U}M0 ${i * U}H${LOT * U}`;
-  let stars = '';
-  for (let i = 0; i < 110; i++) stars += `<circle cx="${(rnd() * LOT * U).toFixed(1)}" cy="${(rnd() * LOT * U).toFixed(1)}" r="${(0.3 + rnd() ** 3 * 1.1).toFixed(2)}"/>`;
-  return `<rect class="sky" width="${LOT * U}" height="${LOT * U}"/><path class="grid" d="${grid}"/><g class="stars">${stars}</g>`;
+  for (let i = 0; i <= LOT; i++) for (let j = 0; j <= LOT; j++) grid += `M${i * U - 1.2} ${j * U}h2.4M${i * U} ${j * U - 1.2}v2.4`;
+  let full = '';
+  for (let i = 1; i < LOT; i++) full += `M${i * U} 0V${LOT * U}M0 ${i * U}H${LOT * U}`;
+  const [x, y, w, h] = VIEW;
+  return `<image href="${FILES}/sky.webp" x="${x}" y="${y}" width="${w}" height="${h}"/><path class="grid" d="${full}"/><path class="grid cross" d="${grid}"/>`;
 })();
 
 /** The hull around a station. It lights up around airtight modules. */
 export function hullArt(rooms, info) {
-  const hull = (lit) => rooms.flatMap((p, i) => (info[i].airtight === lit ? [outline(orient(p.id, p.r, p.f), p.x, p.y, piece(p.id).round)] : [])).join('');
-  return `<path class="hull" d="${hull(false)}"/><path class="hull lit" d="${hull(true)}"/>`;
+  const hull = (lit) => rooms.flatMap((p, i) => (info[i].airtight === lit ? [outline({ def: piece(p.id), o: orient(p.id, p.r, p.f), x: p.x, y: p.y })] : [])).join('');
+  const [dark, lit] = [hull(false), hull(true)];
+  return `<path class="keel" d="${dark}${lit}" transform="translate(0 2.4)"/><path class="glow" d="${lit}"/><path class="hull" d="${dark}"/><path class="hull lit" d="${lit}"/>`;
 }
 
-/** Floor patterns, once per page. */
-export const DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${Object.entries({
-  quarters: ['M0 2.5H10M0 7.5H10M3 2.5V7.5M8 7.5V12.5M8 -2.5V2.5', 10],
-  garden: ['M2 4l1-3 1 3M7 9l1-3 1 3', 10],
-  tank: ['M0 3c2.5-3 2.5 3 5 0s2.5 3 5 0M0 8c2.5-3 2.5 3 5 0s2.5 3 5 0', 10],
-  engine: ['M0 0h5v5H0zM5 5h5v5H5z', 10, 1],
-  reactor: ['M0 0H10M0 5H10M2.5 0V5M7.5 5V10', 10],
-  tube: ['M0 10L10 0', 10],
-  hub: ['M0 0H10V10H0zM0 5H10M5 0V10', 10],
-}).map(([m, [d, s, solid]]) => `<pattern id="floor-${m}" width="${s}" height="${s}" patternUnits="userSpaceOnUse"><path class="${solid ? 'weave-solid' : 'weave'}" d="${d}"/></pattern>`).join('')}</defs></svg>`;
+const SIZE = 4 * U; // a floor picture covers 4 × 4 cells
+/** Floors and shadows, once per page. */
+export const DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${['quarters', 'garden', 'tank', 'engine', 'reactor', 'tube', 'hub'].flatMap((t) => ['', '-turned'].map((turn) =>
+  `<pattern id="floor-${t}${turn}" width="${SIZE}" height="${SIZE}" patternUnits="userSpaceOnUse"${turn ? ' patternTransform="rotate(90)"' : ''}><image href="${FILES}/floor-${t}.webp" width="${SIZE}" height="${SIZE}"/></pattern>`)).join('')}
+<linearGradient id="shade-n" x2="0" y2="1"><stop offset="0.15" stop-color="#0a0d18" stop-opacity="0.42"/><stop offset="1" stop-color="#0a0d18" stop-opacity="0"/></linearGradient>
+<linearGradient id="shade-w"><stop offset="0.1" stop-color="#0a0d18" stop-opacity="0.42"/><stop offset="1" stop-color="#0a0d18" stop-opacity="0"/></linearGradient>
+<linearGradient id="shade-e" x1="1" x2="0"><stop offset="0.2" stop-color="#0a0d18" stop-opacity="0.24"/><stop offset="1" stop-color="#0a0d18" stop-opacity="0"/></linearGradient>
+<radialGradient id="shade-round" cx="0.54" cy="0.53" r="0.55"><stop offset="0.68" stop-color="#0a0d18" stop-opacity="0"/><stop offset="1" stop-color="#0a0d18" stop-opacity="0.5"/></radialGradient>
+${Object.entries({ grow: '#ff6fbe', warm: '#ffb45a', cool: '#7feaf5' }).map(([k, c]) => `<radialGradient id="light-${k}"><stop offset="0.45" stop-color="${c}" stop-opacity="0.6"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join('')}
+</defs></svg>`;

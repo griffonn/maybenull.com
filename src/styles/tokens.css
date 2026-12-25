@@ -61,15 +61,15 @@
   --module-engine: #f6cfdc;
   --module-reactor: #fbd3b0;
   --module-tube: #e9e6df;   /* tubes and the hub */
+  --wall-top: #d3d8de;      /* the walls of a station: from above */
+  --wall-shine: #f2f5f7;    /* their lit edge */
+  --wall-face: #7f8897;     /* their side */
+  --lamplight: #ffd98a;     /* the light in an airtight module, its windows */
   --hull: #a9adb8;          /* the outside of a station */
   --lamp: #ffd24a;          /* the same, around airtight modules */
   --sky: #1b2440;           /* space */
   --sky-2: #2a3556;         /* the grid on it */
-  --sky-ink: #e6eaf5;       /* stars, open hatches */
-  --cloth-1: #c2410c;       /* what the crew wears */
-  --cloth-2: #2a64b0;
-  --cloth-3: #137236;
-  --cloth-4: #8f560a;
+  --sky-ink: #e6eaf5;       /* stars */
 
   /* ---------- Color: over photos and 3D views (same in both modes: the image is the background) ---------- */
   --on-photo: #fb923c;        /* the main face box, landmarks, wireframe: bright ember */
@@ -191,15 +191,15 @@
     --module-engine: #55283c;
     --module-reactor: #5e3519;
     --module-tube: #3a3a40;
+    --wall-top: #aeb5bf;
+    --wall-shine: #d0d6dd;
+    --wall-face: #636c7a;
+    --lamplight: #ffd98a;
     --hull: #666b78;
     --lamp: #a87b12;
     --sky: #0c1020;
     --sky-2: #1a2138;
     --sky-ink: #c3c9da;
-    --cloth-1: #fb923c;
-    --cloth-2: #7cb0ec;
-    --cloth-3: #4ade80;
-    --cloth-4: #e6b422;
 
     --astro-code-token-comment: #7d7b75;
     --astro-code-token-keyword: #fb923c;
