@@ -4,7 +4,7 @@
 import { PAIRS, TYPES, TYPE_IDS } from './data.js';
 import * as E from './engine.js';
 import { TUBE_COST, piece } from './modules.js';
-import { U, hullArt, moduleArt, planArt, typeIcon } from './art.js';
+import { U, drawable, hullArt, planArt, stationArt, typeIcon } from './art.js';
 
 const at = (id, x, y, r = 0, f = 0) => ({ id, x, y, r, f });
 const HUB = at('hub', 5, 5);
@@ -19,9 +19,9 @@ function scene(rooms, label, bad = false) {
   const b = E.bounds(rooms);
   const pad = 14;
   const [x, y, w, h] = [b.x0 * U - pad, b.y0 * U - pad, (b.x1 - b.x0 + 1) * U + 2 * pad, (b.y1 - b.y0 + 1) * U + 2 * pad];
-  const drawn = bad ? rooms.length - 1 : rooms.length;
-  return `<svg class="scene" viewBox="${x} ${y} ${w} ${h}" style="--w:${w}" role="img" aria-label="${label}"><rect class="sky" x="${x}" y="${y}" width="${w}" height="${h}"/>${hullArt(rooms.slice(0, drawn), info)}${rooms.map((p, i) =>
-    moduleArt(p.id, p, { hatches: info[i].hatches, points: E.isModule(p.id) && i < drawn ? info[i].points : undefined, cls: i >= drawn ? 'ghost bad' : info[i].airtight ? 'airtight' : '' })).join('')}</svg>`;
+  const drawn = drawable(rooms, info, E.isModule);
+  const last = bad ? stationArt([{ ...drawn.pop(), points: undefined, cls: 'bad' }]) : '';
+  return `<svg class="scene" viewBox="${x} ${y} ${w} ${h}" style="--w:${w}" role="img" aria-label="${label}"><rect class="sky" x="${x}" y="${y}" width="${w}" height="${h}"/>${hullArt(rooms.slice(0, drawn.length), info)}${stationArt(drawn)}${last && `<g class="ghost bad">${last}</g>`}</svg>`;
 }
 const example = (title, pictures, text) => `<figure class="example"><h3>${title}</h3><div class="scenes">${pictures}</div><figcaption>${text}</figcaption></figure>`;
 

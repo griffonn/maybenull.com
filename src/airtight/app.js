@@ -8,7 +8,7 @@ import * as E from './engine.js';
 import { TUBES, TUBE_COST, piece } from './modules.js';
 import { botMove } from './bot.js';
 import { computerMove, mind, wakeMind } from './mind.js';
-import { DEFS, SKY, hullArt, moduleArt, planArt, typeIcon } from './art.js';
+import { SKY, U, VIEW, drawable, hullArt, planArt, stationArt, typeIcon } from './art.js';
 import { START, closest, expected, fromCode, newRating, rate, readRating, results, settling, toCode } from './rating.js';
 import { SHOUTS, prizes, report, stationName } from './flavour.js';
 import { Line, randomId } from './net.js';
@@ -356,7 +356,6 @@ function openTable() {
 }
 
 function setup() {
-  document.body.insertAdjacentHTML('beforeend', DEFS);
   $('name').value = store.get('airtight-name') ?? '';
   $('name').addEventListener('input', () => {
     store.set('airtight-name', $('name').value.trim());
@@ -545,8 +544,8 @@ function burst(room, type) {
     const el = document.createElement('span');
     el.className = `bit ${type}`;
     el.textContent = bits;
-    el.style.left = `${((p.x + o.w / 2) / LOT) * 100}%`;
-    el.style.top = `${((p.y + o.h / 2) / LOT) * 100}%`;
+    el.style.left = `${(((p.x + o.w / 2) * U - VIEW[0]) / VIEW[2]) * 100}%`;
+    el.style.top = `${(((p.y + o.h / 2) * U - VIEW[1]) / VIEW[3]) * 100}%`;
     $('stage').append(el);
     const a = Math.random() * Math.PI * 2;
     const d = 30 + Math.random() * 80;
@@ -600,13 +599,15 @@ function renderTop() {
 function renderBoard() {
   const p = game.players[ui.shown];
   const info = E.readStation(p.rooms);
-  fill($('station'), SKY + hullArt(p.rooms, info) + p.rooms.map((r, i) =>
-    moduleArt(r.id, r, { hatches: info[i].hatches, points: E.isModule(r.id) || info[i].points ? info[i].points : undefined, cls: `${info[i].airtight ? 'airtight' : ''} ${ui.room === i ? 'chosen' : ''}`, attrs: `data-room="${i}"` })).join(''));
+  const rooms = drawable(p.rooms, info, E.isModule);
+  if (rooms[ui.room]) rooms[ui.room].cls = 'chosen';
+  fill($('station'), SKY + hullArt(p.rooms, info) + stationArt(rooms));
   $('board').setAttribute('aria-label', `${p.name}'s station: ${p.rooms.map((r, i) => `${piece(r.id).name}, ${plural(info[i].points, 'point')}${info[i].airtight ? ', airtight' : ''}`).join('; ')}`);
   crew.setStation(`${ui.shown}`, p.rooms, info);
   const g = ui.placing;
   $('stage').classList.toggle('placing', !!g);
-  fill($('ghost'), g ? moduleArt(g.id, g, { hatches: g.bad ? undefined : E.readStation([...game.players[viewer].rooms, g]).at(-1).hatches, cls: `ghost ${g.bad ? 'bad' : ''}` }) : '');
+  $('ghost').setAttribute('class', `ghost ${g?.bad ? 'bad' : ''}`);
+  fill($('ghost'), g ? stationArt([{ ...g, cls: g.bad ? 'bad' : 'good', hatches: g.bad ? undefined : E.readStation([...game.players[viewer].rooms, g]).at(-1).hatches }]) : '');
 }
 
 const reasons = (why) => why.map(([n, t]) => `${n > 0 ? '+' : ''}${n} ${t}`).join(', ');
@@ -856,7 +857,7 @@ $('copy-report').addEventListener('click', () => copy(`${$('report').innerText}\
 const stage = $('stage');
 const cellAt = (e) => {
   const box = $('board').getBoundingClientRect();
-  return [((e.clientX - box.left) / box.width) * LOT, ((e.clientY - box.top) / box.height) * LOT];
+  return [(((e.clientX - box.left) / box.width) * VIEW[2] + VIEW[0]) / U, (((e.clientY - box.top) / box.height) * VIEW[3] + VIEW[1]) / U];
 };
 let drag = null;
 stage.addEventListener('pointerdown', (e) => {

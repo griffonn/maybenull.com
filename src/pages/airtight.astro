@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Wordmark from '../components/Wordmark.astro';
 import { GUIDE } from '../airtight/guide.js';
+import { DEFS, VIEW } from '../airtight/art.js';
 ---
 
 <Base
@@ -81,7 +82,7 @@ import { GUIDE } from '../airtight/guide.js';
     <p id="round" class="meta round"></p>
     <div id="players" class="players"></div>
     <div id="stage" class="stage" tabindex="0" role="application" aria-label="The station. While placing a module: arrow keys move it, R turns, F flips, N finds the next spot, Enter builds, Escape cancels.">
-      <svg id="board" viewBox="-1.5 -1.5 243 243" role="img">
+      <svg id="board" viewBox={VIEW.join(' ')} role="img">
         <g id="station"></g>
         <g id="people"></g>
         <g id="ghost"></g>
@@ -118,6 +119,7 @@ import { GUIDE } from '../airtight/guide.js';
 
   <h2>how to play</h2>
   <p>Build a station around a hub. Most points after 9 rounds wins (8 rounds with four players, so everyone goes first equally often). You start with 8 coins, and nothing is hidden: the score you see is the score. In Airtight Classic, some start with 9, because without that coin they won a little less often: the second builder of the first round if there are two of you, the second and the third if there are four.</p>
+  <Fragment set:html={DEFS} />
   <div id="guide" set:html={GUIDE} />
 
   <h2>notes</h2>
@@ -156,8 +158,9 @@ import { GUIDE } from '../airtight/guide.js';
   <h2>credits</h2>
   <p class="note">
     Airtight is an original game for people who like tile-laying board games such as Castles of Mad King Ludwig. It isn't
-    a version of that game and uses none of its rules text, tiles or art. The drawings and the sounds are made in code by the
-    page. The rooms of Airtight Classic were painted by Nano Banana, Google's image model. Signatures for the relays use <a href="https://github.com/paulmillr/noble-curves">noble-curves</a> (MIT).
+    a version of that game and uses none of its rules text, tiles or art. The furniture, the
+    plants and the crew are 3D models written in code and rendered with <a href="https://www.blender.org">Blender</a>; the page furnishes every room itself. A few surfaces
+    on them, such as moss and rust, come from Nano Banana, Google's image model. The sounds are made in code by the page. Signatures for the relays use <a href="https://github.com/paulmillr/noble-curves">noble-curves</a> (MIT).
   </p>
 </Base>
 
@@ -217,54 +220,40 @@ import { GUIDE } from '../airtight/guide.js';
   .stage.placing { touch-action: none; cursor: grab; }
   .stage > svg { display: block; width: 100%; height: auto; }
   .sky { fill: var(--sky); }
-  .grid { fill: none; stroke: var(--sky-2); stroke-width: 0.8; }
-  .stars { fill: var(--sky-ink); }
-  .hull { fill: var(--hull); stroke: var(--hull); stroke-width: 6; stroke-linejoin: round; }
+  .grid { fill: none; stroke: var(--sky-2); stroke-width: 0.6; opacity: 0.35; }
+  .grid.cross { stroke: var(--sky-ink); stroke-width: 0.5; }
+  .placing .grid { opacity: 0.9; }
+  .keel { fill: var(--sky); stroke: var(--sky); stroke-width: 7; stroke-linejoin: round; opacity: 0.75; }
+  .hull { fill: var(--hull); stroke: var(--hull); stroke-width: 5.6; stroke-linejoin: round; }
   .hull.lit { fill: var(--lamp); stroke: var(--lamp); }
-  .neck { fill: var(--module-tube); }
-  .module.quarters .neck { fill: var(--module-quarters); }
-  .module.garden .neck { fill: var(--module-garden); }
-  .module.tank .neck { fill: var(--module-tank); }
-  .module.engine .neck { fill: var(--module-engine); }
-  .module.reactor .neck { fill: var(--module-reactor); }
-  .rug { fill: var(--bg); opacity: 0.55; }
-  .module.airtight .rug { fill: var(--lamp); opacity: 1; }
-
-  .module .floor { fill: var(--module-tube); }
+  .glow { fill: none; stroke: var(--lamp); stroke-width: 11; stroke-linejoin: round; opacity: 0.22; }
+  .lamplight { fill: var(--lamplight); opacity: 0.16; }
+  .wall-face { fill: var(--wall-face); }
+  .wall-top { fill: var(--wall-top); }
+  .wall-shine { fill: none; stroke: var(--wall-shine); stroke-width: 0.7; }
+  .bend-face, .bend-top { fill: none; stroke: var(--wall-face); stroke-width: 2.6; }
+  .bend-top { stroke: var(--wall-top); }
+  .porthole { fill: var(--sky); }
+  .porthole.lit { fill: var(--lamplight); }
+  .module .floor, .ring .floor { fill: var(--module-tube); }
   .module.quarters .floor { fill: var(--module-quarters); }
   .module.garden .floor { fill: var(--module-garden); }
   .module.tank .floor { fill: var(--module-tank); }
   .module.engine .floor { fill: var(--module-engine); }
   .module.reactor .floor { fill: var(--module-reactor); }
-  .weave { fill: none; stroke: var(--fg); stroke-width: 0.6; opacity: 0.16; }
-  .weave-solid { fill: var(--fg); opacity: 0.07; }
-  .wall { fill: none; stroke: var(--fg); stroke-width: 2.4; stroke-linecap: square; }
-  .collar { fill: none; stroke: var(--sky-ink); stroke-width: 1.6; }
-  .plan-art .collar { stroke: var(--fg); }
-  .ghost .collar { stroke: var(--lamp); }
-  .blocked { fill: none; stroke: var(--danger); stroke-width: 3.4; }
-  .emblem { fill: none; stroke: var(--fg); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .emblem { fill: none; stroke: var(--fg); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .tag { fill: var(--bg); stroke: var(--fg); stroke-width: 0.6; }
   .points { font: 600 7px var(--mono); fill: var(--fg); text-anchor: middle; }
-  #board .module { cursor: pointer; }
-  .module.chosen .wall { stroke: var(--accent); }
-  .ghost { opacity: 0.92; }
-  .ghost .wall { stroke: var(--accent); stroke-width: 3; }
+  .mark { fill: none; stroke-width: 2.6; stroke-linecap: square; }
+  .mark.chosen, .mark.good { stroke: var(--on-photo); }
+  .mark.bad { stroke: var(--danger); }
+  #station { cursor: pointer; }
+  .placing #station { cursor: inherit; }
   .ghost.bad { opacity: 0.55; }
-  .ghost.bad .wall { stroke: var(--danger); stroke-dasharray: 3 3; }
   .stage.placing #people { opacity: 0.35; }
 
-  .person .body { fill: var(--cloth); stroke: var(--fg); stroke-width: 0.8; stroke-linejoin: round; }
-  .cloth-1 { --cloth: var(--cloth-1); }
-  .cloth-2 { --cloth: var(--cloth-2); }
-  .cloth-3 { --cloth: var(--cloth-3); }
-  .cloth-4 { --cloth: var(--cloth-4); }
-  .person .head { fill: var(--bg); stroke: var(--fg); stroke-width: 0.9; }
-  .person .hat { fill: var(--cloth); stroke: var(--fg); stroke-width: 0.8; stroke-linejoin: round; }
   .person .says { font: 600 6px var(--sans); fill: var(--fg); stroke: var(--bg); stroke-width: 2px; paint-order: stroke; text-anchor: middle; }
   .person { pointer-events: none; }
-  .person.walks .bob { animation: airtight-bob 0.32s ease-in-out infinite alternate; }
-  @keyframes airtight-bob { to { transform: translateY(-1.6px) rotate(3deg); } }
   .thud { animation: airtight-thud 0.22s ease-out; }
   @keyframes airtight-thud { 30% { transform: translateY(3px) scale(0.995); } }
 

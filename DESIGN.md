@@ -108,15 +108,15 @@ image processing (padding a crop with black) are not design colors and stay in c
 ### Modules (`/airtight/` only)
 
 `--module-quarters`, `--module-garden`, `--module-tank`, `--module-engine`, `--module-reactor` and
-`--module-tube` (tubes and the hub): pale floors in light mode, deep ones in dark mode, with walls,
-drawings and text on them in `--fg`. Each type also has its own floor pattern and icon, and its name
-is written on every card, so the color is never needed to play. In Airtight Classic a painting takes the place
-of the floor, pattern and emblem, and the type's icon stands on its floor color next to the points. Rooms there are
+`--module-tube` (tubes and the hub): the color of a type on cards, plans and labels, pale in light mode
+and deep in dark mode, with text on it in `--fg`. Each type also has its own floor, light and icon, and its name
+is written on every card, so the color is never needed to play. Rooms in Airtight Classic are
 squares, rectangles, circles and corners only; a circle is always 3 × 3 cells with
-its hatches in the middles of its sides, and the hull follows it, so space shows in the corners. Paintings are never
-mirrored or upside down, whichever way a room is turned. `--sky`, `--sky-2` and `--sky-ink`
-are space, its grid, and stars and open hatches: dark in both modes. `--hull` is the edge of a station
-against it, `--lamp` the same edge around airtight modules, `--cloth-1…4` what the crew wears.
+its hatches in the middles of its sides, and the hull follows it, so space shows in the corners. `--sky`, `--sky-2` and
+`--sky-ink` are space, its grid, and stars: dark in both modes. `--hull` is the edge of a station
+against it, `--lamp` the same edge around airtight modules. `--wall-top`, `--wall-shine` and `--wall-face` are the
+walls from above, their lit edge and their side, `--lamplight` the light in an airtight module. The colors of the
+sprites, and of the shade and lamp light on a floor that go with them, are the same in both modes and stay in code.
 
 ### Charts
 
@@ -261,9 +261,21 @@ and "credits" (a `note` paragraph with licenses).
 board: players, the station, modules in a strip that scrolls sideways, and one action bar stuck to the
 bottom of the window with the one primary button. It is the exception to "quiet motion": the crew
 walks about, confetti flies, and new things pop. Nothing there moves on any other page, and
-`prefers-reduced-motion` keeps everyone in place. All drawings are made in `src/airtight/art.js`:
-2.4-unit walls, a line drawing on a round rug, a collar sticking out for an open hatch, a red bar
-for a blocked one, and a hull that lights up when a module is airtight. The rules on the page are pictures from the same code
+`prefers-reduced-motion` keeps everyone in place.
+
+Stations are pictures of one place seen through one camera: from above and a little from the front, so a floor cell
+stays square and height goes up the screen, with the light from the upper left. Everything in them follows that:
+
+- Furniture, plants, hatches and crew are 3D models in `scripts/airtight/props.py`, rendered in four directions by
+  `render.py`, so shadows and fronts stay right however a room is turned. Never turn or mirror a sprite in the page.
+- It is a space station first: metal decks, plants in trays and pods under pink grow lights, things strapped or
+  bolted down. A garden has no lawn, and nothing grows out of the floor.
+- Walls, hull and windows are drawn in `src/airtight/art.js` from the tokens. `rooms.js` says what belongs in each
+  room, and `furnish.js` finds places for it that keep every hatch free and a way between them.
+- An open hatch sticks out with green lights, a blocked one is striped red, and the hull lights up when a module is airtight.
+- A new thing gets a model, a place in `rooms.js`, and a run of `scripts/airtight/test-rooms.mjs`.
+
+The rules on the page are pictures from the same code
 (`guide.js`): show a rule as a small station with one line under it, not as a paragraph.
 
 ## 7. Charts in posts
