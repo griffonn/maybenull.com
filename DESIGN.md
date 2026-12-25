@@ -118,6 +118,10 @@ against it, `--lamp` the same edge around airtight modules. `--wall-top`, `--wal
 walls from above, their lit edge and their side, `--lamplight` the light in an airtight module. The colors of the
 sprites, and of the shade and lamp light on a floor that go with them, are the same in both modes and stay in code.
 
+`--seat-1` … `--seat-4` are the players, in the order of the table, with `--on-seat` for text on them: on their badge, their
+price tags, and what modules are worth to them. They are checked for colorblind safety against each other (protan/deutan ΔE ≥ 8, both
+modes), and always come with the player's letter. `--coin` and `--on-coin` are money.
+
 ### The island (`/moat/` only)
 
 `--guild-cooks`, `--guild-ghosts`, `--guild-knights`, `--guild-scholars`, `--guild-beasts` and `--guild-gardeners`
@@ -283,6 +287,22 @@ stays square and height goes up the screen, with the light from the upper left. 
   room, and `furnish.js` finds places for it that keep every hatch free and a way between them.
 - An open hatch sticks out with green lights, a blocked one is striped red, and the hull lights up when a module is airtight.
 - A new thing gets a model, a place in `rooms.js`, and a run of `scripts/airtight/test-rooms.mjs`.
+
+Space has no edge. The board is a camera (`camera.js`) that steps back when a station grows or a module could go somewhere
+out of sight, and never comes closer than 10 cells.
+
+Movement on the table says what happened, and nothing else moves. It is all in `motion.js`:
+
+- **Things come from somewhere and go somewhere.** A price tag flies from the hand or the badge of its owner to the card, and when the
+  card is bought, to the purse of whoever gets paid. A module flies from its card to the station. What nobody wants falls off.
+- **Stations lie next to each other** in the order of the table. Changing between them is a flight sideways, and the plate in the corner says whose it is.
+- **Numbers count** to their new value, when the thing that changes them arrives. A price that drops shows the old one struck through and a green −1.
+- 0.3 to 0.7 seconds each; one after the other when they have to be read. Copies fly in a layer over the page (`.air`), so the page
+  itself is always right and a movement can be cut short. With `prefers-reduced-motion` or in a hidden tab, everything is just there.
+
+The strip on top of a card (`.fit`) is what the module adds to the score of the station on show, right now, on its best spot (`E.spots`): a
+bar in the color of that player, full for the most points. The best one they can pay for is filled, starred and named above the cards. Too
+expensive ones are gray and say so. The lobby has a choice to hide the star, or the whole strip. Pointing at a card shows that spot on the station.
 
 The rules on the page are pictures from the same code
 (`guide.js`): show a rule as a small station with one line under it, not as a paragraph.

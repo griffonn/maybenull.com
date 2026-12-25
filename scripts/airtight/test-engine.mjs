@@ -3,7 +3,7 @@
 import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import assert from 'node:assert/strict';
-import { ADJECTIVES, CONTRACTS, KINDS, LOT, TYPE_IDS, foes, friends } from '../../src/airtight/data.js';
+import { ADJECTIVES, CONTRACTS, KINDS, TYPE_IDS, foes, friends } from '../../src/airtight/data.js';
 import * as E from '../../src/airtight/engine.js';
 import * as M from '../../src/airtight/modules.js';
 import { botMove, moves, thinkMove } from '../../src/airtight/bot.js';
@@ -91,7 +91,23 @@ const card = (id) => M.piece(id).value;
 assert.equal(E.problem([hub], { id: bay, x: 7, y: 6, r: 0, f: 0 }), null);
 assert.match(E.problem([hub], { id: bay, x: 7, y: 5, r: 0, f: 0 }), /hatches has to meet/);
 assert.match(E.problem([hub], { id: bay, x: 6, y: 6, r: 0, f: 0 }), /already something/);
-assert.match(E.problem([hub], { id: bay, x: 11, y: 6, r: 0, f: 0 }), /outside the grid/);
+assert.match(E.problem([hub], { id: bay, x: 11, y: 6, r: 0, f: 0 }), /hatches has to meet/);
+{
+  // Space has no edge: a long row of tubes in every direction, and still room for more.
+  for (const [dx, dy, x, y] of [[-1, 0, 4, 5], [1, 0, 7, 6], [0, -1, 6, 4], [0, 1, 5, 7]]) {
+    const rooms = [hub];
+    for (let i = 0; i < 60; i++) {
+      const next = { id: 'cross', x: x + dx * i, y: y + dy * i, r: 0, f: 0 };
+      assert.equal(E.problem(rooms, next), null);
+      assert(E.placements(rooms, 'cross').some((p) => p.x === next.x && p.y === next.y));
+      rooms.push(next);
+    }
+    const info = E.readStation(rooms);
+    assert.equal(info.reduce((a, r) => a + r.blocked, 0), 0);
+    assert.equal(Math.max(...E.distances(info)), 60);
+    assert.equal(E.progress('span', rooms, info)[0], 62);
+  }
+}
 {
   const rooms = [hub, { id: bay, x: 7, y: 6, r: 0, f: 0 }, { id: bunks, x: 8, y: 4, r: 1, f: 0 }];
   const info = E.readStation(rooms); // the shelf's second hatch is on top, where the socks stand upright
@@ -148,6 +164,10 @@ assert.match(E.problem([hub], { id: bay, x: 11, y: 6, r: 0, f: 0 }), /outside th
   assert.equal(n.players[1 - me].coins, 20 + 4);
   assert.throws(() => E.apply(s, me, { type: 'end' }), /first/);
   assert.throws(() => E.apply(n, 1 - me, { type: 'rest' }), /not your turn/);
+  assert.throws(() => E.apply(s, me, { type: 'build', slot: 0, ...spot, x: spot.x + 4000, y: spot.y - 1 }), /not a place/);
+  const list = E.spots(s, me, 0);
+  assert.equal(list.length, E.placements(s.players[me].rooms, s.market[0].id).length);
+  assert(list.every((p, i) => !i || p.gain <= list[i - 1].gain));
   assert.throws(() => E.apply(s, me, { type: 'build', slot: 0, x: 0.5, y: 0, r: 0, f: 0 }), /not a place/);
   // A reactor with one hatch is airtight at once, and gives the action back.
   s.market[0].id = 'reactor.fuse-box';
@@ -222,6 +242,8 @@ for (let g = shard[0]; g < games; g += shard[1]) {
         if (m.type === 'end') continue;
         const next = E.apply(s, seat, m);
         const { [seat]: p } = next.players;
+        const points = (q) => E.score(q, seat).total - E.score(q, seat).coins;
+        assert.equal(E.gain(s, seat, to).total, points(next) - points(s), 'gain() is off');
         assert.deepEqual([to.coins, to.free, to.sealing, to.acts, to.tube, to.rooms.length], [p.coins, p.free, p.sealing, next.did.acts, next.did.tube, p.rooms.length]);
       }
     }
@@ -230,7 +252,6 @@ for (let g = shard[0]; g < games; g += shard[1]) {
       assert(p.coins >= 0);
       const cells = p.rooms.flatMap((r) => E.orient(r.id, r.r, r.f).cells.map(([x, y]) => [x + r.x, y + r.y]));
       assert.equal(new Set(cells.map(String)).size, cells.length, 'modules overlap');
-      assert(cells.every(([x, y]) => x >= 0 && y >= 0 && x < LOT && y < LOT));
       assert(!E.distances(E.readStation(p.rooms)).includes(-1), 'a module is cut off');
     }
   }

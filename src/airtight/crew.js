@@ -2,8 +2,7 @@
 // furniture, and do in each what one does there. Their pictures are made by scripts/airtight/render.py: four directions
 // next to each other (towards you, left, away, right), and under each other standing and two steps.
 
-import { LOT } from './data.js';
-import { orient } from './engine.js';
+import { bounds, orient } from './engine.js';
 import { furnish, ground } from './furnish.js';
 import { piece } from './modules.js';
 import { U } from './art.js';
@@ -12,7 +11,6 @@ import SPRITES from './sprites.js';
 const DX = [0, 1, 0, -1];
 const DY = [-1, 0, 1, 0];
 const FINE = 8; // steps per cell
-const SIDE = LOT * FINE;
 const DOES = {
   quarters: ['zzz', 'shh', '…'], engine: ['clang', 'LOUDER', 'hm?'], tank: ['drip', '≈', 'brr'], reactor: ['phew', 'ooh', 'ow!'],
   garden: ['achoo', '✿', 'bzz'], tube: ['excuse me', '→', '←'], hub: ['hello!', 'shoes?'],
@@ -20,13 +18,17 @@ const DOES = {
 const PEOPLE = Object.keys(SPRITES).filter((n) => n.startsWith('crew-'));
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-/** Where people can walk: for each small square of the grid what a step on it costs, or 0. */
+/** Where people can walk: for each small square under the station what a step on it costs, or 0. */
 function groundPlan(rooms, info) {
+  // A square of the grid with the whole station in it. ox, oy: its corner, in cells. Everything below counts from there.
+  const b = bounds(rooms);
+  const [ox, oy] = [b.x0 - 1, b.y0 - 1];
+  const SIDE = (Math.max(b.x1 - b.x0, b.y1 - b.y0) + 3) * FINE;
   const cost = new Uint8Array(SIDE * SIDE);
   const room = new Int16Array(SIDE * SIDE).fill(-1);
   const each = ([x0, y0, x1, y1], fn) => {
-    for (let j = Math.max(0, Math.floor(y0 * FINE)); j < Math.min(SIDE, Math.ceil(y1 * FINE)); j++) {
-      for (let i = Math.max(0, Math.floor(x0 * FINE)); i < Math.min(SIDE, Math.ceil(x1 * FINE)); i++) fn(j * SIDE + i, (i + 0.5) / FINE, (j + 0.5) / FINE);
+    for (let j = Math.max(0, Math.floor((y0 - oy) * FINE)); j < Math.min(SIDE, Math.ceil((y1 - oy) * FINE)); j++) {
+      for (let i = Math.max(0, Math.floor((x0 - ox) * FINE)); i < Math.min(SIDE, Math.ceil((x1 - ox) * FINE)); i++) fn(j * SIDE + i, (i + 0.5) / FINE + ox, (j + 0.5) / FINE + oy);
     }
   };
   rooms.forEach((p, k) => {
@@ -61,8 +63,11 @@ function groundPlan(rooms, info) {
     const [a, b] = h.d % 2 ? [0.2, 0.13] : [0.13, 0.2];
     each([mx - a, my - b, mx + a, my + b], (at) => { cost[at] = 1; });
   }
-  return { cost, room };
+  return { cost, room, side: SIDE, ox, oy };
 }
+/** The middle of a small square, in cells, and the square that a place is in. */
+const middle = ({ side, ox, oy }, at) => [((at % side) + 0.5) / FINE + ox, (Math.floor(at / side) + 0.5) / FINE + oy];
+const squareAt = ({ side, ox, oy }, [x, y]) => Math.floor((y - oy) * FINE) * side + Math.floor((x - ox) * FINE);
 
 export class Crew {
   constructor(layer) {
@@ -79,15 +84,22 @@ export class Crew {
     requestAnimationFrame(loop);
   }
 
+  /** What the board shows, in cells from left to right, so that nobody talks off its edge. */
+  setView(x0, x1) { this.view = [x0, x1]; }
+
   /** Call when the station on show changes. `who` names the station, so people stay put when it only grows. */
   setStation(who, rooms, info) {
     const key = `${who}:${rooms.map((p) => [p.id, p.x, p.y, p.r, p.f]).join()}`;
     if (key === this.key) return;
     this.key = key;
     this.rooms = rooms;
+    const old = this.plan;
     this.plan = groundPlan(rooms, info);
     if (who !== this.who) { this.people = []; this.layer.textContent = ''; }
     this.who = who;
+    // The plan grew with the station, so its squares have other numbers now.
+    const same = (at) => squareAt(this.plan, middle(old, at));
+    for (const p of this.people) { p.at = same(p.at); p.path = p.path.map(same); }
     const want = Math.min(7, 1 + Math.floor(rooms.length / 2));
     while (this.people.length < want) this.add();
   }
@@ -103,7 +115,8 @@ export class Crew {
     const { cost, room } = this.plan;
     const free = [...cost.keys()].filter((k) => cost[k] === 1 && room[k] === 0);
     const at = free[Math.floor(((n * 0.37 + 0.2) % 1) * free.length)];
-    const p = { g, w, h, image: g.querySelector('image'), says: g.querySelector('text'), at, path: [], x: ((at % SIDE) + 0.5) / FINE, y: (Math.floor(at / SIDE) + 0.5) / FINE, wait: 0.4 * n + 0.2, speed: 0.8 + 0.18 * (n % 4), gone: 0, turn: 0 };
+    const [x0, y0] = middle(this.plan, at);
+    const p = { g, w, h, image: g.querySelector('image'), says: g.querySelector('text'), at, path: [], x: x0, y: y0, wait: 0.4 * n + 0.2, speed: 0.8 + 0.18 * (n % 4), gone: 0, turn: 0 };
     this.people.push(p);
     this.put(p, 0);
   }
@@ -125,12 +138,13 @@ export class Crew {
           p.says.textContent = '';
           p.path = this.route(p.at);
           if (!p.path.length) p.wait = 2;
-          if (calm.matches && p.path.length) { p.at = p.path.at(-1); p.path = []; p.x = ((p.at % SIDE) + 0.5) / FINE; p.y = (Math.floor(p.at / SIDE) + 0.5) / FINE; p.wait = 1e9; this.put(p, 0); }
+          if (calm.matches && p.path.length) { p.at = p.path.at(-1); p.path = []; [p.x, p.y] = middle(this.plan, p.at); p.wait = 1e9; this.put(p, 0); }
         }
         continue;
       }
       const next = p.path[0];
-      const [dx, dy] = [((next % SIDE) + 0.5) / FINE - p.x, (Math.floor(next / SIDE) + 0.5) / FINE - p.y];
+      const [nx, ny] = middle(this.plan, next);
+      const [dx, dy] = [nx - p.x, ny - p.y];
       const d = Math.hypot(dx, dy);
       const go = p.speed * dt;
       if (d > 0.02) p.turn = Math.abs(dx) > Math.abs(dy) * 0.9 ? (dx < 0 ? 1 : 3) : dy < 0 ? 2 : 0;
@@ -143,7 +157,7 @@ export class Crew {
           if (Math.random() < 0.6) p.turn = 0;
           const does = DOES[piece(this.rooms[Math.max(0, this.plan.room[p.at])].id).type];
           if (Math.random() < 0.7) p.says.textContent = does[Math.floor(Math.random() * does.length)];
-          p.says.setAttribute('x', Math.max(18, Math.min(LOT * U - 18, p.x * U)) - p.x * U); // not off the edge of the board
+          p.says.setAttribute('x', Math.max(this.view[0] * U + 18, Math.min(this.view[1] * U - 18, p.x * U)) - p.x * U);
           this.put(p, 0);
           continue;
         }
@@ -154,7 +168,7 @@ export class Crew {
 
   /** A walk to a random spot in a random module, around the furniture. */
   route(from) {
-    const { cost, room } = this.plan;
+    const { cost, room, side: SIDE } = this.plan;
     const best = new Float32Array(SIDE * SIDE).fill(Infinity);
     const back = new Int32Array(SIDE * SIDE).fill(-1);
     // Steps cost whole numbers up to 14, so a ring of lists does for a queue.

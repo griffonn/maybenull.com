@@ -8,6 +8,8 @@ import { U, drawable, hullArt, planArt, stationArt, typeIcon } from './art.js';
 
 const at = (id, x, y, r = 0, f = 0) => ({ id, x, y, r, f });
 const HUB = at('hub', 5, 5);
+/** A price tag, as on the table. */
+const pin = (n, seat, letter) => `<span class="pin" style="--seat: var(--seat-${seat})"><b>${n}</b><i>${letter}</i></span>`;
 const coin = (n, who = '') => `<span class="coin">${n}</span>${who ? `<span class="hint">${who}</span>` : ''}`;
 const sum = (...parts) => `<p class="sum">${parts.join(' ')}</p>`;
 const yes = '<b class="yes">✓</b>';
@@ -75,15 +77,15 @@ export const GUIDE = `
   <li><b>+${E.STIPEND} coins</b><span>and the next round</span></li>
 </ol>
 <div class="examples">
-${example('Pin your tags', `<div class="tagged">${planArt(GARDEN)}<span class="pinned">${big}</span><span class="pinned">${small}</span></div>`,
-    `${sum(coin(tagged, 'bank'), '+', coin(big, 'Ann'), '+', coin(small, 'you'), '=', `<b>${tagged + big + small} coins</b>`)}
+${example('Pin your tags', `<div class="tagged">${planArt(GARDEN)}${pin(big, 2, 'A')}${pin(small, 1, 'Y')}</div>`,
+    `${sum(coin(tagged, 'bank'), '+', `${pin(big, 2, 'A')}<span class="hint">Ann</span>`, '+', `${pin(small, 1, 'Y')}<span class="hint">you</span>`, '=', `<b>${tagged + big + small} coins</b>`)}
     <p>Ben buys it: Ann gets ${big}, you get ${small}. If you buy it, your own ${small} go to the bank. The price is the same for everybody.</p>`)}
 ${example('Make hatches meet', `<div>${scene(met, 'A garden whose hatch meets a hatch of the hub')}${yes}</div><div>${scene(missed, 'A garden beside the hub, with its hatch against a wall', true)}${no}</div>`,
     '<p>Turn it, flip it, put it anywhere. One of its hatches has to meet a hatch of your station.</p>')}
 ${example('Mind the neighbors', scene(touching, 'A garden that touches two quarters'),
     `${equation(touching, 1)}<p>The garden likes quarters. Touching is enough: only one of these two shares a hatch with it.</p>`)}
 ${example("Don't block a hatch", scene(blocked, 'A garden with one hatch facing the wall of the hub'),
-    `${equation(blocked, 1)}<p>A hatch against a wall or the edge of the grid costs a point. A hatch open to space costs nothing.</p>`)}
+    `${equation(blocked, 1)}<p>A hatch against a wall costs a point. A hatch open to space costs nothing, and space has no edge.</p>`)}
 ${example('Close every hatch', `${scene(leaky, 'An engine with one open hatch')}<span class="arrow" aria-label="then">→</span>${scene(sealed, 'The same engine with a tube on its last hatch: the hull lights up')}`,
     `<p>The tube closes the last hatch, so the engine is <b>airtight</b>. It lights up and pays its bonus once: ${2 * piece(TUBA).hatches.length} coins.</p>`)}
 ${example('Shop around', `<div class="fading">${[3, 2, 1].map((n) => coin(n)).join('<span class="arrow">→</span>')}<span class="arrow">→</span><s>scrap</s></div>`,
@@ -96,6 +98,8 @@ ${example('Friends and foes', ring(), '<p><span class="key friends"></span> Frie
 ${example('Only in Airtight Classic', `${scene(dome, 'A round garden that touches a tank and two quarters')}`,
     `${equation(dome, 1)}<p>Every type counts once, so it wants a mixed crowd. A round room touches others only in the middles of its sides.</p>
     ${equation(rose, 1)}<p>And a ${piece(ROSE.id).name} counts tanks anywhere in the station, near or far.</p>`)}
+${example('What is it worth to you?', `<div class="worthy">${[[9, 1, '★ best'], [6, 0.67, ''], [11, 1, 'too dear']].map(([n, w, word], i) => `<span class="fit ${['best', '', 'dear'][i]}" style="--seat: var(--seat-1); --fit: ${w}"><span class="fit-bar"></span><b>+${n}</b><span class="fit-word">${word}</span></span>`).join('')}</div>`,
+    '<p>On top of every card: the points it adds right now, on its best spot of the station you are looking at. The best one that its builder can pay for has a star. Tap a name to see what the others want, then pin your tag on it.</p>')}
 ${example('Then add it up', `<div class="endgame">
     <p>Contract, first <b>+${E.FIRST}</b></p><p>Contract, later <b>+${E.LATER}</b></p>
     <p>Most in demand <span>${typeIcon('tank').repeat(3)}</span> <b>+${E.DEMAND}</b></p>
