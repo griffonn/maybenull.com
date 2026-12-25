@@ -48,32 +48,83 @@ for (const t of TYPE_IDS) {
   assert(Object.values(tally).every((n) => n === 800), 'every type comes up equally often');
   for (const bad of ['garden', 'garden.9.1.xx.00W.1.1..0.1', 'shed.1.1.xx.00W.1.1..0.1', '<b>.1.1.xx.00W.1.1..0.1']) assert.throws(() => M.piece(bad), /no such module/);
 }
+// Airtight Classic: the fixed set.
+{
+  assert.equal(M.CLASSIC.length, 75);
+  for (const what of ['id', 'name', 'line']) assert.equal(new Set(M.CLASSIC.map((p) => p[what])).size, 75, `two modules share a ${what}`);
+  // Every type has the same mix, so none is favoured.
+  const mix = (t) => {
+    const own = M.CLASSIC.filter((p) => p.type === t);
+    const list = (f) => own.map(f).sort().join();
+    return [list((p) => p.shape), list((p) => p.hatches.length), list((p) => p.cost), list((p) => (p.effect ? `${p.effect.reach} ${p.effect.n}` : 'plain'))];
+  };
+  for (const t of TYPE_IDS) {
+    assert.deepEqual(mix(t), mix(TYPE_IDS[0]), t);
+    for (const [others, sign] of [[friends(t), 1], [foes(t), -1]]) {
+      const count = others.map((o) => M.CLASSIC.filter((p) => p.type === t && p.effect?.type === o && Math.sign(p.effect.n) === sign).length);
+      assert.equal(count[0], count[1], `${t} plays favourites`);
+    }
+  }
+  for (const p of M.CLASSIC) {
+    const has = (x, y) => p.cells.some((c) => c[0] === x && c[1] === y);
+    if (p.round) for (const [x, y, d] of p.hatches) assert.deepEqual([x, y], [1 + DX[d], 1 + DY[d]], `${p.id}: a hatch off the middle`);
+    assert(p.value >= 1 && p.value <= 10 && p.cost >= 1 && p.cost <= 8, p.id);
+    const inFront = p.hatches.map(([x, y, d]) => `${x + DX[d]},${y + DY[d]}`);
+    assert(inFront.length > 0 && new Set(inFront).size === inFront.length, p.id);
+    for (const [x, y, d] of p.hatches) assert(has(x, y) && !has(x + DX[d], y + DY[d]), p.id);
+    if (p.effect?.type) assert((p.effect.n > 0 ? friends : foes)(p.type).includes(p.effect.type), p.id);
+    assert.equal(new Set(M.CLASSIC.filter((q) => q.type === p.type && q.form === p.form && q.round === p.round)).size, 1, `${p.id} has a twin`);
+  }
+  const random = rng(3);
+  const deck = M.newDeck((list) => list.map((v) => [random(), v]).sort((a, b) => a[0] - b[0]).map((q) => q[1]));
+  assert.equal(new Set(deck).size, 75);
+  for (let k = 0; k < 75; k += 5) assert.equal(new Set(deck.slice(k, k + 5).map((id) => M.piece(id).type)).size, 5);
+  for (const bad of ['garden', 'garden.shed', '<b>', 'garden.0.99.xx.00W10E.3.3.quarters.2.1']) assert.throws(() => M.piece(bad), /no such module/);
+}
 assert.equal(E.turns('cross').length, 1);
 assert.equal(E.turns('long').length, 4);
 
 // ---------- placing, hatches, air ----------
 const hub = { id: 'hub', x: 5, y: 5, r: 0, f: 0 }; // hatches: 5,5 W; 6,5 N; 6,6 E; 5,6 S
-const bay = 'garden.3.0.xx.00W10E.2.1.quarters.2.1'; // 2 points, and 2 per Quarters touching it
-const bunks = 'quarters.0.0.xx.00W10E.1.1.engine.-2.2';
+const [bay, bunks] = ['garden.herb-shelf', 'quarters.sock-exchange']; // both two cells; the shelf likes quarters, the socks like reactors
+const card = (id) => M.piece(id).value;
 assert.equal(E.problem([hub], { id: bay, x: 7, y: 6, r: 0, f: 0 }), null);
 assert.match(E.problem([hub], { id: bay, x: 7, y: 5, r: 0, f: 0 }), /hatches has to meet/);
 assert.match(E.problem([hub], { id: bay, x: 6, y: 6, r: 0, f: 0 }), /already something/);
 assert.match(E.problem([hub], { id: bay, x: 11, y: 6, r: 0, f: 0 }), /outside the grid/);
 {
-  const rooms = [hub, { id: bay, x: 7, y: 6, r: 0, f: 0 }, { id: bunks, x: 9, y: 6, r: 0, f: 0 }];
-  const info = E.readStation(rooms);
+  const rooms = [hub, { id: bay, x: 7, y: 6, r: 0, f: 0 }, { id: bunks, x: 8, y: 4, r: 1, f: 0 }];
+  const info = E.readStation(rooms); // the shelf's second hatch is on top, where the socks stand upright
   assert(info[1].airtight && !info[2].airtight);
-  assert.equal(info[1].points, 2 + 2);
-  assert.equal(info[2].points, 1);
+  assert.equal(info[1].points, card(bay) + 2);
+  assert.equal(info[2].points, card(bunks));
   assert.deepEqual(info[1].linked, [0, 2]);
   assert.deepEqual(E.distances(info), [0, 1, 2]);
   assert.equal(E.sealPoints(rooms, info, 1), 4);
 }
 {
   // A module against a hatch blocks it.
-  const info = E.readStation([hub, { id: 'quarters.0.0.xx.00N10N.1.1..0.1', x: 7, y: 6, r: 1, f: 0 }, { id: 'cross', x: 4, y: 5, r: 0, f: 0 }]);
+  const info = E.readStation([hub, { id: 'quarters.whisper-booth', x: 7, y: 6, r: 0, f: 0 }, { id: 'cross', x: 4, y: 5, r: 0, f: 0 }]);
   assert.equal(info[0].hatches.filter((d) => d.state === 'blocked').length, 1);
   assert.equal(info[0].points, -1);
+}
+
+{
+  // The effects that reach further.
+  const at = (id, x, y, r = 0, f = 0) => ({ id, x, y, r, f });
+  const count = (rooms, i) => E.readStation(rooms)[i].points + E.readStation(rooms)[i].blocked - card(rooms[i].id);
+  const rose = 'garden.rose-court'; // +2 per tank anywhere
+  assert.equal(count([hub, at(rose, 7, 5)], 1), 0);
+  assert.equal(count([hub, at(rose, 7, 5), at('tank.kettle-room', 10, 6), at('tank.eel-tank', 0, 0)], 1), 4);
+  const start = E.newGame({ seats: ['a', 'b', 'c', 'd'].map((name) => ({ name })), seed: 5, mode: 'classic' });
+  assert.deepEqual([0, 1, 2, 3].map((i) => start.players[(start.first + i) % 4].coins), [8, 9, 9, 8]);
+  for (const mode of ['classic', 'random']) assert(E.newGame({ seats: ['a', 'b', 'c'].map((name) => ({ name })), seed: 5, mode }).players.every((p) => p.coins === E.START_COINS));
+  const dome = 'garden.salad-dome'; // +2 per type touching it; tubes and the hub are no type
+  assert.equal(count([hub, at(dome, 7, 5), at('cross', 8, 4)], 1), 0);
+  assert.equal(count([hub, at(dome, 7, 5), at('tank.kettle-room', 10, 6), at('quarters.sock-exchange', 7, 8)], 1), 4);
+  // A round room touches only in the middles of its sides, and nothing can be built in its corners.
+  assert.equal(count([hub, at(dome, 7, 5), at('tank.mop-cupboard', 10, 7), at('quarters.post-room', 9, 8)], 1), 0);
+  assert.match(E.problem([hub, at(dome, 7, 5)], at('cross', 7, 5)), /already something/);
 }
 
 // ---------- tags, money, actions ----------
@@ -99,7 +150,7 @@ assert.match(E.problem([hub], { id: bay, x: 11, y: 6, r: 0, f: 0 }), /outside th
   assert.throws(() => E.apply(n, 1 - me, { type: 'rest' }), /not your turn/);
   assert.throws(() => E.apply(s, me, { type: 'build', slot: 0, x: 0.5, y: 0, r: 0, f: 0 }), /not a place/);
   // A reactor with one hatch is airtight at once, and gives the action back.
-  s.market[0].id = 'reactor.0.0.xx.00W.1.1..0.99';
+  s.market[0].id = 'reactor.fuse-box';
   const again = E.apply(s, me, { type: 'build', slot: 0, ...E.placements(s.players[me].rooms, s.market[0].id)[0] });
   assert.equal(again.did.acts, 1);
   const done = E.apply(again, me, { type: 'rest' });
@@ -107,23 +158,23 @@ assert.match(E.problem([hub], { id: bay, x: 11, y: 6, r: 0, f: 0 }), /outside th
 }
 
 // ---------- nobody sees more than a person would ----------
-{
+for (const mode of ['random', 'classic']) {
   // Two games that differ only in what is hidden have to look the same, and get the same move.
   const random = rng(5);
   const judge = (x, count) => Float32Array.from({ length: count }, (_, i) => x.subarray(i * FEATURES, (i + 1) * FEATURES).reduce((a, v, k) => a + v * Math.sin(k + 1), 0));
-  let s = E.newGame({ seats: [{ name: 'a' }, { name: 'b' }, { name: 'c' }], seed: 11 });
+  let s = E.newGame({ seats: [{ name: 'a' }, { name: 'b' }, { name: 'c' }], seed: 11, mode });
   let looked = 0;
   while (s.phase !== 'end') {
     const seat = s.players.findIndex((_, i) => E.mustAct(s, i));
     const other = structuredClone(s);
     other.rng = 12345;
-    other.bags = M.emptyBags();
+    if (mode === 'classic') other.deck.reverse(); else other.bags = M.emptyBags();
     if (s.phase === 'tag') other.players.forEach((p, i) => { if (i !== seat && p.tags) p.tags = [4, 3]; });
     assert.deepEqual(E.view(other, seat), E.view(s, seat));
     const [a, b] = await Promise.all([s, other].map((q) => thinkMove(E.view(q, seat), seat, judge, { random: rng(looked) })));
     assert.deepEqual(a, b);
     looked++;
-    assert(!/rng|bags/.test(Object.keys(E.view(s, seat)).join()));
+    assert(!/rng|deck|bags/.test(Object.keys(E.view(s, seat)).join()));
     s = E.apply(s, seat, botMove(E.view(s, seat), seat, random));
   }
   assert(looked > 50);
@@ -149,7 +200,7 @@ const out = [];
 for (let g = shard[0]; g < games; g += shard[1]) {
   const n = 2 + (g % 3);
   const random = rng(g * 7919);
-  let s = E.newGame({ seats: Array.from({ length: n }, (_, i) => ({ name: `bot ${i}`, bot: true })), seed: g });
+  let s = E.newGame({ seats: Array.from({ length: n }, (_, i) => ({ name: `bot ${i}`, bot: true })), seed: g, mode: g % 2 ? 'classic' : 'random' });
   let steps = 0;
   let slow = 0;
   while (s.phase !== 'end') {

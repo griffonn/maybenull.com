@@ -53,6 +53,11 @@ const equation = (rooms, i) => {
   return sum(...it.why.map(([n, why], k) => `<b class="${n < 0 ? 'minus' : ''}">${n < 0 ? '−' : k ? '+' : ''}${Math.abs(n)}</b><span class="hint">${why}</span>`), `= <b>${it.points}</b>`);
 };
 
+const DOME = at('garden.salad-dome', 7, 5);
+const ROSE = at('garden.rose-court', 7, 5);
+const dome = [HUB, DOME, at('tank.mop-cupboard', 10, 5, 3), at('quarters.sock-exchange', 8, 8, 1), at('quarters.whisper-booth', 9, 4)];
+const rose = [HUB, ROSE, at('tank.kettle-room', 10, 6), at('tank.eel-tank', 1, 5)];
+
 const tagged = piece(GARDEN).cost;
 const [big, small] = E.TAGS;
 const met = [HUB, at(GARDEN, 7, 6)];
@@ -88,6 +93,9 @@ ${example('Shop around', `<div class="fading">${[3, 2, 1].map((n) => coin(n)).jo
 <ul class="bonuses">${TYPE_IDS.map((t) => `<li>${planArt(SAMPLES[t]).replace('class="module', 'class="airtight module')}<span><b>${TYPES[t].name}</b><br>${TYPES[t].seal}</span></li>`).join('')}</ul>
 <div class="examples">
 ${example('Friends and foes', ring(), '<p><span class="key friends"></span> Friends: some modules gain points for touching one. <span class="key foes"></span> Foes: some lose points. It is on the card.</p>')}
+${example('Only in Airtight Classic', `${scene(dome, 'A round garden that touches a tank and two quarters')}`,
+    `${equation(dome, 1)}<p>Every type counts once, so it wants a mixed crowd. A round room touches others only in the middles of its sides.</p>
+    ${equation(rose, 1)}<p>And a ${piece(ROSE.id).name} counts tanks anywhere in the station, near or far.</p>`)}
 ${example('Then add it up', `<div class="endgame">
     <p>Contract, first <b>+${E.FIRST}</b></p><p>Contract, later <b>+${E.LATER}</b></p>
     <p>Most in demand <span>${typeIcon('tank').repeat(3)}</span> <b>+${E.DEMAND}</b></p>

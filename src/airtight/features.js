@@ -2,11 +2,13 @@
 // be trained again (scripts/airtight/train.sh): the order and scale are part of what it learned.
 
 import { CONTRACTS, LOT, TYPE_IDS } from './data.js';
-import { bounds, countType, isModule, key, orient, progress, stationPoints } from './engine.js';
+import { bounds, countType, isModule, key, kindsNear, orient, progress, stationPoints } from './engine.js';
 import { piece } from './modules.js';
 
 const CONTRACT_IDS = Object.keys(CONTRACTS);
-export const FEATURES = 71;
+export const FEATURES = 77;
+/** Each mode has its own network. Airtight's doesn't need the last six: only Airtight Classic has effects that reach further. */
+export const INPUTS = { random: 71, classic: 77 };
 
 /** The points on show, which the network's prediction is added to. */
 export const shown = (state, seat, to) => stationPoints(to.info) + to.sealing + state.players[seat].contracts;
@@ -30,7 +32,7 @@ export function features(state, seat, to, out) {
     let [all, tight, nearly, later, wanted] = [0, 0, 0, 0, 0];
     defs.forEach((d, i) => {
       // Space next to modules that care about this type: pleasure if positive, trouble if negative.
-      if (d.effect?.type === type) wanted += d.effect.n * Math.min(info[i].empty, 6);
+      if (d.effect?.reach === 'near' && d.effect.type === type) wanted += d.effect.n * Math.min(info[i].empty, 6);
       if (d.type !== type) return;
       all++;
       if (info[i].airtight) tight++;
@@ -70,5 +72,10 @@ export function features(state, seat, to, out) {
   for (const type of TYPE_IDS) put(state.market.filter((m, i) => i !== to.slot && piece(m.id).type === type).length / 2);
   put(rooms.filter((r) => isModule(r.id)).length / 9); put(defs.reduce((a, d) => a + d.hatches.length, 0) / 25);
   put(state.market.length / 7); put(Math.min(...state.players.map((p, i) => (i === seat ? 99 : p.coins))) / 10);
+
+  // Effects that reach further: what one more module of each type would bring wherever it goes,
+  // and what the types still missing around the showpieces would.
+  for (const type of TYPE_IDS) put(defs.reduce((a, d) => a + (d.effect?.reach === 'station' && d.effect.type === type ? d.effect.n : 0), 0) / 3);
+  put(defs.reduce((a, d, i) => a + (d.effect?.reach === 'kinds' ? d.effect.n * Math.min(5 - kindsNear(rooms, info[i]).size, info[i].empty) : 0), 0) / 10);
   return n;
 }

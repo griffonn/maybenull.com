@@ -3,12 +3,14 @@
 // that can be shown to the player.
 
 import { CONTRACTS, LOT, TYPE_IDS } from './data.js';
-import { HUB, TUBES, TUBE_COST, design, emptyBags, piece } from './modules.js';
+import { HUB, TUBES, TUBE_COST, design, emptyBags, isCorner, newDeck, piece } from './modules.js';
 
 export const TAGS = [4, 2]; // what each player pins on the modules, every round
 export const STIPEND = 2;
 export const REST = 5;
 export const START_COINS = 8;
+/** Airtight Classic: extra coins at the start, by the order of building in round one. */
+export const EXTRA_COINS = { 2: [0, 1], 3: [0, 0, 0], 4: [0, 1, 1, 0] };
 export const COINS_PER_POINT = 3;
 export const DEMAND = 4; // for the most modules of a type in demand
 /** Everyone goes first equally often with 3 or 4 players. */
@@ -83,7 +85,6 @@ export function turns(id) {
       const s = signature(orient(id, r, f));
       if (!seen.has(s)) seen.set(s, [r, f]);
     }
-    if (turnsOf.size > 5000) turnsOf = new Map();
     turnsOf.set(form, [...seen.values()]);
   }
   return turnsOf.get(form);
@@ -93,12 +94,17 @@ export function turns(id) {
 function survey(rooms) {
   const at = new Map();
   const hatches = new Set();
+  const corners = new Set(); // cells of round rooms where they touch nothing
   rooms.forEach((p, i) => {
     const o = orient(p.id, p.r, p.f);
-    for (const [x, y] of o.cells) at.set(key(p.x + x, p.y + y), i);
+    const def = piece(p.id);
+    for (const [x, y] of o.cells) {
+      at.set(key(p.x + x, p.y + y), i);
+      if (isCorner(def, x, y)) corners.add(key(p.x + x, p.y + y));
+    }
     for (const [x, y, d] of o.hatches) hatches.add(key(p.x + x, p.y + y) * 4 + d);
   });
-  return { at, hatches };
+  return { at, hatches, corners };
 }
 
 /** Why this placement is illegal, or null if it is fine. */
@@ -156,7 +162,7 @@ export function readStation(rooms) {
     for (const [cx, cy] of o.cells) for (let d = 0; d < 4; d++) {
       const x = p.x + cx + DX[d];
       const y = p.y + cy + DY[d];
-      if (!inLot(x, y)) continue;
+      if (!inLot(x, y) || map.corners.has(key(p.x + cx, p.y + cy)) || map.corners.has(key(x, y))) continue;
       const other = map.at.get(key(x, y));
       if (other === undefined) beside.add(key(x, y));
       else if (other !== self) near.add(other);
@@ -178,9 +184,12 @@ export function readStation(rooms) {
     const { value, effect } = piece(rooms[i].id);
     const why = [];
     if (value) why.push([value, 'on the card']);
-    if (effect) {
-      const count = it.near.filter((j) => piece(rooms[j].id).type === effect.type).length;
-      if (count) why.push([effect.n * count, `for ${count} ${effect.type}${count > 1 && effect.type !== 'quarters' ? 's' : ''} touching it`]);
+    if (effect?.reach === 'kinds') {
+      const count = kindsNear(rooms, it).size;
+      if (count) why.push([effect.n * count, `for ${count} ${count > 1 ? 'types' : 'type'} touching it`]);
+    } else if (effect) {
+      const count = (effect.reach === 'station' ? rooms : it.near.map((j) => rooms[j])).filter((r) => piece(r.id).type === effect.type).length;
+      if (count) why.push([effect.n * count, `for ${count} ${effect.type}${count > 1 && effect.type !== 'quarters' ? 's' : ''} ${effect.reach === 'station' ? 'in the station' : 'touching it'}`]);
     }
     it.blocked = it.hatches.filter((d) => d.state === 'blocked').length;
     if (it.blocked) why.push([-it.blocked, it.blocked > 1 ? `for ${it.blocked} blocked hatches` : 'for a blocked hatch']);
@@ -189,6 +198,9 @@ export function readStation(rooms) {
   });
   return info;
 }
+
+/** The different types of module that touch a piece. */
+export const kindsNear = (rooms, it) => new Set(it.near.filter((j) => isModule(rooms[j].id)).map((j) => piece(rooms[j].id).type));
 
 export const stationPoints = (info) => info.reduce((a, r) => a + r.points, 0);
 
@@ -274,10 +286,12 @@ export function score(state, seat) {
 
 // ---------- the game ----------
 
-/** seats: [{name, bot?}] */
-export function newGame({ seats, seed }) {
+/** seats: [{name, bot?}]. mode: 'random' (Airtight) or 'classic' (Airtight Classic). */
+export function newGame({ seats, seed, mode = 'random' }) {
   if (seats.length < 2 || seats.length > 4) throw new Error('Airtight is for 2 to 4 players.');
-  const s = { v: 1, rng: seed | 0, bags: emptyBags(), made: 0, rounds: ROUNDS[seats.length], round: 0, phase: 'tag', log: [], events: [] };
+  const s = { v: 1, mode, rng: seed | 0, rounds: ROUNDS[seats.length], round: 0, phase: 'tag', log: [], events: [] };
+  if (mode === 'classic') s.deck = newDeck((list) => shuffled(s, list));
+  else Object.assign(s, { bags: emptyBags(), made: 0 });
   s.contracts = shuffled(s, Object.keys(CONTRACTS)).slice(0, 3).map((id) => ({ id, by: [] }));
   s.demand = shuffled(s, TYPE_IDS).slice(0, 2);
   s.players = seats.map(({ name, bot = false }) => ({
@@ -287,6 +301,8 @@ export function newGame({ seats, seed }) {
   s.market = [];
   s.first = Math.floor(rnd(s) * seats.length);
   startRound(s);
+  // Measured (selfplay.mjs mirror): without these, some builders win a little too rarely. With three players it is even as it is.
+  if (mode === 'classic') EXTRA_COINS[seats.length].forEach((n, i) => { s.players[(s.first + i) % seats.length].coins += n; });
   return s;
 }
 
@@ -307,7 +323,7 @@ function startRound(s) {
   s.did = newDid();
   // What nobody bought gets a coin cheaper, and goes to scrap when it can't.
   s.market = s.market.filter((m) => bankPrice(m) > 1).map((m) => ({ id: m.id, dust: m.dust + 1, tags: Array(n).fill(0) }));
-  while (s.market.length < n + 3) s.market.push({ id: design(() => rnd(s), s.bags, ++s.made), dust: 0, tags: Array(n).fill(0) });
+  while (s.market.length < n + 3) s.market.push({ id: s.deck ? s.deck.pop() : design(() => rnd(s), s.bags, ++s.made), dust: 0, tags: Array(n).fill(0) });
   for (const p of s.players) { if (s.round > 1) p.coins += STIPEND; p.tags = null; }
   say(s, null, `Round ${s.round} of ${s.rounds}.`, { type: 'round' });
 }
@@ -506,6 +522,7 @@ function finish(s) {
 export function view(state, seat) {
   const s = structuredClone(state);
   delete s.rng;
+  delete s.deck;
   delete s.bags;
   s.seat = seat;
   if (s.phase === 'tag') s.players.forEach((p, i) => { if (i !== seat) p.tags = p.tags && []; });

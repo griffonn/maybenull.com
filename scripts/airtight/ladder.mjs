@@ -22,7 +22,7 @@ if (process.send) {
       let seed = 1 + ((g * 7919 + a * 104729 + b * 1299709) % 2147483646);
       const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
       const who = g % 2 ? [b, a] : [a, b]; // every deal twice, with the seats swapped
-      let s = E.newGame({ seats: [{ name: 'x' }, { name: 'y' }], seed: 91_000_000 + (g >> 1) });
+      let s = E.newGame({ seats: [{ name: 'x' }, { name: 'y' }], seed: 91_000_000 + (g >> 1), mode: process.env.MODE });
       while (s.phase !== 'end') {
         const i = s.players.findIndex((_, k) => E.mustAct(s, k));
         const p = field[who[i]];

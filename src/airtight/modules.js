@@ -1,11 +1,13 @@
-// The pieces. Tubes and the hub are fixed. Modules are designed at random when they come
-// up for sale, and priced so that no kind of module is a better buy than another.
+// The pieces. Tubes and the hub are always the same. Airtight designs its modules at random when
+// they come up for sale, and prices them so that no kind of module is a better buy than another.
+// Airtight Classic has a fixed set of 75 (set.js), with ids like garden.moss-lounge.
 //
-// A module's id says everything about it, so that a game stays a small piece of JSON:
+// The id of a random module says everything about it, so that a game stays a small piece of JSON:
 //   type.kind.adjective.shape.hatches.points.cost.other type.n.serial
 //   garden.2.11.xxx-xoo.00W21E.3.4.tank.2.17      n points per tank touching it
 
 import { ADJECTIVES, KINDS, TYPE_IDS, foes, friends } from './data.js';
+import { SET } from './set.js';
 
 const DX = [0, 1, 0, -1];
 const DY = [-1, 0, 1, 0];
@@ -21,7 +23,40 @@ export const TUBES = [
   fixed('elbow', 'Elbow', 'tube', 'xx-xo', '10E01S', TUBE_COST, 'Mind it.'),
 ];
 export const HUB = fixed('hub', 'Hub', 'hub', 'xx-xx', '00W10N11E01S', 0, 'Wipe your feet. All of them.');
-const FIXED = new Map([...TUBES, HUB].map((p) => [p.id, p]));
+
+/**
+ * The outlines in Airtight Classic. Only squares, rectangles, circles, and corners made of two
+ * rectangles. A circle has its hatches in the middles of its sides and touches others only
+ * there. Nothing fits in the corners it leaves, so they belong to it too: see isCorner.
+ */
+export const SHAPES = { R2: 'xx', R3: 'xxx', R6: 'xxx-xxx', S4: 'xx-xx', C9: 'xxx-xxx-xxx', L3: 'xx-xo', L5: 'xxx-xoo-xoo' };
+/** Is this cell (0..2, 0..2) one of the four corners that a round room only just reaches into? */
+export const isCorner = (p, x, y) => p.round && x !== 1 && y !== 1;
+/**
+ * Effects, as set.js writes them:
+ *   '+2 tank'            2 points for every tank touching it (or minus, for a dislike)
+ *   '+1 tank anywhere'   for every tank in the station
+ *   '+2 kinds'           for every different type of module touching it
+ */
+function effectOf(text) {
+  if (!text) return null;
+  const [n, what, anywhere] = text.split(' ');
+  return what === 'kinds' ? { n: Number(n), reach: 'kinds', type: null } : { n: Number(n), reach: anywhere ? 'station' : 'near', type: what };
+}
+const slug = (name) => name.toLowerCase().replace(/'/g, '').replace(/ /g, '-');
+/** The 75 modules of Airtight Classic. */
+export const CLASSIC = Object.entries(SET).flatMap(([type, rows]) => rows.map(([name, shape, hatches, cost, value, effect, line]) =>
+  ({ ...fixed(`${type}.${slug(name)}`, name, type, SHAPES[shape], hatches, cost, line), value, effect: effectOf(effect), shape, round: shape[0] === 'C', classic: true })));
+const FIXED = new Map([...TUBES, HUB, ...CLASSIC].map((p) => [p.id, p]));
+
+/**
+ * The deck for a game of Airtight Classic: every module once, in random order, but dealt so that
+ * each five in a row are of five types. `mix` shuffles a list.
+ */
+export function newDeck(mix) {
+  const piles = TYPE_IDS.map((type) => mix(CLASSIC.filter((m) => m.type === type).map((m) => m.id)));
+  return piles[0].flatMap((_, i) => mix(piles.map((pile) => pile[i])));
+}
 
 const FORMAT = /^([a-z]+)\.([0-5])\.(\d+)\.([xo-]{1,24})\.((?:\d\d[NESW]){1,6})\.(\d+)\.(\d+)\.([a-z]*)\.(-?\d)\.(\d+)$/;
 let known = new Map();
@@ -35,7 +70,7 @@ export function piece(id) {
   const [kind, line] = KINDS[type][look];
   const made = {
     id, type, line, look: Number(look), name: `${ADJECTIVES[adjective]} ${kind}`, value: Number(value), cost: Number(cost),
-    effect: Number(n) ? { type: other, n: Number(n) } : null, cells: shapeOf(shape), hatches: hatchesOf(hatches), form: `${shape}.${hatches}`,
+    effect: Number(n) ? { type: other, n: Number(n), reach: 'near' } : null, cells: shapeOf(shape), hatches: hatchesOf(hatches), form: `${shape}.${hatches}`,
   };
   if (known.size > 5000) known = new Map();
   known.set(id, made);

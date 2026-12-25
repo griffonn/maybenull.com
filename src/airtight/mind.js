@@ -19,32 +19,39 @@ function ask(message, limit) {
   });
 }
 
-let loading;
-export function wakeMind() { return (loading ??= load()); }
-async function load() {
+const FILES = { random: 'mind', classic: 'mind-classic' };
+const loading = {};
+/** Each mode has its own network. */
+export function wakeMind(mode = 'random') { return (loading[mode] ??= load(mode)); }
+async function load(mode) {
+  if (mind.state === 'failed') return;
   become('loading');
   try {
-    worker = new Worker(new URL('./mind-worker.js', import.meta.url), { type: 'module' });
-    worker.onmessage = ({ data }) => {
-      const w = waiting.get(data.id);
-      if (!w) return;
-      waiting.delete(data.id);
-      clearTimeout(w.timer);
-      if (data.error) w.reject(new Error(data.error));
-      else w.resolve(data.result);
-    };
-    worker.onerror = () => { for (const w of waiting.values()) w.reject(new Error('The network stopped.')); };
-    await ask({ op: 'load', wasmDir: new URL('/litert/', location.href).href, model: new URL('/airtight/mind.tflite', location.href).href }, 120_000);
+    worker ??= startWorker();
+    await ask({ op: 'load', mode, wasmDir: new URL('/litert/', location.href).href, model: new URL(`/airtight/${FILES[mode]}.tflite`, location.href).href }, 120_000);
     become('ready');
   } catch (e) {
     console.warn('Airtight plays by rules of thumb:', e.message);
     become('failed');
   }
 }
+function startWorker() {
+  const worker = new Worker(new URL('./mind-worker.js', import.meta.url), { type: 'module' });
+  worker.onmessage = ({ data }) => {
+    const w = waiting.get(data.id);
+    if (!w) return;
+    waiting.delete(data.id);
+    clearTimeout(w.timer);
+    if (data.error) w.reject(new Error(data.error));
+    else w.resolve(data.result);
+  };
+  worker.onerror = () => { for (const w of waiting.values()) w.reject(new Error('The network stopped.')); };
+  return worker;
+}
 
 /** The computer's next action, and whether the network chose it. `view` is what its seat can see. */
 export async function computerMove(view, seat, sees = 1) {
-  await wakeMind();
+  await wakeMind(view.mode);
   if (mind.state === 'ready') {
     try { return { action: await ask({ op: 'move', view, seat, sees }, 8000), network: true }; } catch (e) {
       console.warn('Airtight plays by rules of thumb:', e.message);
