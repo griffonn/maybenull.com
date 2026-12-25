@@ -293,7 +293,7 @@ Movement on the table says what happened, and nothing else moves. It is all in `
 
 The strip on top of a card (`.fit`) is what the module adds to the score of the station on show, right now, on its best spot (`E.spots`): a
 bar in the color of that player, full for the most points. The best one they can pay for is filled, starred and named above the cards. Too
-expensive ones are gray and say so. Pointing at a card shows that spot on the station.
+expensive ones are gray and say so. The lobby has a choice to hide the star, or the whole strip. Pointing at a card shows that spot on the station.
 
 The rules on the page are pictures from the same code
 (`guide.js`): show a rule as a small station with one line under it, not as a paragraph.

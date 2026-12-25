@@ -57,7 +57,7 @@ import { DEFS } from '../airtight/art.js';
 
     <section class="step">
       <h2>3. launch</h2>
-      <div class="controls"><label class="inline"><input type="checkbox" id="sound" /> sound</label><label class="inline" id="rate-box" hidden><input type="checkbox" id="rate" checked /> count this game towards my rating</label></div>
+      <div class="controls"><label class="inline"><input type="checkbox" id="sound" /> sound</label><label class="inline">hints on the cards <select id="hints"><option value="star">points and a star</option><option value="points">points only</option><option value="none">none</option></select></label><label class="inline" id="rate-box" hidden><input type="checkbox" id="rate" checked /> count this game towards my rating</label></div>
       <div class="row" data-host><button id="start" class="primary">Start building</button> <span class="note">With a computer at the table: a 3 MB download.</span></div>
       <div class="row"><button id="join-button" class="primary" hidden>Join the table</button></div>
       <p id="join-status" class="status" aria-live="polite"></p>
@@ -161,7 +161,8 @@ import { DEFS } from '../airtight/art.js';
     </li>
     <li>
       The points on top of each card are exactly what the score would go up by now, coins aside. They don't know the future: a module
-      that leaves room for its friends can be worth more later than the one with the star.
+      that leaves room for its friends can be worth more later than the one with the star. You can hide the star, or the points too, before you start. It
+      only changes what you see on this device.
     </li>
     <li>The crew walking around changes nothing. They just live there.</li>
   </ul>
@@ -344,6 +345,8 @@ import { DEFS } from '../airtight/art.js';
   .plan[aria-pressed='true'], .plan.peeked { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   /* What it adds to the station on show: a bar behind the number, full for the most. */
   .fit { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); height: 1.75rem; margin: 0 calc(-1 * var(--space-2)); padding: 0 var(--space-2); overflow: hidden; background: var(--surface); font-size: var(--text-xs); white-space: nowrap; }
+  .no-hints .fit { display: none; }
+  .no-hints .plan.plan { grid-template-rows: auto 2.8em auto 6rem 1fr; }
   .fit-bar { position: absolute; inset: 0; background: color-mix(in srgb, var(--seat) 26%, transparent); transform: scaleX(var(--fit)); transform-origin: 0 50%; transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.3, 1), background-color 0.25s; }
   .fit b, .fit-word { position: relative; }
   .fit b { font: 600 var(--text-base) / 1 var(--mono); font-variant-numeric: tabular-nums; }

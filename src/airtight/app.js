@@ -47,6 +47,10 @@ const NO_TAGS = E.TAGS.map(() => null);
 // which station to look at, so it stays. scene: what the next render has to act out.
 const ui = { shown: 0, tags: NO_TAGS, placing: null, peek: null, room: null, curtain: null, info: null, busy: false, held: false, scene: null, flight: null };
 
+/** What the cards give away: 'star' (points and the best buy), 'points' or 'none'. Everyone chooses for their own screen. */
+const HINTS = ['star', 'points', 'none'];
+let hints = HINTS.find((h) => h === store.get('airtight-hints')) ?? 'star';
+
 const people = () => table.seats.filter((s) => s.kind !== 'bot').length;
 const here = () => table.seats.flatMap((s, i) => (s.kind === 'here' ? [i] : []));
 const save = () => { if (table.host) store.set('airtight-table', table.state && table.state.phase !== 'end' ? { seats: table.seats, state: table.state, secret: table.secret, rated: table.rated } : null); };
@@ -371,6 +375,8 @@ function setup() {
     el.addEventListener('change', () => { table.mode = el.value; store.set('airtight-mode', el.value); sendRound(); });
     if (el.value === (hash.has('classic') ? 'classic' : store.get('airtight-mode') ?? 'random')) { el.checked = true; table.mode = el.value; }
   }
+  $('hints').value = hints;
+  $('hints').addEventListener('change', (e) => { hints = e.target.value; store.set('airtight-hints', hints); });
   $('sound').checked = soundOn();
   $('sound').addEventListener('change', (e) => { setSound(e.target.checked); play('coin'); });
 
@@ -947,8 +953,10 @@ function renderMarket() {
   const due = (i) => (buying ? cost[i].total : cost[i].base);
   const most = Math.max(1, ...fits);
   let best = -1;
-  fits.forEach((n, i) => { if (n > 0 && due(i) <= purse && (best < 0 || n > fits[best] || (n === fits[best] && due(i) < due(best)))) best = i; });
+  if (hints === 'star') fits.forEach((n, i) => { if (n > 0 && due(i) <= purse && (best < 0 || n > fits[best] || (n === fits[best] && due(i) < due(best)))) best = i; });
   fill($('worth'), `${badge(ui.shown)} <span>Points for <b>${isMe(ui.shown) ? 'you' : esc(game.players[ui.shown].name)}</b><span class="more"> right now</span></span>${best < 0 ? '' : `<button class="link" data-key="best" data-best="${best}">★ ${esc(piece(game.market[best].id).name)}, ${signed(fits[best])}</button>`}`);
+  $('worth').hidden = hints === 'none';
+  list.classList.toggle('no-hints', hints === 'none');
   list.classList.toggle('tall', buying && game.market.some((m) => m.tags.filter(Boolean).length > 2));
 
   game.market.forEach((m, i) => {
@@ -963,7 +971,7 @@ function renderMarket() {
     c.button.setAttribute('style', `${seatStyle(ui.shown)}; --fit: ${Math.max(0, (n ?? 0) / most).toFixed(3)}`);
     c.button.setAttribute('aria-pressed', ui.placing?.slot === i || (!buying && tags.length > 0));
     const whose = (k) => (isMe(k) ? 'you' : game.players[k].name);
-    c.button.setAttribute('aria-label', `${c.def.name}, ${TYPES[c.def.type].name}, ${plural(c.def.value, 'point')} on the card. ${plural(buying ? cost[i].total : cost[i].base, 'coin')}${tags.length ? `: ${cost[i].base} for the bank, ${tags.map(({ k, t }) => `${t} for ${whose(k)}`).join(', ')}` : ''}. ${n === null ? 'Fits nowhere' : `${signed(n)} points now`} for ${whose(ui.shown)}${i === best ? ', the best buy' : dear ? ', too expensive' : ''}. ${c.button.querySelector('.plan-text').textContent}`);
+    c.button.setAttribute('aria-label', `${c.def.name}, ${TYPES[c.def.type].name}, ${plural(c.def.value, 'point')} on the card. ${plural(buying ? cost[i].total : cost[i].base, 'coin')}${tags.length ? `: ${cost[i].base} for the bank, ${tags.map(({ k, t }) => `${t} for ${whose(k)}`).join(', ')}` : ''}. ${hints === 'none' ? (dear ? 'Too expensive. ' : '') : `${n === null ? 'Fits nowhere' : `${signed(n)} points now`} for ${whose(ui.shown)}${i === best ? ', the best buy' : dear ? ', too expensive' : ''}. `}${c.button.querySelector('.plan-text').textContent}`);
 
     if (c.points !== n) {
       if (n === null || c.points === null) c.n.textContent = n === null ? '–' : signed(n);
@@ -1108,11 +1116,11 @@ function setGhost(g, reach = 0) {
 }
 function startPlacing(id, slot) {
   const p = game.players[viewer];
-  // The one that adds the most points first. A tube seldom adds any, so there it is the one that blocks the fewest hatches.
+  // The one that adds the most points first, unless you want no hints. A tube seldom adds any, so there it is the one that blocks the fewest hatches.
   const blocked = (rooms) => E.readStation(rooms).reduce((a, r) => a + r.blocked, 0);
   const spots = slot === undefined
     ? E.placements(p.rooms, id).map((s) => ({ ...s, gain: gainOf(viewer, s).total, blocked: blocked([...p.rooms, s]) })).sort((a, b) => b.gain - a.gain || a.blocked - b.blocked)
-    : worth(viewer)[slot];
+    : hints === 'none' ? worth(viewer)[slot].toSorted((a, b) => a.blocked - b.blocked || a.y - b.y || a.x - b.x) : worth(viewer)[slot];
   if (!spots.length) { complain(`The ${piece(id).name} doesn't fit anywhere on your station.`); return; }
   Object.assign(ui, { shown: viewer, room: null, peek: null, held: false });
   ui.spots = spots;
@@ -1190,7 +1198,7 @@ $('market').addEventListener('click', (e) => {
     ui.from = null;
   } else if (game.phase === 'build' && mustI() && game.did.acts && E.price(game, slot).total <= game.players[viewer].coins) {
     if (ui.placing?.slot === slot) DO.cancel(); else startPlacing(game.market[slot].id, slot);
-  } else if (!ui.placing) {
+  } else if (!ui.placing && hints !== 'none') {
     // Not for sale to you now: show where it would go on the station you are looking at.
     ui.peek = ui.peek?.stay && ui.peek.slot === slot ? null : { slot, stay: true };
     Object.assign(ui, { room: null, info: null });
@@ -1200,7 +1208,7 @@ $('market').addEventListener('click', (e) => {
 // Point at a card (or tab to it) to see its best spot on the station on show.
 const peekAt = (e) => {
   const slot = Number(e.target.closest?.('[data-slot]')?.dataset.slot ?? -1);
-  if (!game || ui.placing || ui.peek?.stay || (e.type === 'pointerover' && e.pointerType !== 'mouse') || (e.type === 'focusin' && !e.target.matches(':focus-visible'))) return;
+  if (!game || hints === 'none' || ui.placing || ui.peek?.stay || (e.type === 'pointerover' && e.pointerType !== 'mouse') || (e.type === 'focusin' && !e.target.matches(':focus-visible'))) return;
   if ((ui.peek?.slot ?? -1) === slot) return;
   ui.peek = slot < 0 ? null : { slot };
   renderBoard();
