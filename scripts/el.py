@@ -1,4 +1,4 @@
-"""Small ElevenLabs client for the pages with made-ahead audio (/room/, /play/). Standard library only.
+"""Small ElevenLabs client for the page with made-ahead audio (/room/). Standard library only.
 
 The API key is read from the EL_API_KEY environment variable when a request is made.
 It is only ever sent to api.elevenlabs.io, and never printed or written to a file.

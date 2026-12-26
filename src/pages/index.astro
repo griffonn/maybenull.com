@@ -16,7 +16,7 @@ const fmt = (d: Date) => d.toISOString().slice(0, 10);
 <Base>
   <span slot="stock" class="set-stock" aria-hidden="true">
     <span><img src="/empire/wood.webp" width="28" height="28" alt="" loading="lazy" /> posts <b>{posts.length}</b></span>
-    <span><img src="/empire/gold.webp" width="28" height="28" alt="" loading="lazy" /> tools <b>7</b></span>
+    <span><img src="/empire/gold.webp" width="28" height="28" alt="" loading="lazy" /> tools <b>5</b></span>
   </span>
   <EmpireMap />
   <Wordmark before="maybe" punct="?" after="null" />
@@ -58,11 +58,6 @@ const fmt = (d: Date) => d.toISOString().slice(0, 10);
 
       <h2 class="index-heading">in your browser</h2>
       <ul class="index-list">
-        <li data-set-item="market">
-          <Building name="market" icon class="set-thumb" />
-          <span class="meta">/faces/</span>
-          <a href="/faces/">Group the photos in your WhatsApp chats by face</a>
-        </li>
         <li data-set-item="colossus">
           <Building name="colossus" icon class="set-thumb" />
           <span class="meta">/gmr/</span>
@@ -72,11 +67,6 @@ const fmt = (d: Date) => d.toISOString().slice(0, 10);
           <Building name="gate" icon class="set-thumb" />
           <span class="meta">/room/</span>
           <a href="/room/">Play a voice into a neural network until it's gone</a>
-        </li>
-        <li data-set-item="tower">
-          <Building name="tower" icon class="set-thumb" />
-          <span class="meta">/play/</span>
-          <a href="/play/">Get live football commentary on your mouse</a>
         </li>
         <li data-set-item="workshop">
           <Building name="workshop" icon class="set-thumb" />

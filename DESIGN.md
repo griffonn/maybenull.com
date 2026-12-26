@@ -226,7 +226,7 @@ writing new CSS.
 | Site header | automatic in `Base.astro` | small `maybe?null` home link on every page but home |
 | Mode switch | automatic, `[data-mode-toggle]` | "empire mode" / "paper mode", top of every page. Needs JavaScript, so it is hidden without it |
 | Site footer | automatic | "home" (not on the home page) and the tagline |
-| Wordmark | `<Wordmark before="chat" punct="/" after="faces" />` | a page's h1 for the home page and tools. One accent character: `?` for the site, `/` for tools. Posts use a plain `<h1>` |
+| Wordmark | `<Wordmark before="head" punct="/" after="gmr" />` | a page's h1 for the home page and tools. One accent character: `?` for the site, `/` for tools. Posts use a plain `<h1>` |
 | Lede | `<p class="lede">` | the paragraph under a wordmark |
 | Meta | `<span class="meta">` / `<time class="meta">` | mono, muted, small: dates, paths, the signature |
 | Index heading | `<h2 class="index-heading">posts</h2>` | muted mono with an accent `//` |
@@ -263,9 +263,9 @@ panel, then index lists. New sections are another `index-heading` + `index-list`
 an accent `#` before each h2. Tables, code, quotes and lists are styled by element,
 so plain Markdown needs no classes.
 
-**In-browser tools** (`faces.astro`, `gmr.astro`, `room.astro`, `play.astro`, `dory.astro`, `airtight.astro`, `moat.astro`): wordmark with a `/`, a lede
+**In-browser tools** (`gmr.astro`, `room.astro`, `dory.astro`, `airtight.astro`, `moat.astro`): wordmark with a `/`, a lede
 that says the data stays in the tab, then numbered steps as lowercase h2s
-("1. chats or photos"), each a `<section class="step">`. The flow is: primary
+("1. your photos"), each a `<section class="step">`. The flow is: primary
 action → `note` with what will happen (download size, where things are stored) →
 `progress` + `status` while it runs → results. End with "notes" (a `notes` list)
 and "credits" (a `note` paragraph with licenses).
@@ -369,7 +369,7 @@ orange, constants blue, strings green, functions violet, comments muted: all
 - Plain, specific, first person. Short sentences. Numbers with units.
 - Say what happens to the reader's data and how big a download is *before* the
   button that does it.
-- Lowercase UI headings and labels; buttons are sentence case verbs ("Find faces",
+- Lowercase UI headings and labels; buttons are sentence case verbs ("Choose files",
   "Choose photos", "Download this photo").
 - Errors say what went wrong and what to do, in the status line, in `--danger`.
 - Playful touches stay in the margins (the `?` in the wordmark, "loss: NaN, probably

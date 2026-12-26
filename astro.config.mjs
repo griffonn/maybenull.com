@@ -32,9 +32,7 @@ export default defineConfig({
     shikiConfig: { theme: 'css-variables' },
   },
   vite: {
-    // The GMR and faces pages run their models in module workers.
+    // The pages that run models do it in module workers.
     worker: { format: 'es' },
-    // ONNX Runtime finds its .wasm next to its own module; pre-bundling would move it.
-    optimizeDeps: { exclude: ['onnxruntime-web'] },
   },
 });

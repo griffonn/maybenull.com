@@ -108,7 +108,7 @@ listen for the attribute too.
 - The three data posts (CAFS, pairwise, Muon) had three different hand-picked
   palettes. Their charts now use the chart tokens and `mnChart`, with one color per
   entity within each post.
-- Face boxes, landmarks, wireframes and the head mesh in /faces/ and /gmr/ use the
+- Face boxes, landmarks, wireframes and the head mesh in /gmr/ use the
   `--on-photo` and `--mesh` tokens.
 - Native controls and scrollbars follow dark mode (`color-scheme: light dark`).
 
