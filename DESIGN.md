@@ -452,7 +452,7 @@ To put another building there, swap one out, or add a spot to both layouts in `h
 
 ```sh
 pip install bpy pillow numpy
-ITEMS=ziggurat,elders,granary,ring,market,tower scripts/set/render_all.sh home
+ITEMS=ziggurat,elders,granary,ring,workshop,tower scripts/set/render_all.sh home
 ```
 
 A new kind of building is a function in `render.py` that builds it on a footprint about

@@ -33,7 +33,7 @@ ap.add_argument("view")
 ap.add_argument("mode", choices=["day", "night"])
 ap.add_argument("out")
 ap.add_argument("--samples", type=int, default=64)
-ap.add_argument("--items", default="ziggurat,elders,granary,ring,market,colossus", help="buildings on the map, left to right")
+ap.add_argument("--items", default="ziggurat,elders,granary,ring,workshop,colossus", help="buildings on the map, left to right")
 ap.add_argument("--gone", action="store_true", help="render only the patch around the dot of the ?, without the dot")
 args = ap.parse_args()
 NIGHT = args.mode == "night"
