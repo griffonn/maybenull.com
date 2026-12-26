@@ -33,7 +33,7 @@ ap.add_argument("view")
 ap.add_argument("mode", choices=["day", "night"])
 ap.add_argument("out")
 ap.add_argument("--samples", type=int, default=64)
-ap.add_argument("--items", default="ziggurat,elders,granary,ring,market,colossus", help="buildings on the map, left to right")
+ap.add_argument("--items", default="ziggurat,elders,granary,ring,workshop,colossus", help="buildings on the map, left to right")
 ap.add_argument("--gone", action="store_true", help="render only the patch around the dot of the ?, without the dot")
 args = ap.parse_args()
 NIGHT = args.mode == "night"
@@ -521,7 +521,7 @@ def ring(g):
 
 
 def market(g):
-    """A town hall with a face in every window. For /faces/."""
+    """A town hall with a face in every window. Spare."""
     box(2.05, 2.05, 0.1, "paving", 0, 0, 0, g)
     box(1.7, 1.3, 1.0, "plaster", 0, 0.12, 0.1, g)
     box(1.76, 1.36, 0.16, "gray", 0, 0.12, 0.1, g)
