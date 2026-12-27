@@ -1,7 +1,7 @@
 // Airtight in a terminal, for playtesting. The game lives in a JSON file, so several
 // people (or agents) can each play a seat from their own shell.
 //
-//   node scripts/airtight/table.mjs new game.json "Ann,Ben,bot:Mr. Pemble"
+//   node scripts/airtight/table.mjs new game.json "Ann,Ben,bot:Mr. Pemble"    (MODE=classic for Airtight Classic)
 //   node scripts/airtight/table.mjs look game.json 0            what seat 0 sees
 //   node scripts/airtight/table.mjs spots game.json 0 2         where module 2 (or "cross", "long", "elbow") fits, best first
 //   node scripts/airtight/table.mjs do game.json 0 '{"type":"rest"}'
@@ -110,7 +110,7 @@ if (cmd === 'new') {
     s.market.forEach((m, i) => {
       const r = piece(m.id);
       const pr = E.price(s, i);
-      console.log(`[${i}] ${r.name}: ${r.type}, ${r.value} points, ${r.cells.length} cells, ${r.hatches.length} hatches. ${r.effect ? `${r.effect.n > 0 ? '+' : ''}${r.effect.n} per ${r.effect.reach === 'kinds' ? 'type touching it' : `${r.effect.type} ${r.effect.reach === 'station' ? 'anywhere in the station' : 'touching it'}`}. ` : ''}When airtight: ${TYPES[r.type].seal}. ${s.phase === 'tag' ? `Bank price ${pr.base}` : `Costs ${pr.total} (bank ${pr.base}, tags ${m.tags.map((t, k) => (t ? `${s.players[k].name}:${t}` : '')).filter(Boolean).join(' ') || 'none'})`}`);
+      console.log(`[${i}] ${r.name}: ${r.type}, ${r.value} points, ${r.cells.length} cells, ${r.hatches.length} hatches. ${r.effect ? `${r.effect.n > 0 ? '+' : ''}${r.effect.n} per ${r.effect.reach === 'kinds' ? 'type touching it' : `${r.effect.type} ${r.effect.reach === 'station' ? 'anywhere in the station' : 'touching it'}`}. ` : ''}When airtight: ${r.flagship ? `FLAGSHIP, +${E.FLAGSHIP} points, and ` : ''}${TYPES[r.type].seal}. ${s.phase === 'tag' ? `Bank price ${pr.base}` : `Costs ${pr.total} (bank ${pr.base}, tags ${m.tags.map((t, k) => (t ? `${s.players[k].name}:${t}` : '')).filter(Boolean).join(' ') || 'none'})`}`);
       console.log(draw(m.id));
     });
     console.log(`Tubes (2 coins, one a turn): ${TUBES.map((r) => `${r.id} (${r.cells.length} cells, ${r.hatches.length} hatches)`).join(', ')}`);
