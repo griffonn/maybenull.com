@@ -34,5 +34,8 @@ export default defineConfig({
   vite: {
     // The pages that run models do it in module workers.
     worker: { format: 'es' },
+    // Both find their .wasm and worker files relative to their own modules, which the
+    // dev server's pre-bundling would move.
+    optimizeDeps: { exclude: ['@pydantic/monty', '@llamaindex/liteparse-wasm'] },
   },
 });
