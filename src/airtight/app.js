@@ -42,7 +42,7 @@ let viewer = null; // the seat looking at it
 let away = [];
 let net = { relays: 0, direct: [] };
 const seen = new Map(); // guest → { at, n }
-const NO_TAGS = E.TAGS.map(() => null);
+const NO_TAGS = E.PRICES.random.tags.map(() => null); // two in either mode
 // tags: the module each of your tags is on. peek: { slot, stay }, a module shown on its best spot. held: someone chose
 // which station to look at, so it stays. scene: what the next render has to act out.
 const ui = { shown: 0, tags: NO_TAGS, placing: null, peek: null, room: null, curtain: null, info: null, busy: false, held: false, scene: null, flight: null };
@@ -581,7 +581,7 @@ function act1({ before, events, landing }, shelf) {
     setTimeout(() => { if (ui.shown === built.seat) { land(); if (more) rise(`${more > 0 ? '+' : '−'}${Math.abs(more)}`, roomRect(game.players[built.seat].rooms.at(-1)), { cls: 'score', ms: 1700 }); } }, landing);
   }
   const rest = events.find((e) => e.type === 'rest');
-  if (rest) coins(ui.shown === rest.seat ? rectOf($('stage')) : rectOf(chip(rest.seat)), chip(rest.seat, '.purse'), E.REST);
+  if (rest) coins(ui.shown === rest.seat ? rectOf($('stage')) : rectOf(chip(rest.seat)), chip(rest.seat, '.purse'), E.prices(game).rest);
 }
 
 /** Where a placed piece will be in the window once the camera stands still. */
@@ -880,7 +880,7 @@ function renderInfo() {
   } else if (ui.info?.kind === 'line') html = `<i>${esc(ui.info.text)}</i>`;
   else if (game.phase === 'end') html = `${game.winners.map((i) => esc(game.players[i].name)).join(' and ')} ${game.winners.length > 1 ? 'share the win' : 'wins'}. Tap a name to visit their station.`;
   else if (ui.curtain !== null) html = 'No peeking.';
-  else if (game.phase === 'tag') html = mustI() ? 'Tap the module that gets your 4, then the one that gets your 2. Whoever buys it pays you that. Buy it yourself and it goes to the bank.' : 'Your tags are pinned. Waiting for the others.';
+  else if (game.phase === 'tag') html = mustI() ? `Tap the module that gets your ${E.prices(game).tags[0]}, then the one that gets your ${E.prices(game).tags[1]}. Whoever buys it pays you that. Buy it yourself and it goes to the bank.` : 'Your tags are pinned. Waiting for the others.';
   else if (mustI()) html = !game.did.any ? 'Your turn: tap a module to buy it and build it, or go scavenging for coins.' : game.did.acts ? '<b>The reactor gives you one more action.</b> Buy another module, or go scavenging.' : 'Add a tube if you like, or end your turn.';
   else html = `${esc(game.players[game.turn].name)} is building.`;
   fill(el, html);
@@ -965,7 +965,7 @@ function renderMarket() {
     const dear = due(i) > purse;
     const mineToBuy = buying && mine && game.did.acts > 0 && cost[i].total <= game.players[viewer].coins;
     const own = game.players[viewer].tags ?? ui.tags;
-    const tags = buying ? m.tags.flatMap((t, k) => (t ? [{ k, t }] : [])) : E.TAGS.flatMap((t, k) => (own[k] === i && ui.curtain === null ? [{ k: viewer, t }] : []));
+    const tags = buying ? m.tags.flatMap((t, k) => (t ? [{ k, t }] : [])) : E.prices(game).tags.flatMap((t, k) => (own[k] === i && ui.curtain === null ? [{ k: viewer, t }] : []));
     c.button.dataset.slot = i;
     c.button.className = `plan ${c.def.type} ${i === best ? 'best' : ''} ${dear ? 'dear' : ''} ${mineToBuy || (mine && !buying) ? 'live' : ''} ${ui.peek?.stay && ui.peek.slot === i ? 'peeked' : ''}`;
     c.button.setAttribute('style', `${seatStyle(ui.shown)}; --fit: ${Math.max(0, (n ?? 0) / most).toFixed(3)}`);
@@ -999,7 +999,7 @@ function renderMarket() {
         // Everyone's tags come flying, one builder after the other.
         const turn = (k - game.first + game.players.length) % game.players.length;
         c.busy++;
-        flyIn(el, rectOf(chip(k)), { delay: 150 + turn * 230 + (t === E.TAGS[0] ? 0 : 110), land: () => { c.busy--; count(c, c.busy ? Math.min(c.due, c.price + t) : c.due); play('tick'); } });
+        flyIn(el, rectOf(chip(k)), { delay: 150 + turn * 230 + (t === E.prices(game).tags[0] ? 0 : 110), land: () => { c.busy--; count(c, c.busy ? Math.min(c.due, c.price + t) : c.due); play('tick'); } });
       } else if (ui.from) { flyIn(el, ui.from, { ms: 380 }); ui.from = null; }
     }
     const { dust } = m;
@@ -1051,12 +1051,12 @@ function renderBar() {
   else if (!mustI()) html = `<span class="ask">${table.line && table.host && away.includes(game.turn) && game.phase === 'build' ? `${esc(game.players[game.turn].name)} is away. ${b('replace', 'Let the computer play for them')}` : game.phase !== 'build' ? 'Waiting for the others…' : `${esc(game.players[game.turn].name)} is thinking…`}</span>`;
   else if (game.phase === 'tag') {
     const next = ui.tags.indexOf(null);
-    html = `<span class="ask tray">${next < 0 ? 'Both pinned' : 'Your tags'} ${E.TAGS.map((t, k) => (ui.tags[k] === null ? pinHtml(t, viewer).replace('class="pin"', `class="pin ${k === next ? 'next' : ''}"`) : '<span class="pin-gone"></span>')).join('')}</span>${ui.tags.some((x) => x !== null) ? b('untag', 'Undo') : ''}${b('tag', 'Pin the tags', 'primary', next < 0 ? '' : 'disabled')}`;
+    html = `<span class="ask tray">${next < 0 ? 'Both pinned' : 'Your tags'} ${E.prices(game).tags.map((t, k) => (ui.tags[k] === null ? pinHtml(t, viewer).replace('class="pin"', `class="pin ${k === next ? 'next' : ''}"`) : '<span class="pin-gone"></span>')).join('')}</span>${ui.tags.some((x) => x !== null) ? b('untag', 'Undo') : ''}${b('tag', 'Pin the tags', 'primary', next < 0 ? '' : 'disabled')}`;
   }
   else if (ui.placing) html = `${b('turn', 'Turn')}${b('flip', 'Flip')}${b('next', 'Next')}${b('cancel', 'Cancel')}${b('place', ui.placing.slot === undefined ? (p.free ? 'Build, free' : `Build: ${TUBE_COST}`) : `Build: ${E.price(game, ui.placing.slot).total}`, 'primary', ui.placing.bad ? 'disabled' : '')}`;
   else {
     const tubes = canTube() ? `<span class="group"><span class="hint">${p.free ? `${plural(p.free, 'free tube')}:` : `tube, ${TUBE_COST} coins:`}</span>${TUBES.map((t) => b(`p-${t.id}`, t.name, 'small')).join('')}</span>` : '';
-    html = tubes + (game.did.acts ? b('rest', `Scavenge, +${E.REST} coins`) : '') + (game.did.any ? b('end', 'End turn', game.did.acts ? '' : 'primary') : '');
+    html = tubes + (game.did.acts ? b('rest', `Scavenge, +${E.prices(game).rest} coins`) : '') + (game.did.any ? b('end', 'End turn', game.did.acts ? '' : 'primary') : '');
   }
   fill(bar, html);
 }

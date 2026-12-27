@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Wordmark from '../components/Wordmark.astro';
 import { GUIDE } from '../airtight/guide.js';
+import { PRICES } from '../airtight/engine.js';
 import { DEFS } from '../airtight/art.js';
 ---
 
@@ -125,7 +126,7 @@ import { DEFS } from '../airtight/art.js';
   </section>
 
   <h2>how to play</h2>
-  <p>Build a station around a hub, as far into space as you like. Most points after 9 rounds wins (8 rounds with four players, so everyone goes first equally often). You start with 8 coins, and nothing is hidden: the score you see is the score. In Airtight Classic, some start with 9, because without that coin they won a little less often: the second builder of the first round if there are two of you, the second and the third if there are four.</p>
+  <p>Build a station around a hub, as far into space as you like. Most points after 9 rounds wins (8 rounds with four players, so everyone goes first equally often). You start with 8 coins, and nothing is hidden: the score you see is the score. In Airtight Classic, some start with 9, because without that coin they won a little less often: the second builder of the first round if there are two of you, the second and the third if there are four. Classic also has its own prices: tags of {PRICES.classic.tags.join(' and ')}, {PRICES.classic.rest} coins for scavenging and {PRICES.classic.stipend} at the start of a round.</p>
   <Fragment set:html={DEFS} />
   <div id="guide" set:html={GUIDE} />
 

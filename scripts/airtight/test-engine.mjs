@@ -144,6 +144,8 @@ assert.match(E.problem([hub], { id: bay, x: 11, y: 6, r: 0, f: 0 }), /hatches ha
 }
 
 // ---------- tags, money, actions ----------
+// Each mode has its own prices: what was measured for Airtight must not move Classic.
+assert.deepEqual(E.PRICES, { random: { tags: [2, 1], rest: 4, stipend: 3 }, classic: { tags: [4, 2], rest: 5, stipend: 2 } });
 {
   let s = E.newGame({ seats: [{ name: 'a' }, { name: 'b' }], seed: 7 });
   assert.equal(s.market.length, 5);
@@ -156,12 +158,12 @@ assert.match(E.problem([hub], { id: bay, x: 11, y: 6, r: 0, f: 0 }), /hatches ha
   s = E.apply(s, 1, { type: 'tag', slots: [0, 3] });
   assert.equal(s.phase, 'build');
   const { cost } = M.piece(s.market[0].id);
-  assert.equal(E.price(s, 0).total, cost + 8); // everyone pays every tag
+  assert.equal(E.price(s, 0).total, cost + 2 * E.prices(s).tags[0]); // everyone pays every tag
   s.players[0].coins = s.players[1].coins = 20;
   const me = s.first;
   const spot = E.placements(s.players[me].rooms, s.market[0].id)[0];
   const n = E.apply(s, me, { type: 'build', slot: 0, ...spot });
-  assert.equal(n.players[1 - me].coins, 20 + 4);
+  assert.equal(n.players[1 - me].coins, 20 + E.prices(s).tags[0]);
   assert.throws(() => E.apply(s, me, { type: 'end' }), /first/);
   assert.throws(() => E.apply(n, 1 - me, { type: 'rest' }), /not your turn/);
   assert.throws(() => E.apply(s, me, { type: 'build', slot: 0, ...spot, x: spot.x + 4000, y: spot.y - 1 }), /not a place/);

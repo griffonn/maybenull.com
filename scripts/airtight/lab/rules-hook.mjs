@@ -1,7 +1,8 @@
 const RULES = {
-  tags: [/(export const TAGS = )\[[^\]]*\]/, (v) => JSON.stringify(v)],
-  stipend: [/(export const STIPEND = )\d+/, String],
-  rest: [/(export const REST = )\d+/, String],
+  // Airtight's line of PRICES. Classic's is not touched.
+  tags: [/(random: \{ tags: )\[[^\]]*\]/, (v) => JSON.stringify(v)],
+  stipend: [/(random: \{[^}]*stipend: )\d+/, String],
+  rest: [/(random: \{[^}]*rest: )\d+/, String],
   start: [/(export const START_COINS = )\d+/, String],
   /** Coins off the bank's price for every round a module goes unsold. */
   dust: [/(dust: m\.dust \+ )1/, String],

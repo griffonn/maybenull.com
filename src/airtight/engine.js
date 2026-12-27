@@ -5,9 +5,15 @@
 import { CONTRACTS, TYPE_IDS } from './data.js';
 import { HUB, TUBES, TUBE_COST, design, emptyBags, isCorner, newDeck, piece } from './modules.js';
 
-export const TAGS = [4, 2]; // what each player pins on the modules, every round
-export const STIPEND = 2;
-export const REST = 5;
+/**
+ * tags: what each player pins on the modules, every round. rest: what scavenging finds. stipend: coins a round.
+ * Airtight's were measured with scripts/airtight/lab (see FINDINGS.md there); Classic keeps the first ones.
+ */
+export const PRICES = {
+  random: { tags: [2, 1], rest: 4, stipend: 3 },
+  classic: { tags: [4, 2], rest: 5, stipend: 2 },
+};
+export const prices = (state) => PRICES[state.mode];
 export const START_COINS = 8;
 /** Airtight Classic: extra coins at the start, by the order of building in round one. */
 export const EXTRA_COINS = { 2: [0, 1], 3: [0, 0, 0], 4: [0, 1, 1, 0] };
@@ -325,7 +331,7 @@ function startRound(s) {
   // What nobody bought gets a coin cheaper, and goes to scrap when it can't.
   s.market = s.market.filter((m) => bankPrice(m) > 1).map((m) => ({ id: m.id, dust: m.dust + 1, tags: Array(n).fill(0) }));
   while (s.market.length < n + 3) s.market.push({ id: s.deck ? s.deck.pop() : design(() => rnd(s), s.bags, ++s.made), dust: 0, tags: Array(n).fill(0) });
-  for (const p of s.players) { if (s.round > 1) p.coins += STIPEND; p.tags = null; }
+  for (const p of s.players) { if (s.round > 1) p.coins += prices(s).stipend; p.tags = null; }
   say(s, null, `Round ${s.round} of ${s.rounds}.`, { type: 'round' });
 }
 
@@ -357,12 +363,12 @@ export function apply(state, seat, action) {
     if (s.phase !== 'tag') throw new Error('This is not the time for price tags.');
     if (p.tags) throw new Error('You have already pinned your tags.');
     const { slots } = action;
-    if (!Array.isArray(slots) || slots.length !== TAGS.length || new Set(slots).size !== TAGS.length || !slots.every((i) => Number.isInteger(i) && s.market[i])) {
+    if (!Array.isArray(slots) || slots.length !== prices(s).tags.length || new Set(slots).size !== prices(s).tags.length || !slots.every((i) => Number.isInteger(i) && s.market[i])) {
       throw new Error('Pin your two tags on two different modules.');
     }
     p.tags = slots;
     if (s.players.every((q) => q.tags)) {
-      s.players.forEach((q, i) => q.tags.forEach((slot, t) => { s.market[slot].tags[i] = TAGS[t]; }));
+      s.players.forEach((q, i) => q.tags.forEach((slot, t) => { s.market[slot].tags[i] = prices(s).tags[t]; }));
       s.phase = 'build';
       say(s, null, 'The price tags are up.', { type: 'reveal' });
     }
@@ -406,10 +412,10 @@ export function apply(state, seat, action) {
     }
     case 'rest':
       if (!s.did.acts) throw new Error('You have had your action.');
-      p.coins += REST;
+      p.coins += prices(s).rest;
       s.did.acts--;
       s.did.any = true;
-      say(s, seat, `went scavenging and found ${REST} coins.`, { type: 'rest' });
+      say(s, seat, `went scavenging and found ${prices(s).rest} coins.`, { type: 'rest' });
       break;
     case 'end':
       if (!s.did.any) throw new Error('Add a module or go scavenging first.');
@@ -442,7 +448,7 @@ export function preview(state, seat, action) {
   const p = state.players[seat];
   const to = { rooms: p.rooms, info: null, coins: p.coins, free: p.free, sealing: p.sealing, paid: 0, slot: -1, ...state.did };
   let place = null;
-  if (action.type === 'rest') { to.coins += REST; to.acts--; }
+  if (action.type === 'rest') { to.coins += prices(state).rest; to.acts--; }
   if (action.type === 'end') { to.acts = 0; to.tube = true; }
   if (action.type === 'build') {
     const m = state.market[action.slot];

@@ -61,7 +61,7 @@ const dome = [HUB, DOME, at('tank.mop-cupboard', 10, 5, 3), at('quarters.sock-ex
 const rose = [HUB, ROSE, at('tank.kettle-room', 10, 6), at('tank.eel-tank', 1, 5)];
 
 const tagged = piece(GARDEN).cost;
-const [big, small] = E.TAGS;
+const { tags: [big, small], rest, stipend } = E.PRICES.random;
 const met = [HUB, at(GARDEN, 7, 6)];
 const missed = [HUB, at(GARDEN, 7, 5)];
 const touching = [HUB, at(GARDEN, 7, 6), at(BUNKS, 9, 6), at(LIBRARY, 7, 7)];
@@ -74,7 +74,7 @@ export const GUIDE = `
   <li><b>Tag</b><span>everyone, in secret</span></li>
   <li><b>Build or scavenge</b><span>one by one</span></li>
   <li><b>Add a tube</b><span>if you like, ${TUBE_COST} coins</span></li>
-  <li><b>+${E.STIPEND} coins</b><span>and the next round</span></li>
+  <li><b>+${stipend} coins</b><span>and the next round</span></li>
 </ol>
 <div class="examples">
 ${example('Pin your tags', `<div class="tagged">${planArt(GARDEN)}${pin(big, 2, 'A')}${pin(small, 1, 'Y')}</div>`,
@@ -89,7 +89,7 @@ ${example("Don't block a hatch", scene(blocked, 'A garden with one hatch facing 
 ${example('Close every hatch', `${scene(leaky, 'An engine with one open hatch')}<span class="arrow" aria-label="then">→</span>${scene(sealed, 'The same engine with a tube on its last hatch: the hull lights up')}`,
     `<p>The tube closes the last hatch, so the engine is <b>airtight</b>. It lights up and pays its bonus once: ${2 * piece(TUBA).hatches.length} coins.</p>`)}
 ${example('Shop around', `<div class="fading">${[3, 2, 1].map((n) => coin(n)).join('<span class="arrow">→</span>')}<span class="arrow">→</span><s>scrap</s></div>`,
-    `<p>What nobody buys gets a coin cheaper every round. Too poor? Scavenge for ${coin(E.REST)} instead of building.</p>`)}
+    `<p>What nobody buys gets a coin cheaper every round. Too poor? Scavenge for ${coin(rest)} instead of building.</p>`)}
 </div>
 <h3>What each type pays when it becomes airtight</h3>
 <ul class="bonuses">${TYPE_IDS.map((t) => `<li>${planArt(SAMPLES[t]).replace('class="module', 'class="airtight module')}<span><b>${TYPES[t].name}</b><br>${TYPES[t].seal}</span></li>`).join('')}</ul>

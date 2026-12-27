@@ -5,7 +5,7 @@
 //               network can't load.
 // Both only get view(state, seat): what a person in that seat could see.
 
-import { REST, TAGS, placements, preview, price, readStation, sealPoints, stationPoints, tubeCost } from './engine.js';
+import { placements, preview, price, prices, readStation, sealPoints, stationPoints, tubeCost } from './engine.js';
 import { FEATURES, features, shown } from './features.js';
 import { TUBES, piece } from './modules.js';
 
@@ -71,6 +71,7 @@ export function moves(state, seat) {
 function pinTags(state, seat, want, random) {
   const n = state.players.length;
   const slots = state.market.map((_, i) => i);
+  const TAGS = prices(state).tags;
   const order = Array.from({ length: n }, (_, k) => (state.first + k) % n);
   // Nobody knows quite what the others think, nor where their tags are.
   const guesses = Array.from({ length: 6 }, () => ({
@@ -154,10 +155,11 @@ export async function thinkMove(state, seat, judge, { random = Math.random, expl
 export function botMove(state, seat, random = Math.random) {
   const p = state.players[seat];
   if (state.phase === 'tag') {
-    const want = state.players.map((_, i) => state.market.map((m, slot) => (bestSpot(state, i, m.id)?.gain ?? -99) - (price(state, slot).base + REST) * COIN));
+    const want = state.players.map((_, i) => state.market.map((m, slot) => (bestSpot(state, i, m.id)?.gain ?? -99) - (price(state, slot).base + prices(state).rest) * COIN));
     return pinTags(state, seat, want, random);
   }
   const coin = state.rounds > state.round ? COIN : 0.2;
+  const REST = prices(state).rest;
   if (state.did.acts) {
     let best = { gain: REST * coin, action: { type: 'rest' } };
     state.market.forEach((m, slot) => {
