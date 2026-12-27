@@ -43,7 +43,7 @@ if (process.env.SHARD) {
         const [none, rich] = rate(v, seat, [still, { ...still, coins: still.coins + 3 }]);
         const { id } = M.CLASSIC[Math.floor(random() * M.CLASSIC.length)];
         const p = M.piece(id);
-        const w = { ...v, market: [{ id, dust: p.cost, tags: v.market[0].tags.map(() => 0) }] };
+        const w = { ...v, market: [{ id, dust: p.cost, tags: v.players.map(() => 0) }] };
         const spots = E.placements(v.players[seat].rooms, id);
         const gain = spots.length ? Math.max(...rate(w, seat, spots.map((q) => E.preview(w, seat, { type: 'build', slot: 0, ...q })))) - none : 0;
         rows.push({ id, round: s.round, gain, coin: (rich - none) / 3 });
