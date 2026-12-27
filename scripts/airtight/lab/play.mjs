@@ -37,10 +37,11 @@ if (process.env.PLAY && process.argv[1] === fileURLToPath(import.meta.url)) {
   const choice = await import('./choice.mjs');
   const { load } = await import('../judge.mjs');
   const { weights } = await import('./weights.mjs');
+  // MIND=<mind.json> plays another network than the shipped one, such as one from retrain.sh.
   const tmp = `${tmpdir()}/airtight-mind-${process.pid}.json`;
-  writeFileSync(tmp, JSON.stringify(weights()));
-  const judge = load(tmp);
-  unlinkSync(tmp);
+  if (!process.env.MIND) writeFileSync(tmp, JSON.stringify(weights()));
+  const judge = load(process.env.MIND || tmp);
+  if (!process.env.MIND) unlinkSync(tmp);
   const records = [];
   for (let g = me; g < games; g += of) {
     const duel = players === 'duel';

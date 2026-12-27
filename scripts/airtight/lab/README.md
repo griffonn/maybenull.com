@@ -7,6 +7,8 @@ rewrites those constants of `engine.js` as it loads.
 node scripts/airtight/lab/grid.mjs screen screen.json      # 54 combinations of tags, income and scavenging pay (~1.5 h)
 node scripts/airtight/lab/grid.mjs confirm screen.json confirm.json   # the best few again, on fresh deals
 node scripts/airtight/lab/test.mjs                         # the lab's own checks
+RULES='{"tags":[3,1]}' scripts/airtight/lab/retrain.sh work/tags31   # the network learns under other prices (~20 min)
+node scripts/airtight/lab/retrained.mjs work              # each retrained network under its own prices (work/today is the control)
 node scripts/airtight/lab/sim.mjs 900                 # the network against itself, ten price variants, same deals
 node scripts/airtight/lab/seat.mjs new g.json "Ann,Ben,net:Professor"   # a table for small models (or people)
 node scripts/airtight/lab/seat.mjs next g.json 0      # seat 0 waits for its turn and gets a numbered menu
