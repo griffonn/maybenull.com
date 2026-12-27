@@ -50,3 +50,22 @@ a room is funny, or what people enjoy. A set that passes still has to be played 
 The new set's network also has four inputs about docking (features.js) that the old one had no use for.
 
 A combo only counts if a game can build it: `test-engine.mjs` builds each one from the hub by legal moves.
+
+## Results: castle-like sizes and hatches, with Flagships (set 3)
+
+2000 deals each, against the set the site had before (set 1). Verdict: **reject**, on choice alone. The axis "combo"
+changed with this set, from a player that may not dock to one that may not buy a Flagship (set 2's results above
+use the old meaning). Set 1 has no Flagships, so its 0.5 there is not a real comparison.
+
+| | set 1 | set 3 |
+|---|---|---|
+| choice | 2.00 | 1.88 (worse) |
+| depth | 0.870 | 0.877 |
+| drama | 0.490 | 0.491 |
+| variety | 0.982 | 0.993 |
+| combo | 0.500 | 0.531 (not comparable, see above) |
+| room spread, points | 0.70 | 0.32 |
+| worst room beyond noise | 1.65 | 0.68 |
+| types, points | 0.38 | 0.18 |
+| least bought room | 39% | 59% |
+| seats, furthest from fair, percent | 4.1 | 6.6 (passes, limit 8) |
