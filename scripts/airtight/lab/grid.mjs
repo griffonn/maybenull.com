@@ -1,8 +1,8 @@
 // Searches tag sizes, round income and scavenging pay, without adding the measures into one score.
-//   node scripts/airtight/lab/grid.mjs screen <out.json> [games]                every combination
+//   node scripts/airtight/lab/grid.mjs screen <out.json> [games]   every combination
 //   node scripts/airtight/lab/grid.mjs confirm <screen.json> <out.json> [games] the best few, on fresh deals
-// A variant is rejected if it favours a seat or shrinks the gap between the network and the
-// rules of thumb (see ludi.mjs and SKILL_SLACK). The rest are compared with today's prices,
+// A variant is rejected if it favours a seat or shrinks the gap between the network and a
+// handicapped copy of itself (see ludi.mjs and SKILL_SLACK). The rest are compared with today's prices,
 // game by game on the same deals, on the AIMS. It is resumable: what is in <out.json> is kept.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { perGame } from './metrics.mjs';
@@ -15,8 +15,10 @@ const STIPEND = [1, 2, 3];
 /** Which way is better. Killer moves are shown but not aimed at: more is not clearly better. */
 const AIMS = { 'drama': 1, 'lead changes %': 1, 'dead turns %': -1 };
 const SHOWN = [...Object.keys(AIMS), 'killer move %', 'halfway leader wins %', 'modules within reach per turn', 'winning margin', 'coins left per player'];
-/** Points of win rate the network may lose against the rules of thumb, beyond luck. */
+/** Points of win rate the full network may lose against the handicapped one, beyond luck. */
 const SKILL_SLACK = 3;
+/** Confirmed besides the best five: the first sweep's candidate, and one with more drama. */
+const ALSO = ['tags 3+1, rest 5, stipend 2', 'tags 3+1, rest 5, stipend 1'];
 const TODAY = 'tags 4+2, rest 5, stipend 2';
 const name = (r) => `tags ${r.tags.join('+')}, rest ${r.rest}, stipend ${r.stipend}`;
 const GRID = TAGS.flatMap((tags) => REST.flatMap((rest) => STIPEND.map((stipend) => ({ tags, rest, stipend }))))
@@ -78,13 +80,13 @@ if (cmd === 'screen' || cmd === 'confirm') {
   const file = screening ? a : b;
   const out = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { results: {} };
   const games = Number((screening ? b : c) || (screening ? 450 : 3000));
-  const kinds = screening ? ['net'] : ['net', 'rules'];
+  const kinds = ['net'];
   const base = screening ? 70_000_000 : 80_000_000; // fresh deals to confirm: a lucky screen does not count
   let list = GRID;
   if (!screening) {
     const first = JSON.parse(readFileSync(a, 'utf8'));
     const best = report(first, ['net']).slice(0, 5).map((r) => r.n);
-    list = GRID.filter((r) => name(r) === TODAY || best.includes(name(r)) || name(r) === 'tags 3+1, rest 5, stipend 2');
+    list = GRID.filter((r) => name(r) === TODAY || best.includes(name(r)) || ALSO.includes(name(r)));
   }
   for (const rules of list) {
     const n = name(rules);

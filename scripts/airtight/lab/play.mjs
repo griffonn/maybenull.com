@@ -1,12 +1,15 @@
 // Plays many games under one rule set, over the CPU cores, and returns their records.
-//   run(rules, { games, base, players: 'net' | 'rules' | 'duel', tension, sizes })
-// 'net': the network at every seat. 'rules': the rules of thumb. 'duel': the network against the
-// rules of thumb, two players, every deal once from each seat (record.strong says which).
+//   run(rules, { games, base, players: 'net' | 'duel', tension, sizes })
+// 'net': the network at every seat. 'duel': the network against itself seeing only WEAK of its
+// moves, two players, every deal once from each seat (record.strong says which).
 // The same `base` deals the same games to every rule set, so differences can be paired.
 import { fork } from 'node:child_process';
 import { unlinkSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+
+/** The handicap of the weaker player: Dame Ivy Sprocket's `sees` in data.js. */
+const WEAK = 0.19;
 
 const rng = (s) => () => {
   s = (s + 0x6d2b79f5) | 0;
@@ -29,7 +32,7 @@ if (process.env.PLAY && process.argv[1] === fileURLToPath(import.meta.url)) {
   const { me, of, games, base = 70_000_000, players = 'net', tension = false, sizes = [2, 3, 4] } = JSON.parse(process.env.PLAY);
   await import('./rules.mjs');
   const E = await import('../../../src/airtight/engine.js');
-  const { botMove, thinkMove } = await import('../../../src/airtight/bot.js');
+  const { thinkMove } = await import('../../../src/airtight/bot.js');
   const { newRecord, observe } = await import('./record.mjs');
   const choice = await import('./choice.mjs');
   const { load } = await import('../judge.mjs');
@@ -51,9 +54,9 @@ if (process.env.PLAY && process.argv[1] === fileURLToPath(import.meta.url)) {
     while (s.phase !== 'end') {
       const seat = s.players.findIndex((_, i) => E.mustAct(s, i));
       const v = E.view(s, seat);
-      const thinks = players === 'net' || (duel && seat === rec.strong);
-      const extra = tension && thinks && s.phase === 'build' && !s.did.any ? choice.tension(judge, v, seat) : {};
-      const action = thinks ? await thinkMove(v, seat, judge, { random }) : botMove(v, seat, random);
+      const sees = duel && seat !== rec.strong ? WEAK : 1;
+      const extra = tension && !duel && s.phase === 'build' && !s.did.any ? choice.tension(judge, v, seat) : {};
+      const action = await thinkMove(v, seat, judge, { random, sees });
       const next = E.apply(s, seat, action);
       observe(rec, s, seat, action, next, extra);
       s = next;
