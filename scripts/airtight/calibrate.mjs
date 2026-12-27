@@ -44,7 +44,7 @@ if (process.env.SHARD) {
         for (const fair of [false, true]) {
           const id = M.design(random, bags, 0, fair ? {} : { value: Math.floor(random() * 9) });
           const p = M.piece(id);
-          const w = { ...v, market: [{ id, dust: p.cost, tags: v.market[0].tags.map(() => 0) }] };
+          const w = { ...v, market: [{ id, dust: p.cost, tags: v.players.map(() => 0) }] };
           const spots = E.placements(v.players[seat].rooms, id);
           const gain = spots.length ? Math.max(...rate(w, seat, spots.map((q) => E.preview(w, seat, { type: 'build', slot: 0, ...q })))) - none : 0;
           rows.push({ fair, round: s.round, type: p.type, hatches: p.hatches.length, size: p.cells.length, n: p.effect?.n ?? 0, value: p.value, cost: p.cost, gain, coin: (rich - none) / 3 });
