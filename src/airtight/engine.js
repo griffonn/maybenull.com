@@ -13,6 +13,8 @@ export const START_COINS = 8;
 export const EXTRA_COINS = { 2: [0, 1], 3: [0, 0, 0], 4: [0, 1, 1, 0] };
 export const COINS_PER_POINT = 3;
 export const DEMAND = 4; // for the most modules of a type in demand
+/** Goes up when the modules of Airtight Classic are redrawn: a saved game holds only their names. */
+export const SET_VERSION = 2;
 /** Everyone goes first equally often with 3 or 4 players. */
 export const ROUNDS = { 2: 9, 3: 9, 4: 8 };
 export const FIRST = 5; // contract points
@@ -179,7 +181,7 @@ export function readStation(rooms) {
       }
       return { x: p.x + cx, y: p.y + cy, d, state };
     });
-    return { hatches, near: [...near], linked: [...linked], empty: beside.size, airtight: hatches.every((d) => d.state === 'link') };
+    return { hatches, near: [...near], linked: [...linked], docks: docksOf(hatches, map.at), empty: beside.size, airtight: hatches.every((d) => d.state === 'link') };
   });
   info.forEach((it, i) => {
     const { value, effect } = piece(rooms[i].id);
@@ -188,6 +190,8 @@ export function readStation(rooms) {
     if (effect?.reach === 'kinds') {
       const count = kindsNear(rooms, it).size;
       if (count) why.push([effect.n * count, `for ${count} ${count > 1 ? 'types' : 'type'} touching it`]);
+    } else if (effect?.reach === 'dock') {
+      if (it.docks) why.push([effect.n * it.docks, `for ${it.docks} ${it.docks > 1 ? 'docks' : 'dock'}`]);
     } else if (effect) {
       const count = (effect.reach === 'station' ? rooms : it.near.map((j) => rooms[j])).filter((r) => piece(r.id).type === effect.type).length;
       if (count) why.push([effect.n * count, `for ${count} ${effect.type}${count > 1 && effect.type !== 'quarters' ? 's' : ''} ${effect.reach === 'station' ? 'in the station' : 'touching it'}`]);
@@ -198,6 +202,22 @@ export function readStation(rooms) {
     it.points = why.reduce((a, w) => a + w[0], 0);
   });
   return info;
+}
+
+/**
+ * How often a piece is docked: two of its hatches leading to the same neighbour are one dock, four are two.
+ * In Airtight Classic some modules score for it.
+ */
+function docksOf(hatches, at) {
+  const to = new Map();
+  for (const h of hatches) {
+    if (h.state !== 'link') continue;
+    const j = at.get(key(h.x + DX[h.d], h.y + DY[h.d]));
+    to.set(j, (to.get(j) ?? 0) + 1);
+  }
+  let n = 0;
+  for (const links of to.values()) n += links >> 1;
+  return n;
 }
 
 /** The different types of module that touch a piece. */
@@ -291,7 +311,7 @@ export function score(state, seat) {
 export function newGame({ seats, seed, mode = 'random' }) {
   if (seats.length < 2 || seats.length > 4) throw new Error('Airtight is for 2 to 4 players.');
   const s = { v: 1, mode, rng: seed | 0, rounds: ROUNDS[seats.length], round: 0, phase: 'tag', log: [], events: [] };
-  if (mode === 'classic') s.deck = newDeck((list) => shuffled(s, list));
+  if (mode === 'classic') Object.assign(s, { set: SET_VERSION, deck: newDeck((list) => shuffled(s, list)) });
   else Object.assign(s, { bags: emptyBags(), made: 0 });
   s.contracts = shuffled(s, Object.keys(CONTRACTS)).slice(0, 3).map((id) => ({ id, by: [] }));
   s.demand = shuffled(s, TYPE_IDS).slice(0, 2);

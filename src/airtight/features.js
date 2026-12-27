@@ -6,9 +6,9 @@ import { bounds, countType, isModule, key, kindsNear, orient, progress, stationP
 import { piece } from './modules.js';
 
 const CONTRACT_IDS = Object.keys(CONTRACTS);
-export const FEATURES = 77;
-/** Each mode has its own network. Airtight's doesn't need the last six: only Airtight Classic has effects that reach further. */
-export const INPUTS = { random: 71, classic: 77 };
+export const FEATURES = 81;
+/** Each mode has its own network. Airtight's doesn't need the last ten: only Airtight Classic has effects that reach further, and docking. */
+export const INPUTS = { random: 71, classic: 81 };
 
 /** The points on show, which the network's prediction is added to. */
 export const shown = (state, seat, to) => stationPoints(to.info) + to.sealing + state.players[seat].contracts;
@@ -77,5 +77,23 @@ export function features(state, seat, to, out) {
   // and what the types still missing around the showpieces would.
   for (const type of TYPE_IDS) put(defs.reduce((a, d) => a + (d.effect?.reach === 'station' && d.effect.type === type ? d.effect.n : 0), 0) / 3);
   put(defs.reduce((a, d, i) => a + (d.effect?.reach === 'kinds' ? d.effect.n * Math.min(5 - kindsNear(rooms, info[i]).size, info[i].empty) : 0), 0) / 10);
+
+  // Docking: the points it brings now, the doors still open (all, and by what a dock there would pay), and doors for sale.
+  let [paid, doors, waiting] = [0, 0, 0];
+  info.forEach((r, i) => {
+    const e = defs[i].effect;
+    const open = doorsIn(r.hatches.filter((d) => d.state === 'open'));
+    doors += open;
+    if (e?.reach === 'dock') { paid += e.n * r.docks; waiting += e.n * open; }
+  });
+  put(paid / 10); put(doors / 4); put(waiting / 10);
+  put(state.market.filter((m, i) => i !== to.slot && doorsIn(piece(m.id).hatches.map(([x, y, d]) => ({ x, y, d })))).length / 4);
+  return n;
+}
+
+/** Pairs of hatches side by side on the same wall. */
+function doorsIn(hatches) {
+  let n = 0;
+  for (const a of hatches) if (hatches.some((b) => b.d === a.d && (a.d % 2 ? b.x === a.x && b.y === a.y + 1 : b.y === a.y && b.x === a.x + 1))) n++;
   return n;
 }

@@ -26,10 +26,10 @@ export const HUB = fixed('hub', 'Hub', 'hub', 'xx-xx', '00W10N11E01S', 0, 'Wipe 
 
 /**
  * The outlines in Airtight Classic. Only squares, rectangles, circles, and corners made of two
- * rectangles. A circle has its hatches in the middles of its sides and touches others only
+ * rectangles. Two hatches side by side are a door: see docksOf in engine.js. A circle has its hatches in the middles of its sides and touches others only
  * there. Nothing fits in the corners it leaves, so they belong to it too: see isCorner.
  */
-export const SHAPES = { R2: 'xx', R3: 'xxx', R6: 'xxx-xxx', S4: 'xx-xx', C9: 'xxx-xxx-xxx', L3: 'xx-xo', L5: 'xxx-xoo-xoo' };
+export const SHAPES = { R2: 'xx', R3: 'xxx', R6: 'xxx-xxx', S4: 'xx-xx', S9: 'xxx-xxx-xxx', C9: 'xxx-xxx-xxx', L3: 'xx-xo', L5: 'xxx-xoo-xoo' };
 /** Is this cell (0..2, 0..2) one of the four corners that a round room only just reaches into? */
 export const isCorner = (p, x, y) => p.round && x !== 1 && y !== 1;
 /**
@@ -37,11 +37,12 @@ export const isCorner = (p, x, y) => p.round && x !== 1 && y !== 1;
  *   '+2 tank'            2 points for every tank touching it (or minus, for a dislike)
  *   '+1 tank anywhere'   for every tank in the station
  *   '+2 kinds'           for every different type of module touching it
+ *   '+3 dock'            for every dock
  */
 function effectOf(text) {
   if (!text) return null;
   const [n, what, anywhere] = text.split(' ');
-  return what === 'kinds' ? { n: Number(n), reach: 'kinds', type: null } : { n: Number(n), reach: anywhere ? 'station' : 'near', type: what };
+  return what === 'kinds' || what === 'dock' ? { n: Number(n), reach: what, type: null } : { n: Number(n), reach: anywhere ? 'station' : 'near', type: what };
 }
 const slug = (name) => name.toLowerCase().replace(/'/g, '').replace(/ /g, '-');
 /** The 75 modules of Airtight Classic. */

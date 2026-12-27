@@ -70,7 +70,8 @@ for (const t of TYPE_IDS) {
     if (p.round) for (const [x, y, d] of p.hatches) assert.deepEqual([x, y], [1 + DX[d], 1 + DY[d]], `${p.id}: a hatch off the middle`);
     assert(p.value >= 1 && p.value <= 10 && p.cost >= 1 && p.cost <= 8, p.id);
     const inFront = p.hatches.map(([x, y, d]) => `${x + DX[d]},${y + DY[d]}`);
-    assert(inFront.length > 0 && new Set(inFront).size === inFront.length, p.id);
+    // Two hatches look at one cell only in the notch of a corner: whatever fills it meets both.
+    assert(inFront.length > 0 && (p.shape.startsWith('L') || new Set(inFront).size === inFront.length), p.id);
     for (const [x, y, d] of p.hatches) assert(has(x, y) && !has(x + DX[d], y + DY[d]), p.id);
     if (p.effect?.type) assert((p.effect.n > 0 ? friends : foes)(p.type).includes(p.effect.type), p.id);
     assert.equal(new Set(M.CLASSIC.filter((q) => q.type === p.type && q.form === p.form && q.round === p.round)).size, 1, `${p.id} has a twin`);
@@ -86,7 +87,7 @@ assert.equal(E.turns('long').length, 4);
 
 // ---------- placing, hatches, air ----------
 const hub = { id: 'hub', x: 5, y: 5, r: 0, f: 0 }; // hatches: 5,5 W; 6,5 N; 6,6 E; 5,6 S
-const [bay, bunks] = ['garden.herb-shelf', 'quarters.sock-exchange']; // both two cells; the shelf likes quarters, the socks like reactors
+const [bay, bunks] = ['garden.0.0.xx.00W10N.3.5.quarters.2.1', 'quarters.0.0.xx.00W10E.3.1..0.2']; // both two cells; the garden likes quarters
 const card = (id) => M.piece(id).value;
 assert.equal(E.problem([hub], { id: bay, x: 7, y: 6, r: 0, f: 0 }), null);
 assert.match(E.problem([hub], { id: bay, x: 7, y: 5, r: 0, f: 0 }), /hatches has to meet/);
@@ -129,9 +130,9 @@ assert.match(E.problem([hub], { id: bay, x: 11, y: 6, r: 0, f: 0 }), /hatches ha
   // The effects that reach further.
   const at = (id, x, y, r = 0, f = 0) => ({ id, x, y, r, f });
   const count = (rooms, i) => E.readStation(rooms)[i].points + E.readStation(rooms)[i].blocked - card(rooms[i].id);
-  const rose = 'garden.rose-court'; // +2 per tank anywhere
+  const rose = 'garden.rose-court'; // +1 per quarters anywhere
   assert.equal(count([hub, at(rose, 7, 5)], 1), 0);
-  assert.equal(count([hub, at(rose, 7, 5), at('tank.kettle-room', 10, 6), at('tank.eel-tank', 0, 0)], 1), 4);
+  assert.equal(count([hub, at(rose, 7, 5), at('quarters.sock-exchange', 10, 6), at('quarters.bunks', 0, 0)], 1), 2);
   const start = E.newGame({ seats: ['a', 'b', 'c', 'd'].map((name) => ({ name })), seed: 5, mode: 'classic' });
   assert.deepEqual([0, 1, 2, 3].map((i) => start.players[(start.first + i) % 4].coins), [8, 9, 9, 8]);
   for (const mode of ['classic', 'random']) assert(E.newGame({ seats: ['a', 'b', 'c'].map((name) => ({ name })), seed: 5, mode }).players.every((p) => p.coins === E.START_COINS));
@@ -141,6 +142,26 @@ assert.match(E.problem([hub], { id: bay, x: 11, y: 6, r: 0, f: 0 }), /hatches ha
   // A round room touches only in the middles of its sides, and nothing can be built in its corners.
   assert.equal(count([hub, at(dome, 7, 5), at('tank.mop-cupboard', 10, 7), at('quarters.post-room', 9, 8)], 1), 0);
   assert.match(E.problem([hub, at(dome, 7, 5)], at('cross', 7, 5)), /already something/);
+}
+
+// ---------- docking ----------
+{
+  const at = (id, x, y, r = 0, f = 0) => ({ id, x, y, r, f });
+  const read = (rooms) => E.readStation(rooms);
+  // Two doors, side by side: one dock for each of the two.
+  const bath = 'tank.bath'; // hatches 00W 01W
+  const pair = [at(bath, 0, 0), at(bath, -2, 0, 2)];
+  assert.deepEqual(read(pair).map((r) => r.docks), [1, 1]);
+  assert.deepEqual(read([at('cross', 0, 0), at('cross', 1, 0)]).map((r) => r.docks), [0, 0]);
+  // The square fills the big corner: two docks each, and both airtight.
+  const fit = [at('quarters.sun-lounge', 0, 0), at('quarters.grandmas-parlour', 1, 1)];
+  const [corner, square] = read(fit);
+  assert.deepEqual([corner.docks, square.docks, corner.airtight, square.airtight], [2, 2, true, true]);
+  assert.equal(corner.points, M.piece(fit[0].id).value + 2 * 3);
+  assert.equal(square.points, M.piece(fit[1].id).value + 2 * 2);
+  // A Crossing fills the small one.
+  const nook = read([at('quarters.breakfast-nook', 0, 0), at('cross', 1, 1)]);
+  assert.deepEqual([nook[0].docks, nook[0].airtight], [1, true]);
 }
 
 // ---------- tags, money, actions ----------
