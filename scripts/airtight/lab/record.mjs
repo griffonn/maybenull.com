@@ -3,7 +3,7 @@
 import * as E from '../../../src/airtight/engine.js';
 import { piece } from '../../../src/airtight/modules.js';
 
-export const newRecord = (s) => ({ players: s.players.map((p) => p.name), rounds: s.rounds, offers: {}, tags: [], turns: [], halfway: null });
+export const newRecord = (s) => ({ players: s.players.map((p) => p.name), rounds: s.rounds, first: s.first, offers: {}, tags: [], turns: [], scores: [], halfway: null });
 
 export function observe(rec, before, seat, action, after, extra = {}) {
   if (before.phase === 'tag' && after.phase === 'build') {
@@ -31,6 +31,8 @@ export function observe(rec, before, seat, action, after, extra = {}) {
     rec.offers[id].sold = { seat, round: before.round, dust: before.market[action.slot].dust };
     for (const t of rec.tags) if (t.id === id && t.round === before.round) t.buyer = seat;
   }
+  // What the table sees at the end of every round: the measures of ludi.mjs read this.
+  if (after.round > before.round || after.phase === 'end') rec.scores.push(after.players.map((_, i) => E.score(after, i).total));
   if (before.round === Math.ceil(before.rounds / 2) && after.round > before.round) rec.halfway = after.players.map((_, i) => E.score(after, i).total);
   if (after.phase === 'end') Object.assign(rec, { final: after.final.map((f) => f.total), left: after.players.map((p) => p.coins), winners: after.winners });
 }

@@ -1,4 +1,5 @@
 // The figures of the pricing lab, from records of games (record.mjs).
+import { drama, killerMove, leadChanges } from './ludi.mjs';
 
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN);
 const share = (a, f) => mean(a.map((x) => +f(x)));
@@ -26,11 +27,15 @@ export function perGame(r) {
     'market affordable %': 100 * mean(first.filter((t) => t.offered).map((t) => t.affordable / t.offered)),
     'turns with an empty market %': 100 * share(first, (t) => !t.offered),
     'turns with nothing affordable %': 100 * share(first, (t) => t.affordable === 0),
-    'turns scavenging %': 100 * share(first, (t) => t.type === 'rest'),
     'modules sold %': 100 * share(offers, (o) => !!o.sold),
     'sales after a markdown %': 100 * share(buys, (t) => t.dust > 0),
     'coins left per player': mean(r.left),
     'winning margin': sorted[0] - sorted[1],
+    'drama': 100 * drama(r.scores, r.winners),
+    'lead changes %': 100 * leadChanges(r.scores),
+    'killer move %': 100 * killerMove(r.scores),
+    'dead turns %': 100 * share(first, (t) => t.type === 'rest'),
+    'modules within reach per turn': mean(first.map((t) => t.affordable)),
     'halfway leader wins %': order ? 100 * (r.winners.includes(order[0]) ? 1 / r.winners.length : 0) : NaN,
     'halfway last wins %': order ? 100 * (r.winners.includes(order[n - 1]) ? 1 / r.winners.length : 0) : NaN,
   };

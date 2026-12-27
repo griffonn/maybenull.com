@@ -4,6 +4,9 @@ Measures what Airtight's prices do, without changing the game. `RULES='{"tags":[
 rewrites those constants of `engine.js` as it loads.
 
 ```sh
+node scripts/airtight/lab/grid.mjs screen screen.json      # 54 combinations of tags, income and scavenging pay (~1.5 h)
+node scripts/airtight/lab/grid.mjs confirm screen.json confirm.json   # the best few again, on fresh deals
+node scripts/airtight/lab/test.mjs                         # the lab's own checks
 node scripts/airtight/lab/sim.mjs 900                 # the network against itself, ten price variants, same deals
 node scripts/airtight/lab/seat.mjs new g.json "Ann,Ben,net:Professor"   # a table for small models (or people)
 node scripts/airtight/lab/seat.mjs next g.json 0      # seat 0 waits for its turn and gets a numbered menu
@@ -15,6 +18,7 @@ To playtest with language models, start one agent per seat, each given `brief.md
 once. They wait for each other.
 
 - [FINDINGS.md](FINDINGS.md): what it showed the first time.
+- `ludi.mjs`: drama, lead changes, killer moves and seat fairness, after Browne's Ludi. `play.mjs` deals the games.
 - `record.mjs` notes what happens to money, `metrics.mjs` turns it into figures (95% intervals, one sample per game).
 - `choice.mjs` asks the network how close each turn's choices were and whether the tags changed the best one.
 - The network learned at today's prices. The further a variant is from them, the less its play can be trusted.
