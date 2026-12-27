@@ -31,3 +31,20 @@ twice with different seeds (`SEED=1`): `compare` of the two must say "same" ever
 
 The players are a network that looks one turn ahead. It doesn't know whether a rule is easy to understand, whether
 a room is funny, or what people enjoy. A set that passes still has to be played by people.
+
+## Results: the redraw with doors and docks (set 2)
+
+2000 deals each, against the set before it. Verdict: **accept**.
+
+| | before | after |
+|---|---|---|
+| choice | 2.00 | 1.96 (lower, but less than matters) |
+| depth | 0.870 | 0.931 (better) |
+| drama | 0.490 | 0.480 |
+| variety | 0.982 | 0.993 |
+| combo | 0.500 | 0.685 (better; 0.5 before because there was next to nothing to dock) |
+| room spread, points | 0.70 | 0.44 |
+| worst room beyond noise | 1.65 | 0.99 |
+| least bought room | 39% | 58% |
+
+The new set's network also has four inputs about docking (features.js) that the old one had no use for.
