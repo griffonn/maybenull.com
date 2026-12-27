@@ -6,9 +6,9 @@ import { bounds, countType, isModule, key, kindsNear, orient, progress, stationP
 import { piece } from './modules.js';
 
 const CONTRACT_IDS = Object.keys(CONTRACTS);
-export const FEATURES = 77;
-/** Each mode has its own network. Airtight's doesn't need the last six: only Airtight Classic has effects that reach further. */
-export const INPUTS = { random: 71, classic: 77 };
+export const FEATURES = 81;
+/** Each mode has its own network. Airtight's doesn't need the last ten: only Airtight Classic has effects that reach further, and Flagships. */
+export const INPUTS = { random: 71, classic: 81 };
 
 /** The points on show, which the network's prediction is added to. */
 export const shown = (state, seat, to) => stationPoints(to.info) + to.sealing + state.players[seat].contracts;
@@ -77,5 +77,15 @@ export function features(state, seat, to, out) {
   // and what the types still missing around the showpieces would.
   for (const type of TYPE_IDS) put(defs.reduce((a, d) => a + (d.effect?.reach === 'station' && d.effect.type === type ? d.effect.n : 0), 0) / 3);
   put(defs.reduce((a, d, i) => a + (d.effect?.reach === 'kinds' ? d.effect.n * Math.min(5 - kindsNear(rooms, info[i]).size, info[i].empty) : 0), 0) / 10);
+
+  // Flagships: how many this player has that can still become airtight, the hatches they lack, how many are airtight, and those for sale.
+  let [waiting, lacking, sealed] = [0, 0, 0];
+  info.forEach((r, i) => {
+    if (!defs[i].flagship) return;
+    if (r.airtight) sealed++;
+    else if (!r.blocked) { waiting++; lacking += open[i]; }
+  });
+  put(waiting / 2); put(lacking / 4); put(sealed / 2);
+  put(state.market.filter((m, i) => i !== to.slot && piece(m.id).flagship).length / 2);
   return n;
 }

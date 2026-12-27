@@ -9,7 +9,7 @@ W=${1:?a folder for the games and networks}
 PY=${PYTHON:-python3}
 mkdir -p "$W"
 export OPENBLAS_NUM_THREADS=4 MODE=${MODE:-random}
-if [ $MODE = classic ]; then export INPUTS=77; OUT=mind-classic; else export INPUTS=71; OUT=mind; fi
+if [ $MODE = classic ]; then export INPUTS=81; OUT=mind-classic; else export INPUTS=71; OUT=mind; fi
 rm -f "$W"/g?.f32.*
 # The first network watches the rules of thumb, with a quarter of the moves played at random.
 SEED=0 node scripts/airtight/selfplay.mjs data "$W/g0.f32" 3000

@@ -13,6 +13,10 @@ export const START_COINS = 8;
 export const EXTRA_COINS = { 2: [0, 1], 3: [0, 0, 0], 4: [0, 1, 1, 0] };
 export const COINS_PER_POINT = 3;
 export const DEMAND = 4; // for the most modules of a type in demand
+/** Goes up when the modules of Airtight Classic are redrawn: a saved game holds only their names. */
+export const SET_VERSION = 3;
+/** What a Flagship of Airtight Classic pays on top, when it becomes airtight. */
+export const FLAGSHIP = 6;
 /** Everyone goes first equally often with 3 or 4 players. */
 export const ROUNDS = { 2: 9, 3: 9, 4: 8 };
 export const FIRST = 5; // contract points
@@ -207,10 +211,11 @@ export const stationPoints = (info) => info.reduce((a, r) => a + r.points, 0);
 
 /** The points a piece pays at the moment it becomes airtight. */
 export function sealPoints(rooms, info, i) {
-  const { type } = piece(rooms[i].id);
-  if (type === 'quarters') return Math.min(4, info[i].near.length);
-  if (type === 'garden') return Math.min(4, info[i].empty);
-  return 0;
+  const { type, flagship } = piece(rooms[i].id);
+  const extra = flagship ? FLAGSHIP : 0;
+  if (type === 'quarters') return extra + Math.min(4, info[i].near.length);
+  if (type === 'garden') return extra + Math.min(4, info[i].empty);
+  return extra;
 }
 
 // ---------- goals ----------
@@ -291,7 +296,7 @@ export function score(state, seat) {
 export function newGame({ seats, seed, mode = 'random' }) {
   if (seats.length < 2 || seats.length > 4) throw new Error('Airtight is for 2 to 4 players.');
   const s = { v: 1, mode, rng: seed | 0, rounds: ROUNDS[seats.length], round: 0, phase: 'tag', log: [], events: [] };
-  if (mode === 'classic') s.deck = newDeck((list) => shuffled(s, list));
+  if (mode === 'classic') Object.assign(s, { set: SET_VERSION, deck: newDeck((list) => shuffled(s, list)) });
   else Object.assign(s, { bags: emptyBags(), made: 0 });
   s.contracts = shuffled(s, Object.keys(CONTRACTS)).slice(0, 3).map((id) => ({ id, by: [] }));
   s.demand = shuffled(s, TYPE_IDS).slice(0, 2);
@@ -512,7 +517,7 @@ function add(s, seat, place) {
   p.rooms.forEach((r, i) => {
     if (r.airtight || !info[i].airtight) return;
     r.airtight = true;
-    const { type, hatches, name } = piece(r.id);
+    const { type, hatches, name, flagship } = piece(r.id);
     const n = sealPoints(p.rooms, info, i);
     p.sealing += n;
     let got = '';
@@ -520,6 +525,7 @@ function add(s, seat, place) {
     if (type === 'engine') { p.coins += 2 * hatches.length; got = `${2 * hatches.length} coins`; }
     if (type === 'tank') { p.free++; got = 'a free tube'; }
     if (type === 'reactor') { s.did.acts++; got = 'one more action'; }
+    if (flagship && type !== 'quarters' && type !== 'garden') got = `${got} and ${n} points`;
     const event = { type: 'seal', id: r.id, room: i, kind: type, got };
     if (got) say(s, seat, `made the ${name} airtight: ${got}.`, event);
     else s.events.push({ seat, ...event });

@@ -194,7 +194,7 @@ function arrange(def) {
     else if (!room.full()) room.wall(word) || room.wall(word, 0.8);
   }
   // Then more of the same while there is space, but not a shop full of it.
-  const most = (name) => (SPRITES[name].w * SPRITES[name].d < 0.13 ? 2 : def.cells.length > 4 ? 4 : 3);
+  const most = (name) => (SPRITES[name].w * SPRITES[name].d < 0.13 ? 2 : def.cells.length > 6 ? def.cells.length : def.cells.length > 4 ? 4 : 3);
   for (let i = 0, misses = 0; more?.length && misses < more.length && !room.full(); i++) {
     const name = more[i % more.length];
     misses = room.things.filter((t) => t.name === name).length < most(name) && room.wall(name) ? 0 : misses + 1;

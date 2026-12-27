@@ -25,11 +25,14 @@ export const TUBES = [
 export const HUB = fixed('hub', 'Hub', 'hub', 'xx-xx', '00W10N11E01S', 0, 'Wipe your feet. All of them.');
 
 /**
- * The outlines in Airtight Classic. Only squares, rectangles, circles, and corners made of two
- * rectangles. A circle has its hatches in the middles of its sides and touches others only
+ * The outlines in Airtight Classic. F1 to F5 are the Flagships. A circle has its hatches in the middles of its sides and touches others only
  * there. Nothing fits in the corners it leaves, so they belong to it too: see isCorner.
  */
-export const SHAPES = { R2: 'xx', R3: 'xxx', R6: 'xxx-xxx', S4: 'xx-xx', C9: 'xxx-xxx-xxx', L3: 'xx-xo', L5: 'xxx-xoo-xoo' };
+export const SHAPES = {
+  R2: 'xx', R3: 'xxx', L3: 'xx-xo', S4: 'xx-xx', I4: 'xxxx', P5: 'xxx-xxo', L6: 'xxxx-xoo-xoo', R7: 'xxxx-xxx', S9: 'xxx-xxx-xxx',
+  T10: 'xxxxx-xxxxx', C9: 'xxx-xxx-xxx', X12: 'oxxo-xxxx-xxxx-oxxo',
+  F1: 'oxxo-xxxx-xxxx-oxxo', F2: 'xxxx-xxxx-xxxx', F3: 'xxxxxx-xxxxxx', F4: 'xxxx-xoox-xoox-xxxx', F5: 'xxxx-xxxx-xxoo-xxoo',
+};
 /** Is this cell (0..2, 0..2) one of the four corners that a round room only just reaches into? */
 export const isCorner = (p, x, y) => p.round && x !== 1 && y !== 1;
 /**
@@ -41,12 +44,12 @@ export const isCorner = (p, x, y) => p.round && x !== 1 && y !== 1;
 function effectOf(text) {
   if (!text) return null;
   const [n, what, anywhere] = text.split(' ');
-  return what === 'kinds' ? { n: Number(n), reach: 'kinds', type: null } : { n: Number(n), reach: anywhere ? 'station' : 'near', type: what };
+  return what === 'kinds' ? { n: Number(n), reach: what, type: null } : { n: Number(n), reach: anywhere ? 'station' : 'near', type: what };
 }
 const slug = (name) => name.toLowerCase().replace(/'/g, '').replace(/ /g, '-');
 /** The 75 modules of Airtight Classic. */
 export const CLASSIC = Object.entries(SET).flatMap(([type, rows]) => rows.map(([name, shape, hatches, cost, value, effect, line]) =>
-  ({ ...fixed(`${type}.${slug(name)}`, name, type, SHAPES[shape], hatches, cost, line), value, effect: effectOf(effect), shape, round: shape[0] === 'C', classic: true })));
+  ({ ...fixed(`${type}.${slug(name)}`, name, type, SHAPES[shape], hatches, cost, line), value, effect: effectOf(effect), shape, round: shape[0] === 'C', flagship: shape[0] === 'F', classic: true })));
 const FIXED = new Map([...TUBES, HUB, ...CLASSIC].map((p) => [p.id, p]));
 
 /**

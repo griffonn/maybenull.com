@@ -164,8 +164,10 @@ function settle() {
   $('rating-change').innerHTML = `Your rating is <b>${me.rating}</b>, ${change ? `${change > 0 ? 'up' : 'down'} ${Math.abs(change)}` : 'unchanged'}.`;
   table.rated = null;
 }
+/** The game in progress. One of Airtight Classic from before its modules were last redrawn can't go on. */
+const stored = () => { const t = store.get('airtight-table'); return t?.state?.mode === 'classic' && t.state.set !== E.SET_VERSION ? null : t; };
 /** A rated game that was left for a new one is lost, or nobody would ever lose. The first round is free. */
-const left = () => { const old = store.get('airtight-table'); return old?.rated && old.state?.round > 1 ? old : null; };
+const left = () => { const old = stored(); return old?.rated && old.state?.round > 1 ? old : null; };
 function giveUp() {
   const old = left();
   if (!old) return;
@@ -409,7 +411,7 @@ function setup() {
     say.textContent = found ? `Done. Your rating here is now ${found.rating}.` : "That isn't a rating code. Copy it again on the other device.";
     if (found) { record(found); $('rating-code').value = ''; }
   });
-  const saved = store.get('airtight-table');
+  const saved = stored();
   if (saved?.state?.v) {
     $('resume').hidden = false;
     $('resume-note').textContent = `${saved.seats.map((s) => s.name).join(', ')}, round ${saved.state.round} of ${saved.state.rounds}.${left() ? ' It counts towards your rating, so starting a new game instead counts as a loss.' : ''}`;
@@ -892,7 +894,8 @@ const effectWords = ({ type, n, reach }) => `${n > 0 ? '+' : '−'}${Math.abs(n)
 function sealGain(def, to) {
   const i = to.rooms.findIndex((r) => r.id === def.id);
   const n = E.sealPoints(to.rooms, to.info, i);
-  return { quarters: plural(n, 'point'), garden: plural(n, 'point'), tank: 'a free tube', engine: `${2 * def.hatches.length} coins`, reactor: 'one more action' }[def.type];
+  const got = { quarters: plural(n, 'point'), garden: plural(n, 'point'), tank: 'a free tube', engine: `${2 * def.hatches.length} coins`, reactor: 'one more action' }[def.type];
+  return def.flagship && def.type !== 'quarters' && def.type !== 'garden' ? `${got} and ${plural(n, 'point')}` : got;
 }
 
 const cards = new Map(); // module id → the parts of its card that change
@@ -906,7 +909,7 @@ function makeCard(id) {
     <span class="plan-name">${esc(def.name)}</span>
     <span class="plan-type">${typeIcon(def.type)} ${TYPES[def.type].name}</span>
     <span class="plan-pic">${planArt(id)}</span>
-    <span class="plan-text"><span><b>${def.value}</b> ${def.value === 1 ? 'point' : 'points'}</span>${def.effect ? `<span><b class="${def.effect.n < 0 ? 'minus' : ''}">${def.effect.n > 0 ? '+' : '−'}${Math.abs(def.effect.n)}</b> per ${def.effect.reach === 'kinds' ? '<span class="m">different type</span> touching it' : `<span class="kind">${typeIcon(def.effect.type)}<span class="m">${TYPES[def.effect.type].name}</span></span> ${def.effect.reach === 'station' ? '<b>anywhere</b>' : 'touching it'}`}</span>` : ''}<span class="hint">airtight: ${TYPES[def.type].seal}</span></span>
+    <span class="plan-text"><span><b>${def.value}</b> ${def.value === 1 ? 'point' : 'points'}</span>${def.effect ? `<span><b class="${def.effect.n < 0 ? 'minus' : ''}">${def.effect.n > 0 ? '+' : '−'}${Math.abs(def.effect.n)}</b> per ${def.effect.reach === 'kinds' ? '<span class="m">different type</span> touching it' : `<span class="kind">${typeIcon(def.effect.type)}<span class="m">${TYPES[def.effect.type].name}</span></span> ${def.effect.reach === 'station' ? '<b>anywhere</b>' : 'touching it'}`}</span>` : ''}<span class="hint">${def.flagship ? `<b>Flagship:</b> +${E.FLAGSHIP} points when airtight, and ` : ''}airtight: ${TYPES[def.type].seal}</span></span>
   </button>`;
   const q = (c) => li.querySelector(c);
   return { li, def, button: q('button'), fit: q('.fit'), n: q('.fit-n'), word: q('.fit-word'), coin: q('.plan-price .coin'), was: q('.was'), pins: q('.pins'), pic: q('.plan-pic'), points: null, price: null, due: 0, busy: 0 };
