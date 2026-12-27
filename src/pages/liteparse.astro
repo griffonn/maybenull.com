@@ -1,0 +1,101 @@
+---
+import Base from '../layouts/Base.astro';
+import Wordmark from '../components/Wordmark.astro';
+import { EXAMPLES } from '../liteparse/examples.js';
+---
+
+<Base
+  title="Parse a PDF from inside a sandbox"
+  description="LiteParse reads your PDF for a script running in the Monty sandbox, inside Pyodide, all in your browser."
+  building="workshop"
+>
+  <Wordmark before="lite" punct="/" after="parse" />
+  <p class="lede">
+    Write a few lines of Python about a PDF and run them in <a href="https://github.com/pydantic/monty">Monty</a>, a
+    sandbox made for code you don't trust. It runs inside <a href="https://pyodide.org">Pyodide</a>, and the one thing it
+    can ask for is what <a href="https://github.com/run-llama/liteparse">LiteParse</a> read from your file. Your file
+    stays in this tab.
+  </p>
+
+  <section class="step">
+    <h2>1. your document</h2>
+    <div id="drop" class="drop">
+      <input id="file" type="file" accept="application/pdf,.pdf" aria-label="a PDF" />
+      <span class="note">or drop one here, or</span>
+      <button id="sample" class="link">use the sample invoice</button>
+    </div>
+    <p id="chosen" class="meta">none chosen: the sample invoice will be used</p>
+  </section>
+
+  <section class="step">
+    <h2>2. your script</h2>
+    <div class="row">
+      <label class="inline"
+        >example
+        <select id="example" autocomplete="off">
+          {EXAMPLES.map((e, i) => <option value={i}>{e.name}</option>)}
+        </select>
+      </label>
+    </div>
+    <textarea id="code" class="mono" rows="18" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Python script"></textarea>
+    <div class="row">
+      <button id="run" class="primary" disabled>Run</button>
+      <span class="hint">or Ctrl/⌘ + Enter</span>
+    </div>
+    <p class="note">
+      The first run downloads Python, the sandbox and the parser, about 18 MB. Python comes from the jsDelivr
+      CDN, the rest from this site.
+    </p>
+    <p id="status" class="status" aria-live="polite"></p>
+  </section>
+
+  <section class="step">
+    <h2>3. output</h2>
+    <pre id="output" tabindex="0">nothing yet</pre>
+  </section>
+
+  <h2>notes</h2>
+  <ul class="notes">
+    <li>
+      <code>liteparse()</code> returns <code>total_pages</code> and a list of <code>pages</code>, each with its
+      <code>number</code>, <code>width</code>, <code>height</code>, <code>text</code> and <code>items</code>
+      (<code>text</code>, <code>x</code>, <code>y</code>, <code>width</code>, <code>height</code>, <code>size</code>).
+    </li>
+    <li>
+      LiteParse isn't inside the sandbox. Monty can't import packages, so it pauses when your script calls
+      <code>liteparse()</code>, LiteParse's WebAssembly build reads the file next to Pyodide, and Monty carries on with
+      plain dicts and lists.
+    </li>
+    <li>
+      Monty runs a subset of Python. A script gets 5 seconds, 128 MB and 200 levels of recursion, and no files, network
+      or environment.
+    </li>
+    <li>OCR is off, so a scanned page comes out empty.</li>
+    <li>
+      The Monty here is 0.0.18, the last release that runs inside the Python process. Later ones start a separate
+      program, which a browser can't. I built it for Pyodide with
+      <a href="https://github.com/griffonn/maybenull.com/tree/main/scripts/liteparse"><code>scripts/liteparse</code></a>.
+    </li>
+  </ul>
+
+  <h2>credits</h2>
+  <p class="note">
+    <a href="https://github.com/pydantic/monty">Monty</a> by Pydantic (<a href="/liteparse/LICENSE-monty.txt">MIT</a>),{' '}
+    <a href="https://github.com/run-llama/liteparse">LiteParse</a> by LlamaIndex
+    (<a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0</a>), <a href="https://pyodide.org">Pyodide</a> (MPL 2.0).
+    The build follows <a href="https://github.com/simonw/research/tree/main/monty-wasm-pyodide">Simon Willison's</a> for
+    an earlier Monty.
+  </p>
+</Base>
+
+<script>
+  import '../liteparse/app.js';
+</script>
+
+<style>
+  h2 { font-size: 1.1rem; margin: var(--space-10) 0 var(--space-3); }
+  textarea { width: 100%; box-sizing: border-box; resize: vertical; white-space: pre; tab-size: 4; }
+  #output { max-height: 30rem; overflow: auto; }
+  .drop .note { margin: 0; }
+  .drop input { max-width: 100%; }
+</style>
