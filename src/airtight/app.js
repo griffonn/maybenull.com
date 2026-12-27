@@ -889,12 +889,13 @@ function renderInfo() {
   el.dataset.kind = kind;
 }
 
-const effectWords = ({ type, n, reach }) => `${n > 0 ? '+' : '−'}${Math.abs(n)} for every ${reach === 'kinds' ? 'different type touching it' : reach === 'dock' ? 'dock: two of its hatches meeting one neighbor' : `${type} ${reach === 'station' ? 'in the station' : 'touching it'}`}`;
+const effectWords = ({ type, n, reach }) => `${n > 0 ? '+' : '−'}${Math.abs(n)} for every ${reach === 'kinds' ? 'different type touching it' : `${type} ${reach === 'station' ? 'in the station' : 'touching it'}`}`;
 /** What a module that becomes airtight will pay. */
 function sealGain(def, to) {
   const i = to.rooms.findIndex((r) => r.id === def.id);
   const n = E.sealPoints(to.rooms, to.info, i);
-  return { quarters: plural(n, 'point'), garden: plural(n, 'point'), tank: 'a free tube', engine: `${2 * def.hatches.length} coins`, reactor: 'one more action' }[def.type];
+  const got = { quarters: plural(n, 'point'), garden: plural(n, 'point'), tank: 'a free tube', engine: `${2 * def.hatches.length} coins`, reactor: 'one more action' }[def.type];
+  return def.flagship && def.type !== 'quarters' && def.type !== 'garden' ? `${got} and ${plural(n, 'point')}` : got;
 }
 
 const cards = new Map(); // module id → the parts of its card that change
@@ -908,7 +909,7 @@ function makeCard(id) {
     <span class="plan-name">${esc(def.name)}</span>
     <span class="plan-type">${typeIcon(def.type)} ${TYPES[def.type].name}</span>
     <span class="plan-pic">${planArt(id)}</span>
-    <span class="plan-text"><span><b>${def.value}</b> ${def.value === 1 ? 'point' : 'points'}</span>${def.effect ? `<span><b class="${def.effect.n < 0 ? 'minus' : ''}">${def.effect.n > 0 ? '+' : '−'}${Math.abs(def.effect.n)}</b> per ${def.effect.reach === 'kinds' ? '<span class="m">different type</span> touching it' : def.effect.reach === 'dock' ? '<b>dock</b>' : `<span class="kind">${typeIcon(def.effect.type)}<span class="m">${TYPES[def.effect.type].name}</span></span> ${def.effect.reach === 'station' ? '<b>anywhere</b>' : 'touching it'}`}</span>` : ''}<span class="hint">airtight: ${TYPES[def.type].seal}</span></span>
+    <span class="plan-text"><span><b>${def.value}</b> ${def.value === 1 ? 'point' : 'points'}</span>${def.effect ? `<span><b class="${def.effect.n < 0 ? 'minus' : ''}">${def.effect.n > 0 ? '+' : '−'}${Math.abs(def.effect.n)}</b> per ${def.effect.reach === 'kinds' ? '<span class="m">different type</span> touching it' : `<span class="kind">${typeIcon(def.effect.type)}<span class="m">${TYPES[def.effect.type].name}</span></span> ${def.effect.reach === 'station' ? '<b>anywhere</b>' : 'touching it'}`}</span>` : ''}<span class="hint">${def.flagship ? `<b>Flagship:</b> +${E.FLAGSHIP} points when airtight, and ` : ''}airtight: ${TYPES[def.type].seal}</span></span>
   </button>`;
   const q = (c) => li.querySelector(c);
   return { li, def, button: q('button'), fit: q('.fit'), n: q('.fit-n'), word: q('.fit-word'), coin: q('.plan-price .coin'), was: q('.was'), pins: q('.pins'), pic: q('.plan-pic'), points: null, price: null, due: 0, busy: 0 };

@@ -7,7 +7,7 @@ import { piece } from './modules.js';
 
 const CONTRACT_IDS = Object.keys(CONTRACTS);
 export const FEATURES = 81;
-/** Each mode has its own network. Airtight's doesn't need the last ten: only Airtight Classic has effects that reach further, and docking. */
+/** Each mode has its own network. Airtight's doesn't need the last ten: only Airtight Classic has effects that reach further, and Flagships. */
 export const INPUTS = { random: 71, classic: 81 };
 
 /** The points on show, which the network's prediction is added to. */
@@ -78,22 +78,14 @@ export function features(state, seat, to, out) {
   for (const type of TYPE_IDS) put(defs.reduce((a, d) => a + (d.effect?.reach === 'station' && d.effect.type === type ? d.effect.n : 0), 0) / 3);
   put(defs.reduce((a, d, i) => a + (d.effect?.reach === 'kinds' ? d.effect.n * Math.min(5 - kindsNear(rooms, info[i]).size, info[i].empty) : 0), 0) / 10);
 
-  // Docking: the points it brings now, the doors still open (all, and by what a dock there would pay), and doors for sale.
-  let [paid, doors, waiting] = [0, 0, 0];
+  // Flagships: how many this player has that can still become airtight, the hatches they lack, how many are airtight, and those for sale.
+  let [waiting, lacking, sealed] = [0, 0, 0];
   info.forEach((r, i) => {
-    const e = defs[i].effect;
-    const open = doorsIn(r.hatches.filter((d) => d.state === 'open'));
-    doors += open;
-    if (e?.reach === 'dock') { paid += e.n * r.docks; waiting += e.n * open; }
+    if (!defs[i].flagship) return;
+    if (r.airtight) sealed++;
+    else if (!r.blocked) { waiting++; lacking += open[i]; }
   });
-  put(paid / 10); put(doors / 4); put(waiting / 10);
-  put(state.market.filter((m, i) => i !== to.slot && doorsIn(piece(m.id).hatches.map(([x, y, d]) => ({ x, y, d })))).length / 4);
-  return n;
-}
-
-/** Pairs of hatches side by side on the same wall. */
-function doorsIn(hatches) {
-  let n = 0;
-  for (const a of hatches) if (hatches.some((b) => b.d === a.d && (a.d % 2 ? b.x === a.x && b.y === a.y + 1 : b.y === a.y && b.x === a.x + 1))) n++;
+  put(waiting / 2); put(lacking / 4); put(sealed / 2);
+  put(state.market.filter((m, i) => i !== to.slot && piece(m.id).flagship).length / 2);
   return n;
 }

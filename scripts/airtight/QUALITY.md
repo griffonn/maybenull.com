@@ -21,7 +21,7 @@ A change is accepted only if **every gate passes, no axis gets worse and at leas
 | depth | how often the full player beats one that notices 20% of moves | the skill ladder of Lantz et al. (2017) | 3 points of win rate |
 | drama | games whose winner was not ahead after round 5 | Thompson's drama; Browne and Maire's lead change | 3 points |
 | variety | the number of rooms the purchases are really spread over (perplexity), as a share of the set | card balance by pick entropy | 3 points |
-| combo | how often the full player beats one that may never dock | restricted play, Jaffe et al. (2012) | 3 points |
+| combo | how often the full player beats one that may never buy a Flagship | restricted play, Jaffe et al. (2012) | 3 points |
 
 A change counts when it is at least as large as the last column **and** its 95% interval excludes zero. Both sets
 play the same seeds, each with a network trained on it by the same steps. Before trusting a result, run the old set

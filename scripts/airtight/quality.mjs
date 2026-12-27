@@ -20,22 +20,8 @@ const rng = (seed) => {
   return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 };
 
-/** How many pairs of pieces share two hatches or more. */
-function docks(rooms) {
-  const info = E.readStation(rooms);
-  const at = new Map();
-  rooms.forEach((p, i) => E.orient(p.id, p.r, p.f).cells.forEach(([x, y]) => at.set(`${p.x + x},${p.y + y}`, i)));
-  const links = new Map();
-  info.forEach((r, i) => r.hatches.forEach((h) => {
-    if (h.state !== 'link') return;
-    const [dx, dy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][h.d];
-    const j = at.get(`${h.x + dx},${h.y + dy}`);
-    if (i < j) links.set(`${i},${j}`, (links.get(`${i},${j}`) ?? 0) + 1);
-  }));
-  return [...links.values()].filter((n) => n > 1).length;
-}
-/** The restricted player: it may do anything but dock. */
-const noDocking = (state, seat, m) => (m.type !== 'build' && m.type !== 'tube') || docks(E.preview(state, seat, m).rooms) === docks(state.players[seat].rooms);
+/** The restricted player: it may buy anything but a Flagship. */
+const noFlagships = (state, seat, m) => m.type !== 'build' || !M.piece(state.market[m.slot].id).flagship;
 
 /** The different things this seat could do now (each module for sale, or scavenging) that are close to the best. */
 function choices(v, seat, judge) {
@@ -86,11 +72,11 @@ if (cmd === 'run') {
       row.comeback = s.winners.includes(leader) ? 1 - 1 / s.winners.length : 1;
       row.margin = totals[0] - totals[1];
       row.order = s.winners.map((i) => ({ n, at: (i - (s.first - (s.rounds - 1)) % n + n * 2) % n, share: 1 / s.winners.length }));
-      row.docks = s.players.reduce((a, p) => a + docks(p.rooms), 0) / n;
+      row.flagships = s.players.reduce((a, p) => a + p.rooms.filter((r) => M.piece(r.id).flagship).length, 0) / n;
       row.offered = [...row.offered];
-      // Two more games for two: against a player that overlooks most moves, and against one that may not dock.
+      // Two more games for two: against a player that overlooks most moves, and against one that may not buy a Flagship.
       // Each deal is played from both seats.
-      for (const [key, other] of [['depth', { sees: 0.2 }], ['combo', { allow: noDocking }]]) {
+      for (const [key, other] of [['depth', { sees: 0.2 }], ['combo', { allow: noFlagships }]]) {
         const seat = g % 2;
         const r = await play(SEED + 500_000 + (g >> 1), seat ? [other, {}] : [{}, other], judge);
         row[key] = r.s.winners.includes(seat) ? 1 / r.s.winners.length : 0;
@@ -142,12 +128,12 @@ function summary(run) {
     const games = run.rows.filter((_, i) => i % 1 === 0).flatMap((r) => (r.order[0]?.n === n ? [r] : []));
     seat[n] = Array.from({ length: n }, (_, at) => games.reduce((a, r) => a + r.order.filter((o) => o.at === at).reduce((x, o) => x + o.share, 0), 0) / games.length);
   }
-  return { out, seat, docks: mean(run.rows.map((r) => r.docks)), margin: mean(run.rows.map((r) => r.margin)), games: run.rows.length };
+  return { out, seat, flagships: mean(run.rows.map((r) => r.flagships ?? 0)), margin: mean(run.rows.map((r) => r.margin)), games: run.rows.length };
 }
-function print({ out, seat, docks: d, margin, games }) {
+function print({ out, seat, flagships, margin, games }) {
   console.log(`${games} deals`);
   for (const [k, { v, lo, hi }] of Object.entries(out)) console.log(`  ${k.padEnd(8)} ${v.toFixed(3)}  (${lo.toFixed(3)} to ${hi.toFixed(3)})`);
-  console.log(`  docks per station ${d.toFixed(2)}, winning margin ${margin.toFixed(1)}`);
+  console.log(`  Flagships per station ${flagships.toFixed(2)}, winning margin ${margin.toFixed(1)}`);
   console.log(`  wins by order in round one: ${Object.entries(seat).map(([n, s]) => `${n}p ${s.map((x) => (x * 100).toFixed(0)).join('/')}`).join('  ')}`);
 }
 
@@ -176,7 +162,7 @@ function compare(before, after, ca, cb) {
     worse += verdict === 'WORSE';
     console.log(`${k.padEnd(9)} ${a.out[k].v.toFixed(3)}   ${b.out[k].v.toFixed(3)}   ${d >= 0 ? '+' : ''}${d.toFixed(3)} (±${pm.toFixed(3)})     ${verdict}`);
   }
-  console.log(`docks per station ${a.docks.toFixed(2)} → ${b.docks.toFixed(2)}, winning margin ${a.margin.toFixed(1)} → ${b.margin.toFixed(1)}`);
+  console.log(`Flagships per station ${a.flagships.toFixed(2)} → ${b.flagships.toFixed(2)}, winning margin ${a.margin.toFixed(1)} → ${b.margin.toFixed(1)}`);
   let gates = true;
   if (ca && cb) {
     const [x, y] = [fairness(ca), fairness(cb)];

@@ -24,7 +24,7 @@ export const ROOMS = {
     'sock-exchange': 'sockline sockbasket ~ sockbasket stool',
     'barber-shop': 'mirrors barberchair barberchair pole ~ barberchair stool pole',
     'portrait-gallery': '_runner portrait portrait-pink portrait bench ~ portrait-pink portrait bench',
-    'captains-suite': '!bigbed mapdesk wardrobe lamp ~ spacesuit lamp',
+    'captains-bridge': '_starmap !telescope console console mapdesk bigbed wardrobe spacesuit ~ console armchair lamp',
     'sun-lounge': 'sunlamp deckchair deckchair deckchair palm ~ deckchair palm',
   },
   garden: {
@@ -41,7 +41,7 @@ export const ROOMS = {
     'topiary-walk': 'topgiraffe topiary topiary topiary ~ topiary hedgecube topgiraffe',
     'watercress-bed': 'cress cress nutrients ~ cress',
     'vegetable-patch': 'cabbages carrots pumpkins barrow ~ carrots cabbages pumpkins',
-    'rose-court': '!fountain',
+    'grand-arboretum': '!fountain treepod roses treepod cactustray ferntray hedge ~ treepod roses fernpot topiary',
     'compost-heap': '!compost barrow nutrients ~ mushrooms barrow',
   },
   tank: {
@@ -49,6 +49,7 @@ export const ROOMS = {
     'eel-tank': 'eeltank pump eeltank ~ bucket pump',
     'sponge-farm': '!spongepool sponges sponges pump ~ sponges bucket',
     'frog-pool': '!pond|pondsmall bigfrog fernpot ~ fernpot bucket',
+    'great-reservoir': '!pond|pondsmall eeltank eeltank pump pump barrel bigfrog ~ barrel pump eeltank bucket',
     'rain-room': '_puddle rainrig umbrella umbrella-yellow ~ umbrella bucket rainrig',
     'mop-cupboard': 'cleaning mop bucket ~ mop bucket',
     'wave-pool': '!wavepool',
@@ -63,6 +64,7 @@ export const ROOMS = {
   },
   engine: {
     'drum-engine': '!drum toolbox stool ~ pistonsmall toolbox',
+    'main-engine': '!flywheel pistons console thruster gears workbench toolbox ~ pistonsmall gears toolbox',
     'tuba-drive': 'tuba tuba stool ~ stool toolbox',
     'karaoke-turbine': '!turbine speaker mic speaker ~ speaker',
     'echo-thruster': 'thruster console toolbox ~ thruster toolbox',
@@ -81,6 +83,7 @@ export const ROOMS = {
   reactor: {
     'toaster-core': '!toaster toastrack ~ toastrack cablecoil',
     'soup-reactor': '!cauldron leeks leeks ~ leeks',
+    'station-core': 'dynamo batteries console boiler coil fusebox batteries ~ coil cablecoil console battery',
     'candle-pile': 'candles candlesmall candlesmall ~ candlesmall candles',
     'dragon-cell': '!nest bone extinguisher ~ bone extinguisher',
     'pepper-furnace': 'furnace peppers peppers ~ peppers',
@@ -100,7 +103,6 @@ export const ROOMS = {
 const around = (thing, d, turns = [0, 1, 2, 3]) => [[1, -1], [1, 1], [-1, 1], [-1, -1]].map(([x, y], i) => [thing, x * d, y * d, turns[i]]);
 export const FIXED = {
   'garden.salad-dome': [...around('saladbed', 0.7), ['growtower', 0, 0, 0, 0.8]],
-  'garden.rose-court': around('roses', 0.74),
   'quarters.lookout-lounge': around('sofa', 0.67, [0, 2, 2, 0]),
   'quarters.hammock-hall': [['hammock-green', -0.52, 0.22, 2], ['hammock', 0.52, 0.22, 2]],
 };

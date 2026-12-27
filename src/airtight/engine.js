@@ -14,7 +14,9 @@ export const EXTRA_COINS = { 2: [0, 1], 3: [0, 0, 0], 4: [0, 1, 1, 0] };
 export const COINS_PER_POINT = 3;
 export const DEMAND = 4; // for the most modules of a type in demand
 /** Goes up when the modules of Airtight Classic are redrawn: a saved game holds only their names. */
-export const SET_VERSION = 2;
+export const SET_VERSION = 3;
+/** What a Flagship of Airtight Classic pays on top, when it becomes airtight. */
+export const FLAGSHIP = 8;
 /** Everyone goes first equally often with 3 or 4 players. */
 export const ROUNDS = { 2: 9, 3: 9, 4: 8 };
 export const FIRST = 5; // contract points
@@ -181,7 +183,7 @@ export function readStation(rooms) {
       }
       return { x: p.x + cx, y: p.y + cy, d, state };
     });
-    return { hatches, near: [...near], linked: [...linked], docks: docksOf(hatches, map.at), empty: beside.size, airtight: hatches.every((d) => d.state === 'link') };
+    return { hatches, near: [...near], linked: [...linked], empty: beside.size, airtight: hatches.every((d) => d.state === 'link') };
   });
   info.forEach((it, i) => {
     const { value, effect } = piece(rooms[i].id);
@@ -190,8 +192,6 @@ export function readStation(rooms) {
     if (effect?.reach === 'kinds') {
       const count = kindsNear(rooms, it).size;
       if (count) why.push([effect.n * count, `for ${count} ${count > 1 ? 'types' : 'type'} touching it`]);
-    } else if (effect?.reach === 'dock') {
-      if (it.docks) why.push([effect.n * it.docks, `for ${it.docks} ${it.docks > 1 ? 'docks' : 'dock'}`]);
     } else if (effect) {
       const count = (effect.reach === 'station' ? rooms : it.near.map((j) => rooms[j])).filter((r) => piece(r.id).type === effect.type).length;
       if (count) why.push([effect.n * count, `for ${count} ${effect.type}${count > 1 && effect.type !== 'quarters' ? 's' : ''} ${effect.reach === 'station' ? 'in the station' : 'touching it'}`]);
@@ -204,22 +204,6 @@ export function readStation(rooms) {
   return info;
 }
 
-/**
- * How often a piece is docked: two of its hatches leading to the same neighbour are one dock, four are two.
- * In Airtight Classic some modules score for it.
- */
-function docksOf(hatches, at) {
-  const to = new Map();
-  for (const h of hatches) {
-    if (h.state !== 'link') continue;
-    const j = at.get(key(h.x + DX[h.d], h.y + DY[h.d]));
-    to.set(j, (to.get(j) ?? 0) + 1);
-  }
-  let n = 0;
-  for (const links of to.values()) n += links >> 1;
-  return n;
-}
-
 /** The different types of module that touch a piece. */
 export const kindsNear = (rooms, it) => new Set(it.near.filter((j) => isModule(rooms[j].id)).map((j) => piece(rooms[j].id).type));
 
@@ -227,10 +211,11 @@ export const stationPoints = (info) => info.reduce((a, r) => a + r.points, 0);
 
 /** The points a piece pays at the moment it becomes airtight. */
 export function sealPoints(rooms, info, i) {
-  const { type } = piece(rooms[i].id);
-  if (type === 'quarters') return Math.min(4, info[i].near.length);
-  if (type === 'garden') return Math.min(4, info[i].empty);
-  return 0;
+  const { type, flagship } = piece(rooms[i].id);
+  const extra = flagship ? FLAGSHIP : 0;
+  if (type === 'quarters') return extra + Math.min(4, info[i].near.length);
+  if (type === 'garden') return extra + Math.min(4, info[i].empty);
+  return extra;
 }
 
 // ---------- goals ----------
@@ -532,7 +517,7 @@ function add(s, seat, place) {
   p.rooms.forEach((r, i) => {
     if (r.airtight || !info[i].airtight) return;
     r.airtight = true;
-    const { type, hatches, name } = piece(r.id);
+    const { type, hatches, name, flagship } = piece(r.id);
     const n = sealPoints(p.rooms, info, i);
     p.sealing += n;
     let got = '';
@@ -540,6 +525,7 @@ function add(s, seat, place) {
     if (type === 'engine') { p.coins += 2 * hatches.length; got = `${2 * hatches.length} coins`; }
     if (type === 'tank') { p.free++; got = 'a free tube'; }
     if (type === 'reactor') { s.did.acts++; got = 'one more action'; }
+    if (flagship && type !== 'quarters' && type !== 'garden') got = `${got} and ${n} points`;
     const event = { type: 'seal', id: r.id, room: i, kind: type, got };
     if (got) say(s, seat, `made the ${name} airtight: ${got}.`, event);
     else s.events.push({ seat, ...event });

@@ -56,8 +56,7 @@ const equation = (rooms, i) => {
 };
 
 const DOME = at('garden.salad-dome', 7, 5);
-// The square fills the big corner.
-const fit = [HUB, at('quarters.sun-lounge', 7, 6), at('quarters.grandmas-parlour', 8, 7)];
+const flagship = [HUB, at('tank.great-reservoir', 7, 6)];
 const dome = [HUB, DOME, at('tank.mop-cupboard', 10, 5, 3), at('quarters.sock-exchange', 8, 8, 1), at('quarters.whisper-booth', 9, 4)];
 
 const tagged = piece(GARDEN).cost;
@@ -97,8 +96,8 @@ ${example('Shop around', `<div class="fading">${[3, 2, 1].map((n) => coin(n)).jo
 ${example('Friends and foes', ring(), '<p><span class="key friends"></span> Friends: some modules gain points for touching one. <span class="key foes"></span> Foes: some lose points. It is on the card.</p>')}
 ${example('Only in Airtight Classic', `${scene(dome, 'A round garden that touches a tank and two quarters')}`,
     `${equation(dome, 1)}<p>Every type counts once, so it wants a mixed crowd. A round room touches others only in the middles of its sides.</p>`)}
-${example('Docking, in Classic too', scene(fit, 'A square room filling the notch of a corner room, two hatches on each of two walls'),
-    `${equation(fit, 1)}${equation(fit, 2)}<p>Two hatches side by side are a door. Door against door is a <b>dock</b>, and some modules score for each one. The square fills the corner and docks twice. A Crossing fills the small corner.</p>`)}
+${example('Flagships, in Classic too', scene(flagship, 'A long tank, the Flagship of its type, joined to the hub'),
+    `<p>Each type has one Flagship: big, with a door of two hatches and a third one. Close all three and it pays <b>${E.FLAGSHIP} points</b> on top of what its type pays.</p>`)}
 ${example('What is it worth to you?', `<div class="worthy">${[[9, 1, '★ best'], [6, 0.67, ''], [11, 1, 'too dear']].map(([n, w, word], i) => `<span class="fit ${['best', '', 'dear'][i]}" style="--seat: var(--seat-1); --fit: ${w}"><span class="fit-bar"></span><b>+${n}</b><span class="fit-word">${word}</span></span>`).join('')}</div>`,
     '<p>On top of every card: the points it adds right now, on its best spot of the station you are looking at. The best one that its builder can pay for has a star. Tap a name to see what the others want, then pin your tag on it.</p>')}
 ${example('Then add it up', `<div class="endgame">
