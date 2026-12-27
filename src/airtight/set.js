@@ -3,7 +3,8 @@
 //
 // Two hatches side by side are a door. A door against a door is a dock. The corners have their doors (or, the small ones,
 // two hatches) facing into the notch, to be filled: a 2 × 2 room with two doors fills the big one and docks twice, and a
-// Crossing fills the small one.
+// Crossing fills the small one. The big corner also has one hatch outward: without it, the corner and what fills it would
+// have no hatch left to join the station with.
 //
 // [name, shape, hatches, price, points, effect, what it says about itself]
 //   shape     see SHAPES in modules.js
@@ -26,7 +27,7 @@ export const SET = {
     ["Captain's Suite", 'S9', '00N10N12S22S', 7, 6, '+1 reactor anywhere', "The captain left. The robe stayed."],
     ['Lookout Lounge', 'C9', '10N21E12S01W', 8, 7, '+2 kinds', 'Best view of the neighbours.'],
     ['Breakfast Nook', 'L3', '10S01E', 3, 7, '+2 dock', 'Toast lands butter side everywhere.'],
-    ['Sun Lounge', 'L5', '10S20S01E02E', 5, 7, '+3 dock', 'The sun visits every ninety minutes.'],
+    ['Sun Lounge', 'L5', '00W10S20S01E02E', 5, 7, '+3 dock', 'The sun visits every ninety minutes.'],
   ],
   garden: [
     ['Cactus Bay', 'R2', '00N', 2, 3, '-2 reactor', 'No hugs.'],
@@ -43,7 +44,7 @@ export const SET = {
     ['Rose Court', 'S9', '00N10N12S22S', 7, 7, '+1 quarters anywhere', 'Thorns on all sides, as advertised.'],
     ['Salad Dome', 'C9', '10N21E12S01W', 8, 8, '+2 kinds', 'Lettuce, in the round.'],
     ['Mushroom Cellar', 'L3', '10S01E', 3, 7, '+2 dock', 'Grows best when ignored.'],
-    ['Topiary Walk', 'L5', '10S20S01E02E', 5, 7, '+3 dock', 'That one was a giraffe before the accident.'],
+    ['Topiary Walk', 'L5', '00W10S20S01E02E', 5, 7, '+3 dock', 'That one was a giraffe before the accident.'],
   ],
   tank: [
     ['Mop Cupboard', 'R2', '00N', 2, 6, '-2 quarters', 'It has seen things.'],
@@ -60,7 +61,7 @@ export const SET = {
     ['Frog Pool', 'S9', '00N10N12S22S', 7, 7, '+1 garden anywhere', 'Order! Order! Ribbit.'],
     ['Wave Pool', 'C9', '10N21E12S01W', 8, 8, '+2 kinds', "Surf's up. And down. And sideways."],
     ['Ice Locker', 'L3', '10S01E', 3, 8, '+2 dock', "Last year's snowman lives here. He has opinions."],
-    ['Coolant Loop', 'L5', '10S20S01E02E', 5, 8, '+3 dock', 'Round and round, and never any thinner.'],
+    ['Coolant Loop', 'L5', '00W10S20S01E02E', 5, 8, '+3 dock', 'Round and round, and never any thinner.'],
   ],
   engine: [
     ['Echo Thruster', 'R2', '00N', 2, 5, '-2 garden', 'Hello? Hello? Hello? No.'],
@@ -77,7 +78,7 @@ export const SET = {
     ['Drum Engine', 'S9', '00N10N12S22S', 7, 5, '+1 tank anywhere', 'It goes. You can tell.'],
     ['Flywheel Hall', 'C9', '10N21E12S01W', 8, 6, '+2 kinds', 'Once it starts, so do we.'],
     ['Exhaust Bend', 'L3', '10S01E', 3, 7, '+2 dock', 'What goes round goes out.'],
-    ['Belt Drive', 'L5', '10S20S01E02E', 5, 5, '+3 dock', 'Held up by braces.'],
+    ['Belt Drive', 'L5', '00W10S20S01E02E', 5, 5, '+3 dock', 'Held up by braces.'],
   ],
   reactor: [
     ['Fuse Box', 'R2', '00N', 2, 1, '-2 tank', "Labelled, in someone else's handwriting."],
@@ -94,6 +95,6 @@ export const SET = {
     ['Soup Reactor', 'S9', '00N10N12S22S', 7, 5, '+1 engine anywhere', 'It runs on leeks. It also leaks.'],
     ['Small Sun', 'C9', '10N21E12S01W', 8, 6, '+2 kinds', 'Do not look at it. It gets shy.'],
     ['Battery Barn', 'L3', '10S01E', 3, 7, '+2 dock', 'Half of them are the wrong way round.'],
-    ['Boiler Bend', 'L5', '10S20S01E02E', 5, 5, '+3 dock', 'It clanks in its sleep.'],
+    ['Boiler Bend', 'L5', '00W10S20S01E02E', 5, 5, '+3 dock', 'It clanks in its sleep.'],
   ],
 };

@@ -57,7 +57,7 @@ const equation = (rooms, i) => {
 
 const DOME = at('garden.salad-dome', 7, 5);
 // The square fills the big corner.
-const fit = [HUB, at('quarters.sun-lounge', 7, 5), at('quarters.grandmas-parlour', 8, 6)];
+const fit = [HUB, at('quarters.sun-lounge', 7, 6), at('quarters.grandmas-parlour', 8, 7)];
 const dome = [HUB, DOME, at('tank.mop-cupboard', 10, 5, 3), at('quarters.sock-exchange', 8, 8, 1), at('quarters.whisper-booth', 9, 4)];
 
 const tagged = piece(GARDEN).cost;

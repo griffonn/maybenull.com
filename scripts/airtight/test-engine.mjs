@@ -153,10 +153,21 @@ assert.match(E.problem([hub], { id: bay, x: 11, y: 6, r: 0, f: 0 }), /hatches ha
   const pair = [at(bath, 0, 0), at(bath, -2, 0, 2)];
   assert.deepEqual(read(pair).map((r) => r.docks), [1, 1]);
   assert.deepEqual(read([at('cross', 0, 0), at('cross', 1, 0)]).map((r) => r.docks), [0, 0]);
-  // The square fills the big corner: two docks each, and both airtight.
+  // Every combo has to be buildable in a game: one legal placement after another, starting at the hub.
+  const buildable = (first, second, docks) => E.placements([at('hub', 5, 5)], first).some((a) => {
+    const rooms = [at('hub', 5, 5), a];
+    return E.placements(rooms, second).some((b) => read([...rooms, b]).at(-1).docks === docks);
+  });
+  for (const type of TYPE_IDS) {
+    const own = (shape, effect) => M.CLASSIC.find((p) => p.type === type && p.shape === shape && (!effect || p.effect?.reach === effect)).id;
+    const square = M.CLASSIC.find((p) => p.type === type && p.shape === 'S4' && p.hatches.length === 4).id;
+    assert(buildable(own('L5'), square, 2), `${type}: the square can't fill the corner`);
+    assert(buildable('cross', own('L3'), 1), `${type}: the small corner can't take a Crossing`);
+  }
+  // The square fills the big corner: two docks each, and both airtight but for the corner's way out.
   const fit = [at('quarters.sun-lounge', 0, 0), at('quarters.grandmas-parlour', 1, 1)];
   const [corner, square] = read(fit);
-  assert.deepEqual([corner.docks, square.docks, corner.airtight, square.airtight], [2, 2, true, true]);
+  assert.deepEqual([corner.docks, square.docks, corner.airtight, square.airtight], [2, 2, false, true]);
   assert.equal(corner.points, M.piece(fit[0].id).value + 2 * 3);
   assert.equal(square.points, M.piece(fit[1].id).value + 2 * 2);
   // A Crossing fills the small one.
