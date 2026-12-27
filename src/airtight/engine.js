@@ -16,7 +16,7 @@ export const DEMAND = 4; // for the most modules of a type in demand
 /** Goes up when the modules of Airtight Classic are redrawn: a saved game holds only their names. */
 export const SET_VERSION = 3;
 /** What a Flagship of Airtight Classic pays on top, when it becomes airtight. */
-export const FLAGSHIP = 8;
+export const FLAGSHIP = 6;
 /** Everyone goes first equally often with 3 or 4 players. */
 export const ROUNDS = { 2: 9, 3: 9, 4: 8 };
 export const FIRST = 5; // contract points
