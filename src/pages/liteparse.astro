@@ -12,7 +12,7 @@ import { EXAMPLES } from '../liteparse/examples.js';
   <Wordmark before="lite" punct="/" after="parse" />
   <p class="lede">
     Write a few lines of Python about a PDF and run them in <a href="https://github.com/pydantic/monty">Monty</a>, a
-    sandbox made for code you don't trust. The one thing your script can ask for is what
+    sandbox made for code you don't trust. The one thing your script can ask for is what{' '}
     <a href="https://github.com/run-llama/liteparse">LiteParse</a> read from your file. Your file stays in this tab.
   </p>
 
@@ -58,7 +58,7 @@ import { EXAMPLES } from '../liteparse/examples.js';
       (<code>text</code>, <code>x</code>, <code>y</code>, <code>width</code>, <code>height</code>, <code>size</code>).
     </li>
     <li>
-      LiteParse isn't inside the sandbox. Monty can't import packages like it, so it pauses when your script calls
+      LiteParse isn't inside the sandbox. Monty can't import it, so it pauses when your script calls
       <code>liteparse()</code>, LiteParse's WebAssembly build reads the file, and Monty carries on with plain dicts and
       lists.
     </li>
