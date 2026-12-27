@@ -1,5 +1,47 @@
 # What Airtight's prices do (December 2026)
 
+## Where it stands
+
+Two price settings are worth shipping. Neither has been tried on people, and the game itself is unchanged.
+
+| against today (tags 4+2, scavenging 5, income 2), each with its own retrained network | tags 3+1 | tags 2+1, scavenging 4, income 3 |
+|---|---|---|
+| dead turns (scavenging; today 17.7%) | -3.6 ±0.2 | -12.2 ±0.1 |
+| drama (today 38.7) | -0.9 ±0.6 | -2.1 ±0.6 |
+| lead changes % (today 30.2) | -0.1 ±0.7 | -1.3 ±0.6 |
+| gap between the full and a handicapped network (points of win rate) | +1.3 ±1.8 | -0.4 ±1.9 |
+| seat check (6000 games) | passed | passed |
+
+3+1 is the small change; 2+1 with scavenging 4 and income 3 removes far more dead turns for a little drama.
+
+How that was reached:
+
+1. **Grid** (`grid.mjs`): 54 combinations of tags, scavenging pay (4, 5, 6) and income (1, 2, 3), 450 games each, then
+   the best few again on fresh deals, 3000 games each. A variant that favoured a seat or shrank the skill gap was
+   dropped. Income 1 gave slightly more drama and lead changes in several variants, but more dead turns.
+2. **Retrained** (`retrain.sh`, `retrained.mjs`): the shipped network went on learning under each setting, today's too as
+   the control, then 6000 games each. A warning from the grid, that income 3 hurts the last builder of four, went away.
+3. **Restricted play** (`probes.mjs`, 1500 games a habit): no fixed habit beats free play in any of the three settings.
+4. **A stronger player** (`deeper.mjs`, three best moves, four futures each): it beats the plain network in 67 to 69% of
+   two-player games in all three settings. Among such players (200 games each) the order holds: dead turns 20.4%,
+   15.8% and 6.8%; drama 40.7, 39.8 and 38.8 (±2.4, too few games to tell those apart).
+
+| habit: win rate against a fair share, points | today | 3+1 | 2+1, 4, 3 |
+|---|---|---|---|
+| always scavenges, or buys only modules costing 1-2 | -36 | -36 | -36 |
+| waits for a markdown | -28 | -27 | -28 |
+| buys only modules costing 4+ | -24 | -25 | -27 |
+| tags at random | -24 | -26 | -27 |
+| tags the dearest modules | -28 | -30 | -28 |
+| tags the cheapest modules | -16 | -15 | -18 |
+| scavenges only when forced | -13 | -14 | -7 |
+| never pays a rival's tag | -8 | -13 | -19 |
+
+Where to pin a tag is a real skill, and so is choosing to scavenge (less so with income 3). The crude habits do not
+prove that no exploit exists, and the plain network leaves plenty of room above it.
+
+## The first sweep
+
 900 network self-play games per price variant (2, 3 and 4 players, same deals), and 5 games played by 12 Claude Haiku
 agents at today's prices. The metric definitions are this lab's own; the method (judge a rule set by measuring play)
 follows Browne's work on Ludi and LLM self-play balancing such as RuleSmith (arXiv 2602.06232).
@@ -23,11 +65,6 @@ follows Browne's work on Ludi and LLM self-play balancing such as RuleSmith (arX
 | share of the market affordable, turns with nothing affordable, coins left over | stipend, scavenging pay | a lot |
 | modules sold, sales after a markdown | markdown step | a little |
 | close choices, winning margin, halfway leader wins | any of these | hardly or not at all |
-
-A candidate to try: **tags 3 + 1**. Tagged modules left unsold 79% to 68%, scavenging 18.5% to 15.3%, the gap in tag
-income between players 5.7 to 4.4 coins. The cost: tag income 7.3 to 6.8 coins, and tags change the best choice in 66% of
-turns instead of 73%. Before shipping: check seat fairness (`selfplay.mjs mirror`), retrain the network and recalibrate
-`WORTH`.
 
 ## Haiku against the network
 
