@@ -14,6 +14,7 @@ node scripts/airtight/lab/report.mjs g*.json          # the same figures for tho
 To playtest with language models, start one agent per seat, each given `brief.md` and its `next` / `play` commands, all at
 once. They wait for each other.
 
+- [FINDINGS.md](FINDINGS.md): what it showed the first time.
 - `record.mjs` notes what happens to money, `metrics.mjs` turns it into figures (95% intervals, one sample per game).
 - `choice.mjs` asks the network how close each turn's choices were and whether the tags changed the best one.
 - The network learned at today's prices. The further a variant is from them, the less its play can be trusted.
