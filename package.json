@@ -14,6 +14,7 @@
     "@litertjs/core": "2.6.0",
     "@llamaindex/liteparse-wasm": "2.26.0",
     "@noble/curves": "^2.5.2",
+    "@pydantic/monty": "1.7.0",
     "astro": "^7.4.0",
     "three": "^0.187.0"
   }

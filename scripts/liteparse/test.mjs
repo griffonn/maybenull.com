@@ -1,34 +1,32 @@
-// The whole chain in Node: Pyodide → Monty (the wheel in public/) → host.py → LiteParse.
-// Needs Pyodide, which the site itself loads from a CDN: npm i --no-save pyodide@0.29.3
+// The page's chain in Node: the Monty sandbox (the same WebAssembly the browser gets),
+// src/liteparse/sandbox.js and LiteParse.
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
-import { loadPyodide } from 'pyodide';
+import { readFileSync } from 'node:fs';
 import init, { LiteParse } from '@llamaindex/liteparse-wasm';
+import { Monty } from '@pydantic/monty/wasm';
 import { toDocument } from '../../src/liteparse/document.js';
 import { EXAMPLES } from '../../src/liteparse/examples.js';
+import { runScript } from '../../src/liteparse/sandbox.js';
 
 await init({ module_or_path: readFileSync('node_modules/@llamaindex/liteparse-wasm/pkg/liteparse_wasm_bg.wasm') });
-const pdf = new Uint8Array(readFileSync('public/liteparse/sample.pdf'));
-const parse = async () => toDocument(await new LiteParse({ ocrEnabled: false }).parse(pdf));
+const parsePdf = async (bytes) => toDocument(await new LiteParse({ ocrEnabled: false, quiet: true }).parse(bytes));
+const parse = () => parsePdf(new Uint8Array(readFileSync('public/liteparse/sample.pdf')));
 
-const pyodide = await loadPyodide();
-const wheel = readdirSync('public/liteparse').find((f) => f.endsWith('.whl'));
-await pyodide.loadPackage('typing-extensions');
-pyodide.unpackArchive(new Uint8Array(readFileSync(`public/liteparse/${wheel}`)), 'wheel');
-pyodide.FS.writeFile('host.py', readFileSync('src/liteparse/host.py', 'utf8'));
-const host = pyodide.pyimport('host');
-const run = async (code) => (await host.run(code, parse)).toJs({ dict_converter: Object.fromEntries });
+const pool = await Monty.create({ maxProcesses: 1 });
+const run = (code, p = parse) => runScript(pool, code, p);
 
-let r = await run('doc = liteparse()\nprint(doc["pages"][0]["text"])\nlen(doc["pages"])');
+let r = await run('doc = liteparse()\nprint(doc["pages"][0]["text"])\nprint(len(doc["pages"]))');
 console.log(r);
 assert.equal(r.error, undefined);
-assert.equal(r.result, '2');
+assert.match(r.output, /Lantern oil/);
 assert.match(r.output, /Lantern oil/);
 
 for (const [code, error] of [
   ['open("/etc/passwd").read()', /Error/],
   ['import os\nos.getenv("HOME")', /Error/],
   ['import js', /ModuleNotFoundError/],
+  ['nothing_here', /NameError/],
+  ['await liteparse()', /TypeError/],
   ['fetch("https://example.com")', /NameError/],
   ['liteparse(1)', /TypeError/],
   ['while True:\n    pass', /TimeoutError/],
@@ -42,7 +40,20 @@ for (const [code, error] of [
 }
 for (const { name, code } of EXAMPLES) {
   r = await run(code);
-  console.log(`--- ${name}\n${r.output}${r.result ?? ''}`);
+  console.log(`--- ${name}\n${r.output}`);
   assert.equal(r.error, undefined, name);
 }
+r = await run('liteparse()', () => parsePdf(new TextEncoder().encode('not a pdf')));
+assert.match(r.error, /liteparse failed/);
+
+// The time limit is for the script, not for LiteParse.
+r = await run('print(liteparse()["total_pages"])', () => new Promise((done) => setTimeout(done, 7000)).then(parse));
+assert.equal(r.error, undefined);
+assert.equal(r.output, '2\n');
+
+// A run after a killed one still works.
+await run('while True:\n    pass');
+assert.equal((await run('print(1)')).output, '1\n');
+
+await pool.close();
 console.log('ok');

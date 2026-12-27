@@ -8,8 +8,6 @@ const status = (text, kind = '') => {
 
 let file; // { id, name, bytes }
 let files = 0;
-let worker;
-
 async function choose(name, blob) {
   file = { id: ++files, name, bytes: new Uint8Array(await blob.arrayBuffer()) };
   $('chosen').textContent = `${name}, ${Math.max(1, Math.round(file.bytes.length / 1024)).toLocaleString('en')} KB`;
@@ -22,39 +20,60 @@ async function useSample() {
   $('file').value = ''; // or the picker would go on showing the last file
 }
 
-function start() {
-  worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
-  worker.onmessage = ({ data }) => {
-    if (data.type === 'status') return status(data.status, 'busy');
-    $('run').disabled = false;
-    if (data.type === 'failed') return stop(data.message);
-    const { output, result, error, parseMs } = data;
-    $('output').textContent = [output, result && `→ ${result}`, error].filter(Boolean).join('\n') || '(no output)';
-    if (error) status('The script stopped with an error.', 'error');
-    else status(parseMs ? `Done. LiteParse read the file in ${(parseMs / 1000).toFixed(2)} s.` : 'Done.', 'ok');
-  };
-  worker.onerror = (e) => stop(e.message || 'the worker stopped');
+let sandbox; // the Monty worker pool and the code that drives it
+async function loadSandbox() {
+  status('loading the sandbox (Monty)…', 'busy');
+  const [{ Monty }, { runScript }] = await Promise.all([import('@pydantic/monty/wasm'), import('./sandbox.js')]);
+  const pool = await Monty.create({ maxProcesses: 1 });
+  return (code, parse) => runScript(pool, code, parse);
 }
 
-/** A crash leaves the worker's memory in an unknown state, so the next run gets a new one. */
-function stop(message) {
-  worker.terminate();
-  worker = undefined;
-  $('run').disabled = false;
-  status(`It didn't work: ${message}`, 'error');
+let parsed; // { id, document } of the last file read, so a second run doesn't parse it again
+let parseMs = 0;
+
+/** Reads the file in a worker of its own. A new one each time: a crash can't poison the next read. */
+function parse({ id, bytes }) {
+  if (parsed?.id === id) return parsed.document;
+  status('LiteParse is reading the file…', 'busy');
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL('./parse-worker.js', import.meta.url), { type: 'module' });
+    const fail = (message) => {
+      worker.terminate();
+      reject(new Error(message));
+    };
+    worker.onerror = (e) => fail(e.message || 'the parser stopped');
+    worker.onmessage = ({ data }) => {
+      if (data.error) return fail(data.error);
+      worker.terminate();
+      parsed = { id, document: data.document };
+      parseMs = data.ms;
+      status('running the script…', 'busy');
+      resolve(data.document);
+    };
+    worker.postMessage(bytes);
+  });
 }
 
 async function run() {
   $('run').disabled = true;
   try {
     if (!file) await useSample();
-    if (!worker) start();
-    status('starting…', 'busy');
-    worker.postMessage({ id: file.id, code: $('code').value, bytes: file.bytes });
+    const reading = file;
+    sandbox ??= loadSandbox().catch((e) => {
+      sandbox = undefined;
+      throw e;
+    });
+    const runInSandbox = await sandbox;
+    status('running the script…', 'busy');
+    parseMs = 0;
+    const { output, error } = await runInSandbox($('code').value, () => parse(reading));
+    $('output').textContent = [output, error].filter(Boolean).join('\n') || '(nothing printed: use print() to see a value)';
+    if (error) status('The script stopped with an error.', 'error');
+    else status(parseMs ? `Done. LiteParse read the file in ${(parseMs / 1000).toFixed(2)} s.` : 'Done.', 'ok');
   } catch (e) {
-    $('run').disabled = false;
     status(`It didn't work: ${e.message}`, 'error');
   }
+  $('run').disabled = false;
 }
 
 $('run').addEventListener('click', run);

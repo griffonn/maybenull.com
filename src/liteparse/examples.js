@@ -28,7 +28,7 @@ for name, quantity, price, amount in rows:
 
 added = sum(row[3] for row in rows)
 print(f'rows add up to {added:.2f}, the invoice says {total:.2f}')
-abs(added - total) < 0.005
+print('they match' if abs(added - total) < 0.005 else 'they DO NOT match')
 `,
   },
   {
