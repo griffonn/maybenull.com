@@ -38,13 +38,15 @@ a room is funny, or what people enjoy. A set that passes still has to be played 
 
 | | before | after |
 |---|---|---|
-| choice | 2.00 | 1.96 (lower, but less than matters) |
-| depth | 0.870 | 0.931 (better) |
-| drama | 0.490 | 0.480 |
+| choice | 2.00 | 1.91 (lower: just under what counts, the thing to watch) |
+| depth | 0.870 | 0.924 (better) |
+| drama | 0.490 | 0.488 |
 | variety | 0.982 | 0.993 |
-| combo | 0.500 | 0.685 (better; 0.5 before because there was next to nothing to dock) |
-| room spread, points | 0.70 | 0.44 |
-| worst room beyond noise | 1.65 | 0.99 |
+| combo | 0.500 | 0.672 (better; 0.5 before because there was next to nothing to dock) |
+| room spread, points | 0.70 | 0.47 |
+| worst room beyond noise | 1.65 | 0.92 |
 | least bought room | 39% | 58% |
 
 The new set's network also has four inputs about docking (features.js) that the old one had no use for.
+
+A combo only counts if a game can build it: `test-engine.mjs` builds each one from the hub by legal moves.
