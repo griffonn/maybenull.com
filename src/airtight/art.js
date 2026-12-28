@@ -271,7 +271,7 @@ export function gridArt({ x0, y0, x1, y1 }) {
 /** The outside of a placed piece, for the light that runs around it when it becomes airtight. */
 export function outlineOf(p) {
   const m = { def: piece(p.id), o: orient(p.id, p.r, p.f), x: p.x, y: p.y };
-  return m.def.round ? outline(m) : edge(m, (x, y) => m.o.cells.some((c) => c[0] === x && c[1] === y));
+  return m.def.round ? outline(m, ROUND) : edge(m, (x, y) => m.o.cells.some((c) => c[0] === x && c[1] === y));
 }
 
 /** A little sign with what a move is worth, above a piece that is `w` cells wide and drawn at 0,0. `big`: for when the camera is far away. */
@@ -282,7 +282,7 @@ export function flagArt(text, w, big = 1) {
 
 /** The hull around a station. It lights up around airtight modules. */
 export function hullArt(rooms, info) {
-  const hull = (lit) => rooms.flatMap((p, i) => (info[i].airtight === lit ? [outline({ def: piece(p.id), o: orient(p.id, p.r, p.f), x: p.x, y: p.y })] : [])).join('');
+  const hull = (lit) => rooms.flatMap((p, i) => (info[i].airtight === lit ? [outline({ def: piece(p.id), o: orient(p.id, p.r, p.f), x: p.x, y: p.y }, ROUND)] : [])).join('');
   const [dark, lit] = [hull(false), hull(true)];
   return `<path class="keel" d="${dark}${lit}" transform="translate(0 2.4)"/><path class="glow" d="${lit}"/><path class="hull" d="${dark}"/><path class="hull lit" d="${lit}"/>`;
 }
