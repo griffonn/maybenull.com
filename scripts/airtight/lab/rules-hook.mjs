@@ -3,6 +3,8 @@ const RULES = {
   tags: [/(random: \{ tags: )\[[^\]]*\]/, (v) => JSON.stringify(v)],
   stipend: [/(random: \{[^}]*stipend: )\d+/, String],
   rest: [/(random: \{[^}]*rest: )\d+/, String],
+  /** Airtight's extra coins by building order in round one: { 2: [...], 3: [...], 4: [...] }. */
+  extra: [/(EXTRA_COINS = \{\s*random: )\{[^}]*\}/, (v) => JSON.stringify(v)],
   start: [/(export const START_COINS = )\d+/, String],
   /** Coins off the bank's price for every round a module goes unsold. */
   dust: [/(dust: m\.dust \+ )1/, String],

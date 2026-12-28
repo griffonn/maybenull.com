@@ -134,7 +134,12 @@ assert.match(E.problem([hub], { id: bay, x: 11, y: 6, r: 0, f: 0 }), /hatches ha
   assert.equal(count([hub, at(rose, 7, 5), at('tank.kettle-room', 10, 6), at('tank.eel-tank', 0, 0)], 1), 4);
   const start = E.newGame({ seats: ['a', 'b', 'c', 'd'].map((name) => ({ name })), seed: 5, mode: 'classic' });
   assert.deepEqual([0, 1, 2, 3].map((i) => start.players[(start.first + i) % 4].coins), [8, 9, 9, 8]);
-  for (const mode of ['classic', 'random']) assert(E.newGame({ seats: ['a', 'b', 'c'].map((name) => ({ name })), seed: 5, mode }).players.every((p) => p.coins === E.START_COINS));
+  assert(E.newGame({ seats: ['a', 'b', 'c'].map((name) => ({ name })), seed: 5, mode: 'classic' }).players.every((p) => p.coins === E.START_COINS));
+  // In Airtight the last builder of round one starts with one coin more.
+  for (const n of [2, 3, 4]) {
+    const game = E.newGame({ seats: Array.from({ length: n }, (_, i) => ({ name: `${i}` })), seed: 5 });
+    assert.deepEqual(game.players.map((_, i) => game.players[(game.first + i) % n].coins), Array.from({ length: n }, (_, i) => E.START_COINS + (i === n - 1)));
+  }
   const dome = 'garden.salad-dome'; // +2 per type touching it; tubes and the hub are no type
   assert.equal(count([hub, at(dome, 7, 5), at('cross', 8, 4)], 1), 0);
   assert.equal(count([hub, at(dome, 7, 5), at('tank.kettle-room', 10, 6), at('quarters.sock-exchange', 7, 8)], 1), 4);
