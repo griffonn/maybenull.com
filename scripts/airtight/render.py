@@ -3,9 +3,9 @@ image model: props.py models the things, studio.py lights them, and this saves t
 
     pip install bpy pillow numpy              # Blender as a Python module
     python3 scripts/airtight/render.py        # everything, about 8 minutes on 4 cores
-    python3 scripts/airtight/render.py bunk crew floors [--samples 40] [--sheet look.png]
+    python3 scripts/airtight/render.py bunk crew floors walls [--samples 40] [--sheet look.png]
 
-Writes public/airtight/sprites/<prop>-<0…3>.webp (quarter turns clockwise), crew-<n>.webp, floor-<type>.webp, sky.webp and
+Writes public/airtight/sprites/<prop>-<0…3>.webp (quarter turns clockwise), crew-<n>.webp, floor-<type>.webp, wall-<type>.webp, sky.webp and
 src/airtight/sprites.js: for each prop its footprint in cells, its height, and where each picture goes around the
 middle of the footprint, in board units (20 to the cell). --sheet also puts the pictures on one page to look at.
 """
@@ -22,6 +22,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 OUT = HERE / '../../public/airtight/sprites'
 LIST = HERE / '../../src/airtight/sprites.js'
+WALL_LIST = HERE / '../../src/airtight/walls.js'
 UNIT = 20  # board units per cell, U in art.js
 FLOORS = dict(quarters='cabin', garden='hydro', tank='wet', engine='plates', reactor='heat', tube='mat', hub='deck')
 CELLS = 4  # a floor picture covers this many cells each way
@@ -113,6 +114,32 @@ def floors():
         Image.open(HERE / f'textures/{texture}.jpg').resize((CELLS * 96,) * 2, Image.LANCZOS).save(OUT / f'floor-{kind}.webp', quality=74, method=6)
 
 
+def walls():
+    """The kit of walls.py, and src/airtight/walls.js: where each picture goes around the middle of its cell or room."""
+    import props
+    import studio
+    import walls as kit
+    done = {}
+    with quiet(), tempfile.TemporaryDirectory() as tmp:
+        studio.setup(a.samples)
+        def keep(file, name, size, build):
+            studio.clear()
+            build()
+            ax, ay = studio.shoot(f'{tmp}/wall.png', size, size, kit.H + 0.06, 0, False)
+            im, box = tidy(f'{tmp}/wall.png')
+            im.save(OUT / f'{file}.webp', quality=88, alpha_quality=90, method=6)
+            q = UNIT / studio.PX
+            done[name] = [round((box[0] - ax) * q, 2), round((box[1] - ay) * q, 2), round(im.width * q, 2), round(im.height * q, 2)]
+
+        for kind in kit.TYPES:
+            mat = kit.material(kind, tmp)
+            for name, size, build in kit.pieces():
+                keep(f'wall-{kind}-{name}', f'{kind}-{name}', size, lambda: build(mat, props.SHELL2()))
+        for name, build in kit.hatches():
+            keep(f'hatch-{name}', f'hatch-{name}', 1, build)
+    WALL_LIST.write_text(HEAD + '{\n' + ',\n'.join(f'{json.dumps(k)}: {json.dumps(v)}' for k, v in done.items()) + '\n};\n')
+
+
 def sky():
     """Space, seen through twelve by twelve cells: thin dust and a lot of stars."""
     import numpy as np
@@ -163,12 +190,14 @@ if a.part:
     sys.exit()
 
 OUT.mkdir(parents=True, exist_ok=True)
-every = subprocess.run([sys.executable, '-c', 'import props; print(*props.PROPS, *(f"crew-{i}" for i in range(len(props.CREW))))'], cwd=HERE, check=True, capture_output=True, text=True).stdout.split()
+FLAT = ['floors', 'sky']  # made from pictures, so they don't need Blender
+every = [] if a.names and set(a.names) <= set([*FLAT, 'walls']) else subprocess.run([sys.executable, '-c', 'import props; print(*props.PROPS, *(f"crew-{i}" for i in range(len(props.CREW))))'], cwd=HERE, check=True, capture_output=True, text=True).stdout.split()
 crew = [n for n in every if n.startswith('crew-')]
-wanted = [m for n in (a.names or [*every, 'floors', 'sky']) for m in (crew if n == 'crew' else [n])]
-unknown = [n for n in wanted if n not in [*every, 'floors', 'sky']]
+wanted = [m for n in (a.names or [*every, *FLAT, 'walls']) for m in (crew if n == 'crew' else [n])]
+unknown = [n for n in wanted if n not in [*every, *FLAT, 'walls']]
 if unknown: sys.exit(f'No such prop: {", ".join(unknown)}')
 if 'floors' in wanted: floors()
+if 'walls' in wanted: walls()
 if 'sky' in wanted: sky()
 names = [n for n in wanted if n in every]
 if names:
@@ -181,6 +210,6 @@ if names:
         data |= json.loads(out.strip().splitlines()[-1])
     if not a.names:  # everything was asked for: forget what is no longer made
         for f in OUT.glob('*.webp'):
-            if f.stem not in ('sky', *(f'floor-{k}' for k in FLOORS)) and f.stem.rsplit('-', 1)[0 if f.stem not in every else 0] not in every and f.stem not in every: f.unlink()
+            if f.stem not in ('sky', *(f'floor-{k}' for k in FLOORS)) and not f.stem.startswith(('wall-', 'hatch-')) and f.stem.rsplit('-', 1)[0 if f.stem not in every else 0] not in every and f.stem not in every: f.unlink()
     LIST.write_text(HEAD + '{\n' + ',\n'.join(f'{json.dumps(k)}: {json.dumps(data[k])}' for k in every if k in data) + '\n};\n')
     if a.sheet: look(names, a.sheet)

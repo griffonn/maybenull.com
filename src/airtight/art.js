@@ -2,21 +2,20 @@
 //
 // The pictures of furniture, hatches, crew and floors are rendered from models by scripts/airtight/render.py, all seen from
 // above and a little from the front. So a square of floor is a square, and what is high shows its front and covers what is
-// behind it. Everything here is drawn in that order: floors, then from the back of the station to the front. The walls are
-// drawn here, because every station has its own.
+// behind it. Everything here is drawn in that order: floors, then from the back of the station to the front. Every station
+// has walls of its own, so they are put together here from a kit (scripts/airtight/walls.py). A room's walls stand inside
+// its own cells, so two rooms back to back have one each, and nothing overlaps.
 
 import { orient } from './engine.js';
 import { furnish, ground } from './furnish.js';
 import { piece } from './modules.js';
 import SPRITES from './sprites.js';
+import WALLS from './walls.js';
 
 export const U = 20;
 const DX = [0, 1, 0, -1];
 const DY = [-1, 0, 1, 0];
 const FILES = '/airtight/sprites';
-const THICK = 2.6; // a wall, from above
-const HIGH = 3.6; // how far up the screen its top is
-const GAP = 0.25; // where in the side of a cell a hatch begins
 
 const TYPE_ICON = {
   quarters: 'M3 19V6M3 15h18v4M21 15v-2a3 3 0 0 0-3-3h-8v5M6.5 11h.01',
@@ -28,6 +27,7 @@ const TYPE_ICON = {
 const line = (d, x, y, size, cls) => `<path class="${cls}" d="${d}" transform="translate(${x} ${y}) scale(${size / 24})"/>`;
 export const typeIcon = (type) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${TYPE_ICON[type]}"/></svg>`;
 
+const HIGH = 3.1; // how far up the screen the top of a wall is
 const n2 = (n) => Math.round(n * 100) / 100;
 
 /** A picture of a thing. x, y: the middle of its footprint, in units. */
@@ -42,20 +42,19 @@ const circle = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r}
 /** The floor of a placed piece. */
 const outline = ({ def, o, x, y }) => (def.round ? circle((x + 1.5) * U, (y + 1.5) * U, 1.5 * U) : o.cells.map(([cx, cy]) => `M${(x + cx) * U} ${(y + cy) * U}h${U}v${U}h-${U}z`).join(''));
 
-/** Straight walls: [x, y, length, up and down?] in units. */
-const slabs = (list, cls = '') => {
-  const t = THICK / 2;
-  const face = list.map(([x, y, l, v]) => (v ? `M${n2(x - t)} ${n2(y - t - HIGH)}h${THICK}v${n2(l + THICK + HIGH)}h${-THICK}z` : `M${n2(x - t)} ${n2(y - t - HIGH)}h${n2(l + THICK)}v${THICK + HIGH}h${n2(-l - THICK)}z`)).join('');
-  const top = list.map(([x, y, l, v]) => (v ? `M${n2(x - t)} ${n2(y - t - HIGH)}h${THICK}v${n2(l + THICK)}h${-THICK}z` : `M${n2(x - t)} ${n2(y - t - HIGH)}h${n2(l + THICK)}v${THICK}h${n2(-l - THICK)}z`)).join('');
-  const shine = list.map(([x, y, l, v]) => (v ? `M${n2(x - t + 0.35)} ${n2(y - t - HIGH + 0.35)}v${n2(l + THICK - 0.7)}` : `M${n2(x - t + 0.35)} ${n2(y - t - HIGH + 0.35)}h${n2(l + THICK - 0.7)}`)).join('');
-  return `<g class="walls ${cls}"><path class="wall-face" d="${face}"/><path class="wall-top" d="${top}"/><path class="wall-shine" d="${shine}"/></g>`;
-};
-/** Part of the wall of a round room, from angle a to b, in degrees clockwise from the right. */
-const bend = (x, y, a, b) => {
-  const at = (d) => `${n2((x + 1.5) * U + 1.5 * U * Math.cos((d * Math.PI) / 180))} ${n2((y + 1.5) * U + 1.5 * U * Math.sin((d * Math.PI) / 180))}`;
-  return `M${at(a)}A${1.5 * U} ${1.5 * U} 0 0 1 ${at(b)}`;
-};
-const bends = (d, cls = '') => `<g class="walls ${cls}">${[0, 0.9, 1.8, 2.7].map((up) => `<path class="bend-face" d="${d}" transform="translate(0 ${-up})"/>`).join('')}<path class="bend-top" d="${d}" transform="translate(0 ${-HIGH})"/></g>`;
+/** A picture from the wall kit. x, y: the middle of its cell or its round room, in units. */
+function part(file, name, x, y) {
+  const [dx, dy, w, high] = WALLS[name];
+  return `<image href="${FILES}/${file}.webp" x="${n2(x + dx)}" y="${n2(y + dy)}" width="${w}" height="${high}"/>`;
+}
+const WALLED = ['quarters', 'garden', 'tank', 'engine', 'reactor']; // types with walls of their own colour
+const kitOf = (type) => (WALLED.includes(type) ? type : 'tube');
+const wall = (type, name, x, y) => part(`wall-${kitOf(type)}-${name}`, `${kitOf(type)}-${name}`, x, y);
+// The kit has walls along the north and west of a cell, and a post in its north-east corner. The others are those, moved.
+const INSET = 0.9 * U; // from one side of a cell to the other, less the thickness of a wall
+const MOVE = [[0, 0], [INSET, 0], [0, INSET], [0, 0]]; // north, east, south, west
+const CORNER = [[0, 0], [0, INSET], [-INSET, INSET], [-INSET, 0]]; // north-east, south-east, south-west, north-west
+const HATCH = { open: 'open', link: 'link', blocked: 'shut' };
 
 /** The light something throws on the floor around it. */
 const spill = (t, x, y) => {
@@ -95,15 +94,7 @@ export function stationArt(rooms) {
   let floors = '';
   let marks = '';
   const items = []; // [how far to the front, svg]
-  const drawn = new Map(); // walls and hatches: two rooms share one
-  const rows = new Map();
   const put = (y, svg) => items.push([y, svg]);
-  const wall = (x, y, from, to, v) => {
-    const at = v ? (y + 1) * U - 0.02 : y * U;
-    const key = `${v ? 'v' : 'h'}${y}`;
-    if (!rows.has(key)) rows.set(key, { at, list: [] });
-    rows.get(key).list.push([(x + (v ? 0 : from)) * U + (v || !from ? 0 : THICK / 2), (y + (v ? from : 0)) * U + (v && from ? THICK / 2 : 0), (to - from) * U - (from ? THICK / 2 : 0) - (to < 1 ? THICK / 2 : 0), v]);
-  };
   const lit = new Set(all.flatMap((m) => (m.airtight ? m.o.cells.map(([cx, cy]) => `${m.x + cx},${m.y + cy}`) : [])));
   const used = new Set(all.flatMap((m) => m.o.cells.map(([cx, cy]) => `${m.x + cx},${m.y + cy}`)));
 
@@ -116,45 +107,36 @@ export function stationArt(rooms) {
     let shade = '';
     if (def.round) {
       shade += `<path fill="url(#shade-round)" d="${d}"/>`;
-      const at = o.hatches.map((q) => [0, 90, 180, 270][(q[2] + 3) % 4]).sort((a, b) => a - b);
-      const cuts = [];
-      let from = 0;
-      for (const a of [...at, 360]) {
-        if (a > from) cuts.push([from + (at.includes(from) ? 9.6 : 0), a - (at.includes(a % 360) ? 9.6 : 0)]);
-        from = a;
-      }
-      const cut = cuts.flatMap(([a, b]) => (a < 180 && b > 180 ? [[a, 180], [180, b]] : [[a, b]]));
-      const part = (back) => cut.filter(([a]) => (a >= 180) === back).map(([a, b]) => bend(x, y, a, b)).join('');
-      put(y * U + 0.01, bends(part(true)));
-      put((y + 3) * U - 0.01, bends(part(false)));
+      const doors = o.hatches.map((q) => 'nesw'[q[2]]);
+      const half = (name, sides) => `${name}-${[...'nesw'].filter((s) => sides.includes(s) && doors.includes(s)).join('')}`;
+      put(y * U + 0.01, wall(def.type, half('back', 'nwe'), (x + 1.5) * U, (y + 1.5) * U));
+      put((y + 3) * U - 0.01, wall(def.type, half('front', 'swe'), (x + 1.5) * U, (y + 1.5) * U));
     }
     for (const [cx, cy] of o.cells) for (let side = 0; side < 4; side++) {
+      const [gx, gy] = [x + cx, y + cy];
+      const [mx, my] = [(gx + 0.5) * U, (gy + 0.5) * U];
+      // Where two sides of a room meet around a corner, a post fills it.
+      const next = (side + 1) % 4;
+      if (!def.round && has(cx + DX[side], cy + DY[side]) && has(cx + DX[next], cy + DY[next]) && !has(cx + DX[side] + DX[next], cy + DY[side] + DY[next])) {
+        put((gy + (side === 0 || next === 0 ? 0.1 : 1)) * U, wall(def.type, 'post', mx + CORNER[side][0], my + CORNER[side][1]));
+      }
       if (has(cx + DX[side], cy + DY[side])) continue;
-      const v = side % 2;
-      const [wx, wy] = [x + cx + (side === 1 ? 1 : 0), y + cy + (side === 2 ? 1 : 0)];
       const i = o.hatches.findIndex((q) => q[0] === cx && q[1] === cy && q[2] === side);
-      if (!def.round && side === 0) shade += `<rect fill="url(#shade-n)" x="${(x + cx) * U}" y="${wy * U}" width="${U}" height="7"/>`;
-      if (!def.round && side === 3) shade += `<rect fill="url(#shade-w)" x="${wx * U}" y="${(y + cy) * U}" width="8" height="${U}"/>`;
-      if (!def.round && side === 1) shade += `<rect fill="url(#shade-e)" x="${wx * U - 5}" y="${(y + cy) * U}" width="5" height="${U}"/>`;
-      const key = `${wx},${wy},${v}`;
+      if (!def.round && side === 0) shade += `<rect fill="url(#shade-n)" x="${gx * U}" y="${gy * U}" width="${U}" height="7"/>`;
+      if (!def.round && side === 3) shade += `<rect fill="url(#shade-w)" x="${gx * U}" y="${gy * U}" width="8" height="${U}"/>`;
+      if (!def.round && side === 1) shade += `<rect fill="url(#shade-e)" x="${(gx + 1) * U - 5}" y="${gy * U}" width="5" height="${U}"/>`;
       const state = i < 0 ? 'wall' : m.hatches ? m.hatches[i].state : 'open';
-      const before = drawn.get(key);
-      const [hx, hy] = [(wx + (v ? 0 : 0.5)) * U, (wy + (v ? 0.5 : 0)) * U];
-      if (before === undefined || (before === 'wall' && state === 'blocked')) {
-        // A hatch leads out: down the screen when it is on the lower side.
-        const turn = (side + 2) % 4;
-        const front = v ? (wy + 0.78) * U : hy + (side === 2 ? 0.03 : 0.02);
-        if (state === 'open') put(side === 0 ? hy - 0.1 : front, sprite('port', hx, hy, turn));
-        if (state === 'blocked') put(front, sprite('shut', hx, hy, turn));
-        if (state === 'link') put(front, sprite('sill', hx, hy, turn));
-      }
-      if (!def.round) {
-        if (state === 'wall') { if (before === undefined || before === 'round') wall(wx, wy, 0, 1, v); }
-        else if (before === undefined || before === 'round') { wall(wx, wy, 0, GAP, v); wall(wx, wy, 1 - GAP, 1, v); }
-        // Portholes in the outside of a wall that faces us.
-        if (state === 'wall' && side === 2 && !used.has(`${x + cx},${y + cy + 1}`)) for (const k of [0.27, 0.73]) put(wy * U + 0.05, `<rect class="porthole ${lit.has(`${x + cx},${y + cy}`) ? 'lit' : ''}" x="${n2((x + cx + k) * U - 2)}" y="${n2(wy * U - 1.6)}" width="4" height="1.9" rx="0.95"/>`);
-      }
-      if (before === undefined || state !== 'wall') drawn.set(key, def.round && state === 'wall' ? 'round' : state);
+      // The north wall is behind what is in its cell, the south wall in front of it.
+      const front = [(gy + 0.1) * U, (gy + 1) * U - 0.01, (gy + 1) * U, (gy + 1) * U - 0.01][side];
+      const way = side % 2 ? 'v' : 'h';
+      const [px, py] = [mx + MOVE[side][0], my + MOVE[side][1]];
+      if (!def.round) put(front, wall(def.type, `${i < 0 ? 'side' : 'door'}-${way}`, px, py));
+      // Each room has its own hatches, inside its own walls. In a round room they are at the sides of the middle cells.
+      if (i >= 0) put(def.round && side % 2 ? my + 0.25 * U : front, part(`hatch-${HATCH[state]}-${way}`, `hatch-${HATCH[state]}-${way}`, px, py));
+      if (def.round) continue;
+      const wy = gy + 1;
+      // Portholes in the outside of a wall that faces us.
+      if (state === 'wall' && side === 2 && !used.has(`${gx},${gy + 1}`)) for (const k of [0.27, 0.73]) put(wy * U + 0.05, `<rect class="porthole ${lit.has(`${gx},${gy}`) ? 'lit' : ''}" x="${n2((gx + k) * U - 2)}" y="${n2(wy * U - 2.3)}" width="4" height="1.7" rx="0.85"/>`);
     }
     const things = furnish(def, r, f);
     const flats = things.filter((t) => SPRITES[t.name].flat).map((t) => sprite(t.name, (x + t.x) * U, (y + t.y) * U, t.h, t.s)).join('');
@@ -163,7 +145,6 @@ export function stationArt(rooms) {
     if (m.cls) marks += `<path class="mark ${m.cls}" d="${def.round ? d : edge(m, has)}" transform="translate(0 ${-HIGH})"/>`;
     if (m.points !== undefined) marks += tag(m, m.points);
   }
-  for (const { at, list } of rows.values()) put(at, slabs(list));
   return `<g class="floors">${floors}</g>${items.sort((a, b) => a[0] - b[0]).map((i) => i[1]).join('')}${marks}`;
 }
 

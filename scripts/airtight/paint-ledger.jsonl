@@ -101,3 +101,8 @@
 {"name": "texture moss", "usd": 0.04, "note": ""}
 {"name": "texture heat", "usd": 0.04, "note": ""}
 {"name": "texture hydro", "usd": 0.04, "note": ""}
+{"name": "texture wall-quarters", "usd": 0.04, "note": ""}
+{"name": "texture wall-garden", "usd": 0.04, "note": ""}
+{"name": "texture wall-tank", "usd": 0.04, "note": ""}
+{"name": "texture wall-engine", "usd": 0.04, "note": ""}
+{"name": "texture wall-reactor", "usd": 0.04, "note": ""}
