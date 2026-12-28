@@ -42,8 +42,8 @@ async function relay(context) {
   });
 }
 
-async function open({ seed = 11, width = 1100, scheme = 'light', mode, network = false, address = url } = {}) {
-  const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme, reducedMotion: 'reduce' });
+async function open({ seed = 11, width = 1100, scheme = 'light', mode, network = false, motion = false, address = url } = {}) {
+  const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme, reducedMotion: motion ? 'no-preference' : 'reduce' });
   await context.addInitScript(seedChance, seed);
   if (mode) await context.addInitScript((m) => localStorage.setItem('mn-mode', m), mode);
   if (!network) await context.route('**/*.tflite', (route) => route.abort());
@@ -239,7 +239,7 @@ async function leaving() {
     return guest;
   };
   const early = await sit(67, 'Cy');
-  // Only the event: a tab that really closes may be gone before the note is on its way.
+  // What a closing tab does, without the closing.
   await early.evaluate(() => dispatchEvent(new Event('beforeunload')));
   await host.locator('#seats li >> text=Cy').waitFor({ state: 'detached', timeout: 20_000 });
   await early.context().close();
@@ -274,6 +274,16 @@ async function leaving() {
   await note(other, 'rating good code');
 }
 
+/** With everything moving: tags and modules fly, numbers roll, confetti. Only errors count, so it is not in the trace. */
+async function moving() {
+  const page = await open({ seed: 83, motion: true });
+  await page.locator('#add-bot').click();
+  const before = trace.length;
+  await page.locator('#start').click();
+  await play([page], 'moving');
+  trace.length = before;
+}
+
 /** The computer with its network, which runs in a worker. */
 async function network() {
   const page = await open({ seed: 53, network: true });
@@ -284,7 +294,7 @@ async function network() {
 }
 
 const only = process.env.ONLY?.split(',');
-for (const [name, run] of Object.entries({ solo, hotSeat, online, leaving, network })) {
+for (const [name, run] of Object.entries({ solo, hotSeat, online, leaving, moving, network })) {
   if (only && !only.includes(name)) continue;
   const start = Date.now();
   await run();
