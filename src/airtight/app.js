@@ -820,8 +820,10 @@ function renderBoard() {
   const near = ui.placing ? ui.spots : g ? [g] : null;
   if (near) { const b = around(near, 0.6); b.y0 -= Math.max(0.7, (b.y1 - b.y0) * 0.08); view = both(view, b); }
   camera.lane = seat;
+  // Another station: see all of it where you left the zoom.
+  if (jump) camera.pan = [0, 0];
   camera.aim(view, jump || !camera.to);
-  crew.setView(camera.to.x, camera.to.x + camera.to.size);
+  crew.setView(camera.to.x, camera.to.x + camera.to.w);
   crew.setStation(`${seat}`, standing, info);
 
   $('stage').classList.toggle('placing', !!ui.placing);
@@ -830,7 +832,7 @@ function renderBoard() {
   ghost.setAttribute('class', `ghost ${g ? cls : ''} ${ui.placing ? '' : 'peek'} ${g && was === g.id ? 'glide' : ''}`);
   ghost.setAttribute('style', g ? `transform: translate(${g.x * U}px, ${g.y * U}px); ${seatStyle(seat)}` : '');
   if (g) ghost.dataset.id = g.id; else delete ghost.dataset.id;
-  fill(ghost, g ? `<g class="hold">${stationArt([{ ...g, x: 0, y: 0, cls, hatches: g.bad ? undefined : E.readStation([...p.rooms, g]).at(-1).hatches }])}${flag ? flagArt(flag, E.orient(g.id, g.r, g.f).w, camera.to.size / 10) : ''}</g>` : '');
+  fill(ghost, g ? `<g class="hold">${stationArt([{ ...g, x: 0, y: 0, cls, hatches: g.bad ? undefined : E.readStation([...p.rooms, g]).at(-1).hatches }])}${flag ? flagArt(flag, E.orient(g.id, g.r, g.f).w, camera.to.h / 10) : ''}</g>` : '');
 }
 
 const signed = (n) => (n < 0 ? `−${-n}` : `+${n}`);
@@ -1107,15 +1109,25 @@ function setGhost(g, reach = 0) {
   const to = snap(g, reach);
   // Space has no edge, but the board does: don't lose it out there.
   const o = E.orient(to.id, to.r, to.f);
-  const v = camera.to;
-  to.x = Math.max(Math.ceil(v.x), Math.min(Math.floor(v.x + v.size) - o.w, to.x));
-  to.y = Math.max(Math.ceil(v.y), Math.min(Math.floor(v.y + v.size) - o.h, to.y));
+  // Under a finger, stay on screen. Otherwise the camera can follow.
+  const v = drag ? camera.to : camera.fit;
+  to.x = Math.max(Math.ceil(v.x), Math.min(Math.floor(v.x + v.w) - o.w, to.x));
+  to.y = Math.max(Math.ceil(v.y), Math.min(Math.floor(v.y + v.h) - o.h, to.y));
   to.bad = legal(to);
   ui.placing = to;
   ui.info = null;
   renderBoard();
+  if (!drag) followGhost();
   renderInfo();
   renderBar();
+}
+/** Zoomed in, the module being placed can be off screen: bring it into view. */
+function followGhost() {
+  const g = ui.placing;
+  if (!g || camera.zoom <= 1) return;
+  const o = E.orient(g.id, g.r, g.f);
+  camera.reveal({ x0: g.x - 0.25, y0: g.y - 0.75, x1: g.x + o.w + 0.25, y1: g.y + o.h + 0.25 }); // with room for its sign
+  renderBoard();
 }
 function startPlacing(id, slot) {
   const p = game.players[viewer];
@@ -1132,6 +1144,7 @@ function startPlacing(id, slot) {
   play('tick');
   ui.placing = { id, slot, x, y, r, f, bad: null };
   render();
+  followGhost();
   const box = $('stage').getBoundingClientRect();
   if (box.top < $('roster').offsetHeight || box.top > innerHeight * 0.4) $('stage').scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' });
 }
@@ -1256,13 +1269,42 @@ $('again').addEventListener('click', () => {
 });
 $('copy-report').addEventListener('click', () => copy(`${$('report').innerText}\n\nhttps://maybenull.com/airtight/`, $('copy-report')));
 
+// The board changes shape with the window.
+new ResizeObserver(() => { if (game && camera && $('space').clientWidth) renderBoard(); }).observe($('space'));
+
 // Dragging: the module follows the finger, and drops into the closest spot that fits.
 const stage = $('stage');
 const cellAt = (e) => camera.cell(e, rectOf($('space')));
 let drag = null;
+let pan = null; // the board itself being dragged
+let panned = false;
+
+/** Zoom, from the buttons, the keys or a pinch. */
+function zoomBoard(by, at) {
+  if (!game || !camera?.to) return;
+  if (by) camera.closer(by, at); else camera.reset();
+  stage.classList.toggle('zoomed', camera.zoom !== 1);
+  renderBoard();
+}
+$('zoom-in').addEventListener('click', () => zoomBoard(1.35));
+$('zoom-out').addEventListener('click', () => zoomBoard(1 / 1.35));
+$('zoom-fit').addEventListener('click', () => zoomBoard(0));
+// A plain wheel scrolls the page, as anywhere. With Ctrl (which is what a pinch on a trackpad sends) it zooms.
+stage.addEventListener('wheel', (e) => {
+  if (!e.ctrlKey && !e.metaKey) return;
+  e.preventDefault();
+  const box = rectOf($('space'));
+  zoomBoard(Math.exp(-Math.max(-50, Math.min(50, e.deltaY)) / 200), [(e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height]);
+}, { passive: false });
+
 stage.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('.zoom') || !game) return;
   const [x, y] = cellAt(e);
-  if (!ui.placing) return;
+  panned = false;
+  if (!ui.placing) {
+    if (e.button === 0) pan = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    return;
+  }
   e.preventDefault();
   stage.setPointerCapture(e.pointerId);
   const g = ui.placing;
@@ -1272,16 +1314,27 @@ stage.addEventListener('pointerdown', (e) => {
   if (!on) setGhost({ ...g, x: Math.round(x - drag.dx), y: Math.round(y - drag.dy) });
 });
 stage.addEventListener('pointermove', (e) => {
+  if (pan?.id === e.pointerId) {
+    const [dx, dy] = [e.clientX - pan.x, e.clientY - pan.y];
+    if (!panned && Math.hypot(dx, dy) < 6) return;
+    if (!panned) stage.setPointerCapture(e.pointerId);
+    panned = true;
+    const k = camera.scale(rectOf($('space')));
+    camera.slide(-dx / k, -dy / k);
+    Object.assign(pan, { x: e.clientX, y: e.clientY });
+    stage.classList.add('zoomed');
+    return;
+  }
   if (!drag || !ui.placing) return;
   const [x, y] = cellAt(e);
   const to = { ...ui.placing, x: Math.round(x - drag.dx), y: Math.round(y - drag.dy) };
   if (to.x !== ui.placing.x || to.y !== ui.placing.y) setGhost(to);
 });
-const drop = () => { if (drag && ui.placing) setGhost(ui.placing, 1.5); drag = null; };
+const drop = () => { const held = drag; drag = null; pan = null; if (held && ui.placing) setGhost(ui.placing, 1.5); };
 stage.addEventListener('pointerup', drop);
 stage.addEventListener('pointercancel', drop);
 stage.addEventListener('click', (e) => {
-  if (ui.placing || !game) return;
+  if (ui.placing || !game || panned || e.target.closest('.zoom')) return;
   const [x, y] = cellAt(e).map(Math.floor);
   const rooms = game.players[ui.shown].rooms;
   const i = rooms.findIndex((p) => E.orient(p.id, p.r, p.f).cells.some(([cx, cy]) => p.x + cx === x && p.y + cy === y));
@@ -1290,7 +1343,10 @@ stage.addEventListener('click', (e) => {
   render();
 });
 stage.addEventListener('keydown', (e) => {
-  if (!ui.placing || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const by = { '+': 1.35, '=': 1.35, '-': 1 / 1.35, 0: 0 }[e.key];
+  if (by !== undefined) { e.preventDefault(); zoomBoard(by); return; }
+  if (!ui.placing) return;
   const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
   if (step) setGhost({ ...ui.placing, x: ui.placing.x + step[0], y: ui.placing.y + step[1] });
   else if (e.key === 'r') DO.turn();

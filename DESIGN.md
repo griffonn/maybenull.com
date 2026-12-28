@@ -207,7 +207,8 @@ the self-hosted family has a hashed name, so the literal `'Inter'` won't match i
   10, 12, 16, 18. Don't use values off the scale. Common ones: 8 between controls,
   16 after a paragraph, 40 between sections, 64 before the footer.
 - **Layout**: one centered column, `--measure` (40rem / 640px) wide, padded 72px top
-  and 16px sides. Nothing breaks out of it, charts included.
+  and 16px sides. Nothing breaks out of it, charts included. The one exception is the board of `/airtight/`, which is as
+  wide as the window (§6).
 - **Radius**: `--radius-sm` 4px (thumbnails, inline code, tags), `--radius` 6px
   (controls), `--radius-md` 8px (panels, code blocks, drop zones), `--radius-lg`
   12px (dialogs), `--radius-full` (avatars, progress).
@@ -291,6 +292,11 @@ stays square and height goes up the screen, with the light from the upper left. 
 - A hatch is flush with its wall, inside its own room's doorway: striped under cyan lamps when open to space, plain
   under green when it goes through to a neighbour, a red door under red lamps when blocked. and the hull lights up when a module is airtight.
 - A new thing gets a model, a place in `rooms.js`, and a run of `scripts/airtight/test-rooms.mjs`.
+
+The board is as wide as the window and 72% of its height, outside the column; everything around it stays in the column.
+
+Readers can zoom with the `+`, `−` and `fit` buttons in its corner, the same keys, or Ctrl + wheel (a trackpad pinch), and
+drag the board to move around. A plain wheel still scrolls the page.
 
 Space has no edge. The board is a camera (`camera.js`) that steps back when a station grows or a module could go somewhere
 out of sight, and never comes closer than 10 cells.

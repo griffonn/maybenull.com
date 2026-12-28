@@ -81,7 +81,7 @@ import { DEFS } from '../airtight/art.js';
   <section id="table" class="table" hidden aria-label="The game">
     <p id="round" class="meta round"></p>
     <div id="roster" class="roster"><div id="players" class="players"></div><span class="turn-mark" aria-hidden="true"></span></div>
-    <div id="stage" class="stage" tabindex="0" role="application" aria-label="The station. While placing a module: arrow keys move it, R turns, F flips, N finds the next spot, Enter builds, Escape cancels.">
+    <div id="stage" class="stage" tabindex="0" role="application" aria-label="The station. While placing a module: arrow keys move it, R turns, F flips, N finds the next spot, Enter builds, Escape cancels. Plus and minus zoom, 0 shows the whole station.">
       <div id="space" class="space">
         <div id="sky" class="sky-far"></div>
         <svg id="board" viewBox="0 0 200 200" role="img">
@@ -92,6 +92,11 @@ import { DEFS } from '../airtight/art.js';
           <g id="ghost"></g>
         </svg>
         <p id="plate" class="plate"></p>
+      </div>
+      <div class="zoom" role="group" aria-label="Zoom">
+        <button id="zoom-in" class="small" aria-label="Zoom in" title="Zoom in (+)">+</button>
+        <button id="zoom-out" class="small" aria-label="Zoom out" title="Zoom out (−)">−</button>
+        <button id="zoom-fit" class="small" title="See the whole station (0)">fit</button>
       </div>
       <div id="banners" class="banners" aria-live="polite"></div>
       <p id="banter" class="banter" aria-live="polite"></p>
@@ -213,7 +218,9 @@ import { DEFS } from '../airtight/art.js';
   #rating-code { flex: 1 1 12rem; min-width: 0; font-family: var(--mono); }
   #invite-link { flex: 1 1 12rem; min-width: 0; font-family: var(--mono); }
 
-  .table { margin-bottom: var(--space-16); overflow-x: clip; /* confetti */ }
+  .table { margin-bottom: var(--space-16); }
+  /* The board is 100vw, which counts the scrollbar: no sideways scrolling for that, or for confetti. */
+  html:has(.table:not([hidden])), html:has(.table:not([hidden])) body { overflow-x: clip; }
   .table h3 { font-size: var(--text-base); margin: var(--space-6) 0 var(--space-2); }
   .round { margin: 0 0 var(--space-2); }
   .players { display: flex; gap: var(--space-2); }
@@ -249,17 +256,21 @@ import { DEFS } from '../airtight/art.js';
   .player .nums, .player .doing { font-family: var(--mono); font-size: var(--text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .player .doing { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
   .player.active .doing { color: var(--accent-strong); font-weight: 600; }
-  .banter { position: absolute; left: var(--space-2); bottom: var(--space-2); max-width: 80%; display: flex; align-items: center; margin: 0; padding: var(--space-1) var(--space-3); font-size: var(--text-sm); line-height: 1.4; background: var(--raised); border: 1px solid var(--fg); border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) 0; pointer-events: none; animation: airtight-pop 3.6s both; }
+  .banter { position: absolute; left: var(--space-4); bottom: var(--space-2); max-width: 80%; display: flex; align-items: center; margin: 0; padding: var(--space-1) var(--space-3); font-size: var(--text-sm); line-height: 1.4; background: var(--raised); border: 1px solid var(--fg); border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) 0; pointer-events: none; animation: airtight-pop 3.6s both; }
   .banter:empty { display: none; }
 
-    /* As wide as the column, but never so tall that the modules leave the window. */
-  .stage { position: relative; width: min(100%, 48svh); margin: var(--space-3) auto 0; border-radius: var(--radius-md); user-select: none; -webkit-user-select: none; scroll-margin-top: 6rem; }
-  .space { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: inherit; background: var(--sky); }
+  /* As wide as the window, out of the column, and short enough to leave room for the controls. */
+  .stage { position: relative; z-index: 1; width: 100vw; margin: var(--space-3) 0 0 calc(50% - 50vw); user-select: none; -webkit-user-select: none; scroll-margin-top: 6rem; }
+  .space { position: relative; height: clamp(20rem, 72svh, 100vw); overflow: hidden; background: var(--sky); }
   .sky-far { position: absolute; inset: -30%; background: url('/airtight/sprites/sky.webp') center / cover; transition: transform 0.62s cubic-bezier(0.65, 0, 0.2, 1); }
-  .stage.placing { touch-action: none; cursor: grab; }
+  .stage.placing, .stage.zoomed { touch-action: none; cursor: grab; }
+  /* In the corner of the board. "fit" only when there is something to undo. */
+  .zoom { position: absolute; right: var(--space-4); top: var(--space-2); display: grid; gap: var(--space-1); }
+  .zoom button { min-width: 2.5rem; min-height: 2.5rem; background: var(--raised); }
+  .stage:not(.zoomed) #zoom-fit { display: none; }
   .space > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   /* Whose station this is. */
-  .plate { position: absolute; left: var(--space-2); top: var(--space-2); display: flex; align-items: center; gap: var(--space-2); margin: 0; padding: var(--space-1) var(--space-2); font-size: var(--text-sm); line-height: 1.4; background: var(--raised); border-radius: var(--radius); pointer-events: none; transition: opacity var(--dur-fast); }
+  .plate { position: absolute; left: var(--space-4); top: var(--space-2); display: flex; align-items: center; gap: var(--space-2); margin: 0; padding: var(--space-1) var(--space-2); font-size: var(--text-sm); line-height: 1.4; background: var(--raised); border-radius: var(--radius); pointer-events: none; transition: opacity var(--dur-fast); }
   .placing .plate { opacity: 0; }
   .sky { fill: var(--sky); }
   .grid { fill: none; stroke: var(--sky-2); stroke-width: 0.6; opacity: 0.35; }
