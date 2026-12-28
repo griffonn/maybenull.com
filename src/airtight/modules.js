@@ -144,8 +144,8 @@ function cutHatches(rnd, cells, count) {
  * own games and asks the network how much better each made the station.
  */
 export const WORTH = {
-  type: { quarters: 3.5, garden: 4, tank: 2.2, engine: 3.8, reactor: 4.8 },
-  hatches: [0, -0.3, 0, -0.3, -0.05],
+  type: { quarters: 3.5, garden: 4, tank: 1.95, engine: 4.2, reactor: 4.65 },
+  hatches: [0, -0.9, 0, -0.05, 0.1],
   size: -0.18, // per cell over 4
   like: 0.6, // per n
   likeSize: 0.05, // big modules touch more
