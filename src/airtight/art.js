@@ -42,13 +42,19 @@ const circle = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r}
 /** The floor of a placed piece. */
 const outline = ({ def, o, x, y }) => (def.round ? circle((x + 1.5) * U, (y + 1.5) * U, 1.5 * U) : o.cells.map(([cx, cy]) => `M${(x + cx) * U} ${(y + cy) * U}h${U}v${U}h-${U}z`).join(''));
 
-/** A piece of wall from the kit. x, y: the middle of its cell or its round room, in units. */
-function wall(type, name, x, y) {
-  const kit = WALLED.includes(type) ? type : 'tube';
-  const [dx, dy, w, high] = WALLS[`${kit}-${name}`];
-  return `<image href="${FILES}/wall-${kit}-${name}.webp" x="${n2(x + dx)}" y="${n2(y + dy)}" width="${w}" height="${high}"/>`;
+/** A picture from the wall kit. x, y: the middle of its cell or its round room, in units. */
+function part(file, name, x, y) {
+  const [dx, dy, w, high] = WALLS[name];
+  return `<image href="${FILES}/${file}.webp" x="${n2(x + dx)}" y="${n2(y + dy)}" width="${w}" height="${high}"/>`;
 }
 const WALLED = ['quarters', 'garden', 'tank', 'engine', 'reactor']; // types with walls of their own colour
+const kitOf = (type) => (WALLED.includes(type) ? type : 'tube');
+const wall = (type, name, x, y) => part(`wall-${kitOf(type)}-${name}`, `${kitOf(type)}-${name}`, x, y);
+// The kit has walls along the north and west of a cell, and a post in its north-east corner. The others are those, moved.
+const INSET = 0.9 * U; // from one side of a cell to the other, less the thickness of a wall
+const MOVE = [[0, 0], [INSET, 0], [0, INSET], [0, 0]]; // north, east, south, west
+const CORNER = [[0, 0], [0, INSET], [-INSET, INSET], [-INSET, 0]]; // north-east, south-east, south-west, north-west
+const HATCH = { open: 'open', link: 'link', blocked: 'shut' };
 
 /** The light something throws on the floor around it. */
 const spill = (t, x, y) => {
@@ -88,7 +94,6 @@ export function stationArt(rooms) {
   let floors = '';
   let marks = '';
   const items = []; // [how far to the front, svg]
-  const drawn = new Map(); // hatches: two rooms share one
   const put = (y, svg) => items.push([y, svg]);
   const lit = new Set(all.flatMap((m) => (m.airtight ? m.o.cells.map(([cx, cy]) => `${m.x + cx},${m.y + cy}`) : [])));
   const used = new Set(all.flatMap((m) => m.o.cells.map(([cx, cy]) => `${m.x + cx},${m.y + cy}`)));
@@ -113,34 +118,23 @@ export function stationArt(rooms) {
       // Where two sides of a room meet around a corner, a post fills it.
       const next = (side + 1) % 4;
       if (!def.round && has(cx + DX[side], cy + DY[side]) && has(cx + DX[next], cy + DY[next]) && !has(cx + DX[side] + DX[next], cy + DY[side] + DY[next])) {
-        put((gy + (side === 0 || next === 0 ? 0.1 : 1)) * U, wall(def.type, `post-${['ne', 'se', 'sw', 'nw'][side]}`, mx, my));
+        put((gy + (side === 0 || next === 0 ? 0.1 : 1)) * U, wall(def.type, 'post', mx + CORNER[side][0], my + CORNER[side][1]));
       }
       if (has(cx + DX[side], cy + DY[side])) continue;
-      const v = side % 2;
-      const [wx, wy] = [gx + (side === 1 ? 1 : 0), gy + (side === 2 ? 1 : 0)];
       const i = o.hatches.findIndex((q) => q[0] === cx && q[1] === cy && q[2] === side);
-      if (!def.round && side === 0) shade += `<rect fill="url(#shade-n)" x="${gx * U}" y="${wy * U}" width="${U}" height="7"/>`;
-      if (!def.round && side === 3) shade += `<rect fill="url(#shade-w)" x="${wx * U}" y="${gy * U}" width="8" height="${U}"/>`;
-      if (!def.round && side === 1) shade += `<rect fill="url(#shade-e)" x="${wx * U - 5}" y="${gy * U}" width="5" height="${U}"/>`;
-      const key = `${wx},${wy},${v}`;
+      if (!def.round && side === 0) shade += `<rect fill="url(#shade-n)" x="${gx * U}" y="${gy * U}" width="${U}" height="7"/>`;
+      if (!def.round && side === 3) shade += `<rect fill="url(#shade-w)" x="${gx * U}" y="${gy * U}" width="8" height="${U}"/>`;
+      if (!def.round && side === 1) shade += `<rect fill="url(#shade-e)" x="${(gx + 1) * U - 5}" y="${gy * U}" width="5" height="${U}"/>`;
       const state = i < 0 ? 'wall' : m.hatches ? m.hatches[i].state : 'open';
-      const before = drawn.get(key);
-      const [hx, hy] = [(wx + (v ? 0 : 0.5)) * U, (wy + (v ? 0.5 : 0)) * U];
-      if (before === undefined || (before === 'wall' && state === 'blocked')) {
-        // A hatch leads out: down the screen when it is on the lower side.
-        const turn = (side + 2) % 4;
-        // The posts of a hatch in a side wall stand against the frame of its doorway, so they are drawn after the wall.
-        // Between two rooms one above the other, the lower one's wall would hide a connector or a shut door: after it too.
-        const front = v ? (wy + 1) * U + 0.01 : state !== 'open' ? hy + 0.1 * U + 0.01 : hy + (side === 2 ? 0.03 : 0.02);
-        if (state === 'open') put(side === 0 ? hy - 0.1 : front, sprite('port', hx, hy, turn));
-        if (state === 'blocked') put(front, sprite('shut', hx, hy, turn));
-        if (state === 'link') put(front, sprite('sill', hx, hy, turn));
-      }
-      if (before === undefined || state !== 'wall') drawn.set(key, state);
-      if (def.round) continue;
       // The north wall is behind what is in its cell, the south wall in front of it.
       const front = [(gy + 0.1) * U, (gy + 1) * U - 0.01, (gy + 1) * U, (gy + 1) * U - 0.01][side];
-      put(front, wall(def.type, `${i < 0 ? 'side' : 'door'}-${'nesw'[side]}`, mx, my));
+      const way = side % 2 ? 'v' : 'h';
+      const [px, py] = [mx + MOVE[side][0], my + MOVE[side][1]];
+      if (!def.round) put(front, wall(def.type, `${i < 0 ? 'side' : 'door'}-${way}`, px, py));
+      // Each room has its own hatches, inside its own walls. In a round room they are at the sides of the middle cells.
+      if (i >= 0) put(def.round && side % 2 ? my + 0.25 * U : front, part(`hatch-${HATCH[state]}-${way}`, `hatch-${HATCH[state]}-${way}`, px, py));
+      if (def.round) continue;
+      const wy = gy + 1;
       // Portholes in the outside of a wall that faces us.
       if (state === 'wall' && side === 2 && !used.has(`${gx},${gy + 1}`)) for (const k of [0.27, 0.73]) put(wy * U + 0.05, `<rect class="porthole ${lit.has(`${gx},${gy}`) ? 'lit' : ''}" x="${n2((gx + k) * U - 2)}" y="${n2(wy * U - 2.3)}" width="4" height="1.7" rx="0.85"/>`);
     }

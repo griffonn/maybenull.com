@@ -1,6 +1,7 @@
 """The walls of Airtight's rooms and the frames of their hatches, as models. render.py walls photographs them.
 
-A room's walls stand inside its own cells, their outside on the grid line, so two rooms back to back never overlap.
+A room's walls and hatches stand inside its own cells, their outside on the grid line, so two rooms back to back
+never overlap and nothing sticks out.
 Stations have any shape, so the walls come as a kit: for one cell, a side (solid, or with a doorway) and a post for an
 inner corner; for a round room, the back and the front half of its ring, for every way of having hatches.
 """
@@ -91,8 +92,15 @@ def straight(side, a, b, mat):
     band([turned(x, y, side) for x, y in line], [turned(x, y - T, side) for x, y in line], [a, b], mat)
 
 
-def jamb(x0, x1, y1, side, frame, depth=T + 0.015):
-    studio.plate([turned(x, y, side) for x, y in ((x0, y1 - depth), (x1, y1 - depth), (x1, y1), (x0, y1))], 0, H + 0.025, frame, 0.012)
+def block(x0, x1, y0, y1, side, mat, z=0.0, h=H + 0.025, bevel=0.012):
+    """A box in a doorway of the north side of a cell, moved to another side of it."""
+    studio.plate([turned(x, y, side) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))], z, h, mat, bevel)
+
+
+def jamb(s, side, frame):
+    x0, x1 = sorted((s * (DOOR - 0.01), s * (DOOR + JAMB)))
+    # A hair proud of the wall: faces that lie on each other render black.
+    block(x0, x1, 0.5 - T - 0.006, 0.5 + 0.002, side, frame)
 
 
 def cell_side(side, door, mat, frame):
@@ -101,13 +109,35 @@ def cell_side(side, door, mat, frame):
         return
     for s in (-1, 1):
         straight(side, *sorted((s * 0.5, s * DOOR)), mat)
-        jamb(*sorted((s * (DOOR - 0.01), s * (DOOR + JAMB))), 0.5, side, frame)
+        jamb(s, side, frame)
 
 
-def post(corner, mat):
-    x, y = (0.5 if 'e' in corner else -0.5), (0.5 if 'n' in corner else -0.5)
-    xs, ys = sorted((x, x - math.copysign(T, x))), sorted((y, y - math.copysign(T, y)))
-    band([(xs[0], ys[1]), (xs[1], ys[1])], [(xs[0], ys[0]), (xs[1], ys[0])], [xs[0], xs[1]], mat)
+def post(mat):
+    """In the north-east corner of a cell. art.js moves it to the others."""
+    band([(0.5 - T, 0.5), (0.5, 0.5)], [(0.5 - T, 0.5 - T), (0.5, 0.5 - T)], [0.5 - T, 0.5], mat)
+
+
+def hatch(state, side, props):
+    """
+    What is in a doorway, no thicker or higher than the wall around it: a shut door (blocked), a striped threshold
+    under cyan lamps (open to space) or a plain one under green lamps (through to the next room).
+    """
+    y0, y1 = 0.5 - T, 0.5
+    if state == 'shut':
+        block(-DOOR, DOOR, y0 + 0.01, y1 - 0.01, side, studio.col('#b8322b', 0.5), h=H - 0.02)
+        for i in range(4):
+            x = -0.165 + 0.11 * i
+            block(x - 0.025, x + 0.025, y0 + 0.008, y1 - 0.008, side, props.YELLOW(), H - 0.02, 0.008, 0)
+    else:
+        block(-DOOR, DOOR, y0, y1, side, props.TRIM(), h=0.012, bevel=0.003)
+        for i in range(5):
+            x = -0.16 + 0.08 * i
+            stripe = studio.col('#c9ccd0', 0.5) if state == 'link' else props.YELLOW() if i % 2 == 0 else props.SHELL()
+            block(x - 0.016, x + 0.016, y0 + 0.012, y1 - 0.012, side, stripe, 0.01, 0.006, 0)
+    lamp = studio.glow(dict(open='#7fe9ff', link='#8dff9a', shut='#ff3a2a')[state], 5)
+    for s in (-1, 1):
+        x, y = turned(s * (DOOR + 0.03), 0.5 - T / 2, side)
+        studio.ball(x, y, H + 0.03, 0.028, lamp, detail=3)
 
 
 def ring(back, doors, mat, frame):
@@ -134,26 +164,33 @@ def ring(back, doors, mat, frame):
         band(at(R), at(R - T), [d / 360 * around for d in angles], mat)
     for d in doors:
         # The frame of a doorway reaches from the curve out to the grid line, where the hatch is.
-        for s in (-1, 1):
-            if d in 'ns' and (d == 'n') != back:
+        for t in (-1, 1):
+            x0, x1 = sorted((t * (DOOR - 0.01), t * (DOOR + JAMB)))
+            # Each half has the doorway on its own side, and of those at the sides the post in its half.
+            if d in 'ns' and (d == 'n') != back or d in 'ew' and (turned(x0 + x1, 0, d)[1] > 0) != back:
                 continue
-            x0, x1 = sorted((s * (DOOR - 0.01), s * (DOOR + JAMB)))
-            if d in 'ew':
-                # of the two posts, the one on this half
-                if (turned(x0 + x1, 0, d)[1] > 0) != back:
-                    continue
-            studio.plate([turned(x, y, d) for x, y in ((x0, R - T - 0.04), (x1, R - T - 0.04), (x1, R), (x0, R))], 0, H + 0.025, frame, 0.012)
+            block(x0, x1, R - T - 0.04, R, d, frame)
 
 
 def pieces():
-    """Every picture of the kit: name → footprint in cells and how to build it."""
-    for side in SIDES:
-        yield f'side-{side}', 1, lambda mat, frame, side=side: cell_side(side, False, mat, frame)
-        yield f'door-{side}', 1, lambda mat, frame, side=side: cell_side(side, True, mat, frame)
-    for corner in ('ne', 'se', 'sw', 'nw'):
-        yield f'post-{corner}', 1, lambda mat, frame, corner=corner: post(corner, mat)
+    """
+    Every picture of a kit of one type: name → footprint in cells and how to build it. A wall along the south or east
+    side of a cell looks the same as one along the north or west, so there are only those: h and v. art.js moves them.
+    """
+    for way, side in (('h', 'n'), ('v', 'w')):
+        yield f'side-{way}', 1, lambda mat, frame, side=side: cell_side(side, False, mat, frame)
+        yield f'door-{way}', 1, lambda mat, frame, side=side: cell_side(side, True, mat, frame)
+    yield 'post', 1, lambda mat, frame: post(mat)
     for half, sides in (('back', 'nwe'), ('front', 'swe')):
         for n in range(8):
             doors = ''.join(s for i, s in enumerate(sides) if n >> i & 1)
             name = f'{half}-{"".join(s for s in SIDES if s in doors)}'
             yield name, 3, lambda mat, frame, back=half == 'back', doors=doors: ring(back, doors, mat, frame)
+
+
+def hatches():
+    """What goes in the doorways, the same for every type: hatch-<state>-h and -v."""
+    import props
+    for state in ('open', 'link', 'shut'):
+        for way, side in (('h', 'n'), ('v', 'w')):
+            yield f'{state}-{way}', lambda state=state, side=side: hatch(state, side, props)

@@ -122,16 +122,21 @@ def walls():
     done = {}
     with quiet(), tempfile.TemporaryDirectory() as tmp:
         studio.setup(a.samples)
+        def keep(file, name, size, build):
+            studio.clear()
+            build()
+            ax, ay = studio.shoot(f'{tmp}/wall.png', size, size, kit.H + 0.06, 0, False)
+            im, box = tidy(f'{tmp}/wall.png')
+            im.save(OUT / f'{file}.webp', quality=88, alpha_quality=90, method=6)
+            q = UNIT / studio.PX
+            done[name] = [round((box[0] - ax) * q, 2), round((box[1] - ay) * q, 2), round(im.width * q, 2), round(im.height * q, 2)]
+
         for kind in kit.TYPES:
             mat = kit.material(kind, tmp)
             for name, size, build in kit.pieces():
-                studio.clear()
-                build(mat, props.SHELL2())
-                ax, ay = studio.shoot(f'{tmp}/wall.png', size, size, kit.H + 0.03, 0, False)
-                im, box = tidy(f'{tmp}/wall.png')
-                im.save(OUT / f'wall-{kind}-{name}.webp', quality=88, alpha_quality=90, method=6)
-                q = UNIT / studio.PX
-                done[f'{kind}-{name}'] = [round((box[0] - ax) * q, 2), round((box[1] - ay) * q, 2), round(im.width * q, 2), round(im.height * q, 2)]
+                keep(f'wall-{kind}-{name}', f'{kind}-{name}', size, lambda: build(mat, props.SHELL2()))
+        for name, build in kit.hatches():
+            keep(f'hatch-{name}', f'hatch-{name}', 1, build)
     WALL_LIST.write_text(HEAD + '{\n' + ',\n'.join(f'{json.dumps(k)}: {json.dumps(v)}' for k, v in done.items()) + '\n};\n')
 
 
@@ -205,6 +210,6 @@ if names:
         data |= json.loads(out.strip().splitlines()[-1])
     if not a.names:  # everything was asked for: forget what is no longer made
         for f in OUT.glob('*.webp'):
-            if f.stem not in ('sky', *(f'floor-{k}' for k in FLOORS)) and not f.stem.startswith('wall-') and f.stem.rsplit('-', 1)[0 if f.stem not in every else 0] not in every and f.stem not in every: f.unlink()
+            if f.stem not in ('sky', *(f'floor-{k}' for k in FLOORS)) and not f.stem.startswith(('wall-', 'hatch-')) and f.stem.rsplit('-', 1)[0 if f.stem not in every else 0] not in every and f.stem not in every: f.unlink()
     LIST.write_text(HEAD + '{\n' + ',\n'.join(f'{json.dumps(k)}: {json.dumps(data[k])}' for k in every if k in data) + '\n};\n')
     if a.sheet: look(names, a.sheet)

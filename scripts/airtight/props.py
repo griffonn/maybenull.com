@@ -2081,40 +2081,6 @@ def pipes():
     for x in (-0.3, 0, 0.3): box(x, 0.01, 0, 0.04, 0.09, 0.14, TRIM(), 0.01)
 
 
-# ---------- hatches. The wall is behind the middle of the footprint: a hatch faces out, down the screen ----------
-
-def _collar(h=0.24, l=0.22):
-    """A docking ring around an opening that leads down (-y), away from the room."""
-    s = SHELL2()
-    box(0, -l / 2, 0, 0.5, l, 0.025, TRIM(), 0.004)
-    for t in (-1, 1):
-        box(t * 0.255, -l / 2, 0, 0.07, l, h, s, 0.015)
-        box(t * 0.255, -l + 0.01, 0, 0.09, 0.05, h + 0.02, YELLOW(), 0.012)
-
-
-@prop(0.62, 0.52, 0.26, hatch=True)
-def port():
-    _collar()
-    for i in range(4): box(0, -0.045 - 0.05 * i, 0.025, 0.36, 0.016, 0.006, YELLOW() if i % 2 else SHELL(), 0)
-    for t in (-1, 1): ball(t * 0.255, -0.2, 0.275, 0.026, glow('#7fe9ff', 6), detail=3)
-
-
-@prop(0.6, 0.3, 0.26, hatch=True)
-def sill():
-    box(0, 0, 0, 0.44, 0.2, 0.012, TRIM(), 0.003)
-    for i in range(5): box(-0.16 + 0.08 * i, 0, 0.01, 0.03, 0.16, 0.006, col('#c9ccd0', 0.5), 0)
-    for t in (-1, 1): box(t * 0.25, 0, 0, 0.055, 0.15, 0.25, SHELL2(), 0.015)
-    for t in (-1, 1): ball(t * 0.25, 0, 0.255, 0.018, glow('#8dff9a', 4), detail=3)
-
-
-@prop(0.6, 0.3, 0.26, hatch=True)
-def shut():
-    for t in (-1, 1): box(t * 0.25, 0, 0, 0.06, 0.15, 0.25, SHELL2(), 0.015)
-    box(0, 0, 0, 0.46, 0.09, 0.235, col('#b8322b', 0.5), 0.012)
-    for i in range(4): box(-0.165 + 0.11 * i, 0, 0.232, 0.05, 0.092, 0.006, YELLOW(), 0, (0, 0, 0))
-    for t in (-1, 1): ball(t * 0.25, 0, 0.255, 0.026, glow('#ff3a2a', 6), detail=3)
-
-
 # ---------- the crew: six people, facing four ways, standing and in two steps ----------
 
 CREW = [dict(suit='#d9682a', hair='#5b3a24', skin='#e3b08a', hat='cap'), dict(suit='#3f74b5', hair='#1f1a1a', skin='#8a5a3c', hat='bun'),

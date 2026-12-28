@@ -288,7 +288,8 @@ stays square and height goes up the screen, with the light from the upper left. 
   halves of round walls, put together by `src/airtight/art.js`, which draws the hull and windows from the tokens. A
   room's walls stand inside its own cells, so neighbours never overlap. `rooms.js` says what belongs in each
   room, and `furnish.js` finds places for it that keep every hatch free and a way between them.
-- An open hatch sticks out with green lights, a blocked one is striped red, and the hull lights up when a module is airtight.
+- A hatch is flush with its wall, inside its own room's doorway: striped under cyan lamps when open to space, plain
+  under green when it goes through to a neighbour, a red door under red lamps when blocked. and the hull lights up when a module is airtight.
 - A new thing gets a model, a place in `rooms.js`, and a run of `scripts/airtight/test-rooms.mjs`.
 
 Space has no edge. The board is a camera (`camera.js`) that steps back when a station grows or a module could go somewhere
