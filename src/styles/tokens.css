@@ -64,6 +64,11 @@
   --wall-top: #d3d8de;      /* the walls of a station: from above */
   --wall-shine: #f2f5f7;    /* their lit edge */
   --wall-face: #7f8897;     /* their side */
+  --wall-quarters: #5b8fd9; /* the walls of a module, by type; render.py walls tints their material with these */
+  --wall-garden: #74ad3f;
+  --wall-tank: #25aa9d;
+  --wall-engine: #d8628f;
+  --wall-reactor: #e8802f;
   --lamplight: #ffd98a;     /* the light in an airtight module, its windows */
   --hull: #a9adb8;          /* the outside of a station */
   --lamp: #ffd24a;          /* the same, around airtight modules */

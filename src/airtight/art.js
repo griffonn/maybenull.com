@@ -42,20 +42,39 @@ const circle = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r}
 /** The floor of a placed piece. */
 const outline = ({ def, o, x, y }) => (def.round ? circle((x + 1.5) * U, (y + 1.5) * U, 1.5 * U) : o.cells.map(([cx, cy]) => `M${(x + cx) * U} ${(y + cy) * U}h${U}v${U}h-${U}z`).join(''));
 
-/** Straight walls: [x, y, length, up and down?] in units. */
-const slabs = (list, cls = '') => {
+const WALLED = ['quarters', 'garden', 'tank', 'engine', 'reactor']; // types with walls of their own
+
+/** Straight walls: [x, y, length, up and down?, type on the north or west side, type on the south or east side] in units. */
+const slabs = (list) => {
   const t = THICK / 2;
-  const face = list.map(([x, y, l, v]) => (v ? `M${n2(x - t)} ${n2(y - t - HIGH)}h${THICK}v${n2(l + THICK + HIGH)}h${-THICK}z` : `M${n2(x - t)} ${n2(y - t - HIGH)}h${n2(l + THICK)}v${THICK + HIGH}h${n2(-l - THICK)}z`)).join('');
-  const top = list.map(([x, y, l, v]) => (v ? `M${n2(x - t)} ${n2(y - t - HIGH)}h${THICK}v${n2(l + THICK)}h${-THICK}z` : `M${n2(x - t)} ${n2(y - t - HIGH)}h${n2(l + THICK)}v${THICK}h${n2(-l - THICK)}z`)).join('');
+  const face = {};
+  const top = {};
+  const add = (to, type, d) => { to[type] = (to[type] ?? '') + d; };
+  const rect = (x, y, w, h) => `M${n2(x)} ${n2(y)}h${n2(w)}v${n2(h)}h${n2(-w)}z`;
+  for (const [x, y, l, v, a, b] of list) {
+    // Two rooms share a wall: each gets the half on its side. A wall with space behind it is all one colour.
+    const halves = a && b && a !== b ? [[a, 0, t], [b, t, t]] : [[a || b, 0, THICK]];
+    for (const [type, from, thick] of halves) {
+      if (v) {
+        add(face, type, rect(x - t + from, y - t - HIGH, thick, l + THICK + HIGH));
+        add(top, type, rect(x - t + from, y - t - HIGH, thick, l + THICK));
+      } else add(top, type, rect(x - t, y - t - HIGH + from, l + THICK, thick));
+    }
+    // The side that faces us belongs to the room on this side of the wall.
+    if (!v) add(face, b || a, rect(x - t, y - t - HIGH, l + THICK, THICK + HIGH));
+  }
+  const paths = (of, cls) => Object.entries(of).map(([type, d]) => `<path class="${cls} ${type}" d="${d}"/>`).join('');
+  // The side of a module's wall is its material again, in shadow.
+  const shade = Object.entries(face).filter(([type]) => WALLED.includes(type)).map(([, d]) => d).join('');
   const shine = list.map(([x, y, l, v]) => (v ? `M${n2(x - t + 0.35)} ${n2(y - t - HIGH + 0.35)}v${n2(l + THICK - 0.7)}` : `M${n2(x - t + 0.35)} ${n2(y - t - HIGH + 0.35)}h${n2(l + THICK - 0.7)}`)).join('');
-  return `<g class="walls ${cls}"><path class="wall-face" d="${face}"/><path class="wall-top" d="${top}"/><path class="wall-shine" d="${shine}"/></g>`;
+  return `<g class="walls">${paths(face, 'wall-face')}<path class="wall-shade" d="${shade}"/>${paths(top, 'wall-top')}<path class="wall-shine" d="${shine}"/></g>`;
 };
 /** Part of the wall of a round room, from angle a to b, in degrees clockwise from the right. */
 const bend = (x, y, a, b) => {
   const at = (d) => `${n2((x + 1.5) * U + 1.5 * U * Math.cos((d * Math.PI) / 180))} ${n2((y + 1.5) * U + 1.5 * U * Math.sin((d * Math.PI) / 180))}`;
   return `M${at(a)}A${1.5 * U} ${1.5 * U} 0 0 1 ${at(b)}`;
 };
-const bends = (d, cls = '') => `<g class="walls ${cls}">${[0, 0.9, 1.8, 2.7].map((up) => `<path class="bend-face" d="${d}" transform="translate(0 ${-up})"/>`).join('')}<path class="bend-top" d="${d}" transform="translate(0 ${-HIGH})"/></g>`;
+const bends = (d, type) => `<g class="walls ${type}">${[0, 0.9, 1.8, 2.7].map((up) => `<path class="bend-face" d="${d}" transform="translate(0 ${-up})"/>${WALLED.includes(type) ? `<path class="bend-shade" d="${d}" transform="translate(0 ${-up})"/>` : ''}`).join('')}<path class="bend-top" d="${d}" transform="translate(0 ${-HIGH})"/></g>`;
 
 /** The light something throws on the floor around it. */
 const spill = (t, x, y) => {
@@ -97,12 +116,13 @@ export function stationArt(rooms) {
   const items = []; // [how far to the front, svg]
   const drawn = new Map(); // walls and hatches: two rooms share one
   const rows = new Map();
+  const sides = new Map(); // which types of room are on the two sides of a wall
   const put = (y, svg) => items.push([y, svg]);
   const wall = (x, y, from, to, v) => {
     const at = v ? (y + 1) * U - 0.02 : y * U;
     const key = `${v ? 'v' : 'h'}${y}`;
     if (!rows.has(key)) rows.set(key, { at, list: [] });
-    rows.get(key).list.push([(x + (v ? 0 : from)) * U + (v || !from ? 0 : THICK / 2), (y + (v ? from : 0)) * U + (v && from ? THICK / 2 : 0), (to - from) * U - (from ? THICK / 2 : 0) - (to < 1 ? THICK / 2 : 0), v]);
+    rows.get(key).list.push({ edge: `${x},${y},${v}`, at: [(x + (v ? 0 : from)) * U + (v || !from ? 0 : THICK / 2), (y + (v ? from : 0)) * U + (v && from ? THICK / 2 : 0), (to - from) * U - (from ? THICK / 2 : 0) - (to < 1 ? THICK / 2 : 0), v] });
   };
   const lit = new Set(all.flatMap((m) => (m.airtight ? m.o.cells.map(([cx, cy]) => `${m.x + cx},${m.y + cy}`) : [])));
   const used = new Set(all.flatMap((m) => m.o.cells.map(([cx, cy]) => `${m.x + cx},${m.y + cy}`)));
@@ -125,8 +145,8 @@ export function stationArt(rooms) {
       }
       const cut = cuts.flatMap(([a, b]) => (a < 180 && b > 180 ? [[a, 180], [180, b]] : [[a, b]]));
       const part = (back) => cut.filter(([a]) => (a >= 180) === back).map(([a, b]) => bend(x, y, a, b)).join('');
-      put(y * U + 0.01, bends(part(true)));
-      put((y + 3) * U - 0.01, bends(part(false)));
+      put(y * U + 0.01, bends(part(true), def.type));
+      put((y + 3) * U - 0.01, bends(part(false), def.type));
     }
     for (const [cx, cy] of o.cells) for (let side = 0; side < 4; side++) {
       if (has(cx + DX[side], cy + DY[side])) continue;
@@ -137,6 +157,8 @@ export function stationArt(rooms) {
       if (!def.round && side === 3) shade += `<rect fill="url(#shade-w)" x="${wx * U}" y="${(y + cy) * U}" width="8" height="${U}"/>`;
       if (!def.round && side === 1) shade += `<rect fill="url(#shade-e)" x="${wx * U - 5}" y="${(y + cy) * U}" width="5" height="${U}"/>`;
       const key = `${wx},${wy},${v}`;
+      // Sides 0 and 3 are the north and west of the room, so the room is south or east of that wall.
+      if (!def.round) sides.set(key, Object.assign(sides.get(key) ?? [], { [side === 0 || side === 3 ? 1 : 0]: def.type }));
       const state = i < 0 ? 'wall' : m.hatches ? m.hatches[i].state : 'open';
       const before = drawn.get(key);
       const [hx, hy] = [(wx + (v ? 0 : 0.5)) * U, (wy + (v ? 0.5 : 0)) * U];
@@ -163,7 +185,7 @@ export function stationArt(rooms) {
     if (m.cls) marks += `<path class="mark ${m.cls}" d="${def.round ? d : edge(m, has)}" transform="translate(0 ${-HIGH})"/>`;
     if (m.points !== undefined) marks += tag(m, m.points);
   }
-  for (const { at, list } of rows.values()) put(at, slabs(list));
+  for (const { at, list } of rows.values()) put(at, slabs(list.map((w) => [...w.at, ...[0, 1].map((k) => sides.get(w.edge)?.[k])])));
   return `<g class="floors">${floors}</g>${items.sort((a, b) => a[0] - b[0]).map((i) => i[1]).join('')}${marks}`;
 }
 
@@ -213,9 +235,11 @@ export function hullArt(rooms, info) {
 }
 
 const SIZE = 4 * U; // a floor picture covers 4 × 4 cells
-/** Floors and shadows, once per page. */
+const WALL_SIZE = 1.2 * U; // a wall material repeats this often: walls are thin, so it is small
+/** Floors, walls and shadows, once per page. */
 export const DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${['quarters', 'garden', 'tank', 'engine', 'reactor', 'tube', 'hub'].flatMap((t) => ['', '-turned'].map((turn) =>
-  `<pattern id="floor-${t}${turn}" width="${SIZE}" height="${SIZE}" patternUnits="userSpaceOnUse"${turn ? ' patternTransform="rotate(90)"' : ''}><image href="${FILES}/floor-${t}.webp" width="${SIZE}" height="${SIZE}"/></pattern>`)).join('')}
+  `<pattern id="floor-${t}${turn}" width="${SIZE}" height="${SIZE}" patternUnits="userSpaceOnUse"${turn ? ' patternTransform="rotate(90)"' : ''}><image href="${FILES}/floor-${t}.webp" width="${SIZE}" height="${SIZE}"/></pattern>`)).join('')}${WALLED.map((t) =>
+  `<pattern id="wall-${t}" width="${WALL_SIZE}" height="${WALL_SIZE}" patternUnits="userSpaceOnUse"><image href="${FILES}/wall-${t}.webp" width="${WALL_SIZE}" height="${WALL_SIZE}"/></pattern>`).join('')}
 <linearGradient id="shade-n" x2="0" y2="1"><stop offset="0.15" stop-color="#0a0d18" stop-opacity="0.42"/><stop offset="1" stop-color="#0a0d18" stop-opacity="0"/></linearGradient>
 <linearGradient id="shade-w"><stop offset="0.1" stop-color="#0a0d18" stop-opacity="0.42"/><stop offset="1" stop-color="#0a0d18" stop-opacity="0"/></linearGradient>
 <linearGradient id="shade-e" x1="1" x2="0"><stop offset="0.2" stop-color="#0a0d18" stop-opacity="0.24"/><stop offset="1" stop-color="#0a0d18" stop-opacity="0"/></linearGradient>

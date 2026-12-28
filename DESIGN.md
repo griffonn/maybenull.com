@@ -115,7 +115,10 @@ squares, rectangles, circles and corners only; a circle is always 3 × 3 cells w
 its hatches in the middles of its sides, and the hull follows it, so space shows in the corners. `--sky`, `--sky-2` and
 `--sky-ink` are space, its grid, and stars: dark in both modes. `--hull` is the edge of a station
 against it, `--lamp` the same edge around airtight modules. `--wall-top`, `--wall-shine` and `--wall-face` are the
-walls from above, their lit edge and their side, `--lamplight` the light in an airtight module. The colors of the
+walls from above, their lit edge and their side. Tubes and the hub are walled in those; a module is walled in
+`--wall-quarters`, `--wall-garden`, `--wall-tank`, `--wall-engine` or `--wall-reactor`, in a material of its own
+(`render.py walls` tints `textures/wall-<type>.jpg` with the token, so run it after changing one), its side in shadow, and a wall
+between two types shows each on its own side. `--lamplight` the light in an airtight module. The colors of the
 sprites, and of the shade and lamp light on a floor that go with them, are the same in both modes and stay in code.
 
 `--seat-1` … `--seat-4` are the players, in the order of the table, with `--on-seat` for text on them: on their badge, their

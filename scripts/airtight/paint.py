@@ -42,6 +42,13 @@ TEXTURES = {
     'wood': 'Warm honey-brown oak table top, planks side by side, fine grain running left to right.',
     'rug': 'A square oriental rug that fills the picture exactly to its edges: deep red field, cream and navy border, a big simple medallion in the middle, flat and symmetrical.',
     'patchwork': 'A patchwork quilt of 6 by 6 big square patches in cream, mustard, brick red and dusty blue, softly padded, with simple patterns.',
+    # The walls of the modules, one material a type. A wall on the board is thin, so everything in them is big and bold.
+    # render.py tints them with the colour of the type.
+    'wall-quarters': 'Padded wall upholstery of a space station cabin in pale neutral grey: exactly 5 by 5 big plump square cushions, deep seams, a round button where four meet. Strong light and shade on every cushion.',
+    'wall-garden': 'A living wall of big broad leaves in pale neutral grey, like a black and white photograph: large overlapping leaves, each about a sixth of the picture wide, with dark gaps between them.',
+    'wall-tank': 'Glazed ceramic wall tiles in pale neutral grey: exactly 5 by 5 big round porthole-like glossy tiles with dark grout, each with a bright highlight.',
+    'wall-engine': 'Painted steel armour plating in pale neutral grey: exactly 4 by 4 big square plates with deep dark seams and large round rivets along every edge, a few scratches.',
+    'wall-reactor': 'Heat shield brickwork in pale neutral grey: exactly 6 rows of big chunky staggered bricks with rounded edges and deep dark mortar joints.',
 }
 
 
