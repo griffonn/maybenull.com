@@ -76,7 +76,7 @@ async function settled(page) {
 async function note(page, label, into = trace) {
   const text = await settled(page);
   into.push(`=== ${label}\n${text}`);
-  if (shots) await page.screenshot({ path: `${shots}/${label.replace(/\W+/g, '-')}.png`, fullPage: true, animations: 'disabled', mask: [page.locator('#people'), page.locator('#banter')] });
+  if (shots) await page.screenshot({ path: `${shots}/${label.replace(/\W+/g, '-')}.png`, fullPage: true, animations: 'disabled', style: 'astro-dev-toolbar { display: none } #people, #banter, .banners { visibility: hidden }' });
 }
 
 const clickIf = async (page, selector) => {
@@ -224,6 +224,56 @@ async function online() {
   await note(guest, 'online guest end');
 }
 
+/** A guest who leaves: from the lobby the seat goes, from a game a computer can play on. And a rating carried over. */
+async function leaving() {
+  const host = await open({ seed: 61 });
+  await host.locator('#seats [data-remove]').click();
+  await host.locator('#invite').click();
+  const link = await host.locator('#invite-link').inputValue();
+  const sit = async (seed, name) => {
+    const guest = await open({ seed, address: link });
+    await guest.locator('#name').fill(name);
+    await guest.locator('#join-button').click();
+    await guest.locator('#join-status', { hasText: "You're in" }).waitFor({ timeout: 20_000 });
+    await host.locator(`#seats li >> text=${name}`).waitFor({ timeout: 20_000 });
+    return guest;
+  };
+  const early = await sit(67, 'Cy');
+  // Only the event: a tab that really closes may be gone before the note is on its way.
+  await early.evaluate(() => dispatchEvent(new Event('beforeunload')));
+  await host.locator('#seats li >> text=Cy').waitFor({ state: 'detached', timeout: 20_000 });
+  await early.context().close();
+  await note(host, 'leaving lobby');
+  const guest = await sit(71, 'Di');
+  await host.locator('#start').click();
+  await guest.locator('#table').waitFor({ timeout: 20_000 });
+  // Both pin their tags first: the host is only offered a computer for someone who is building.
+  for (const page of [guest, host]) {
+    await settled(page);
+    await decide(page, 0);
+  }
+  await host.locator('#players .doing', { hasText: 'building' }).waitFor({ timeout: 20_000 });
+  await guest.context().close();
+  // Away after half a minute of silence; then the host may let a computer play for them.
+  const replace = host.locator('[data-do="replace"]');
+  for (let turn = 0; turn < 12 && !(await replace.isVisible()); turn++) {
+    await settled(host);
+    if (!(await decide(host, turn))) await host.locator('#players .doing >> text=away').waitFor({ timeout: 60_000 });
+  }
+  await replace.click({ timeout: 60_000 });
+  await play([host], 'leaving', { until: (turn) => turn >= 3 });
+
+  const other = await open({ seed: 73 });
+  await other.locator('summary', { hasText: 'another device' }).click();
+  await other.locator('#rating-code').fill('nonsense');
+  await other.locator('#rating-load').click();
+  await note(other, 'rating bad code');
+  await other.locator('#rating-code').fill(Buffer.from(JSON.stringify({ rating: 1234, spread: 90, count: 3, games: [1, 2, 3].map((n) => ({ at: 0, rating: 1200 + 10 * n, change: 10, rivals: [{ name: 'Mr. Pemble', result: 1 }] })) })).toString('base64'));
+  await other.locator('#rating-load').click();
+  await other.locator('#rating-chart').hover();
+  await note(other, 'rating good code');
+}
+
 /** The computer with its network, which runs in a worker. */
 async function network() {
   const page = await open({ seed: 53, network: true });
@@ -234,7 +284,7 @@ async function network() {
 }
 
 const only = process.env.ONLY?.split(',');
-for (const [name, run] of Object.entries({ solo, hotSeat, online, network })) {
+for (const [name, run] of Object.entries({ solo, hotSeat, online, leaving, network })) {
   if (only && !only.includes(name)) continue;
   const start = Date.now();
   await run();
