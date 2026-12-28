@@ -7,10 +7,10 @@
 //   garden.2.11.xxx-xoo.00W21E.3.4.tank.2.17      n points per tank touching it
 
 import { ADJECTIVES, KINDS, TYPE_IDS, foes, friends } from './data.js';
+import { DX, DY, has as hasCell } from './grid.js';
+import { shuffled } from './random.js';
 import { SET } from './set.js';
 
-const DX = [0, 1, 0, -1];
-const DY = [-1, 0, 1, 0];
 const shapeOf = (text) => text.split('-').flatMap((row, y) => [...row].flatMap((c, x) => (c === 'x' ? [[x, y]] : [])));
 const hatchesOf = (text) => (text.match(/\d\d[NESW]/g) ?? []).map((d) => [Number(d[0]), Number(d[1]), 'NESW'.indexOf(d[2])]);
 const fixed = (id, name, type, shape, hatches, cost, line) => ({ id, name, type, value: 0, cost, effect: null, line, look: 0, cells: shapeOf(shape), hatches: hatchesOf(hatches), form: `${shape}.${hatches}` });
@@ -46,7 +46,7 @@ function effectOf(text) {
   const [n, what, anywhere] = text.split(' ');
   return what === 'kinds' ? { n: Number(n), reach: what, type: null } : { n: Number(n), reach: anywhere ? 'station' : 'near', type: what };
 }
-const slug = (name) => name.toLowerCase().replace(/'/g, '').replace(/ /g, '-');
+export const slug = (name) => name.toLowerCase().replace(/'/g, '').replace(/ /g, '-');
 /** The 75 modules of Airtight Classic. */
 export const CLASSIC = Object.entries(SET).flatMap(([type, rows]) => rows.map(([name, shape, hatches, cost, value, effect, line]) =>
   ({ ...fixed(`${type}.${slug(name)}`, name, type, SHAPES[shape], hatches, cost, line), value, effect: effectOf(effect), shape, round: shape[0] === 'C', flagship: shape[0] === 'F', classic: true })));
@@ -92,14 +92,6 @@ const BAGS = {
 };
 export const emptyBags = () => Object.fromEntries(Object.keys(BAGS).map((k) => [k, []]));
 
-function shuffled(rnd, list) {
-  const a = [...list];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
 function take(rnd, bags, what) {
   if (!bags[what].length) bags[what] = shuffled(rnd, BAGS[what]);
   return bags[what].pop();
@@ -109,7 +101,7 @@ function take(rnd, bags, what) {
 function growShape(rnd, size) {
   for (;;) {
     const cells = [[0, 0]];
-    const has = (x, y) => cells.some((c) => c[0] === x && c[1] === y);
+    const has = (x, y) => hasCell(cells, x, y);
     while (cells.length < size) {
       // Cells that would touch the shape twice are likelier: chunky modules, few snakes.
       const edge = [];
@@ -128,7 +120,7 @@ function growShape(rnd, size) {
 
 /** `count` hatches on the outside, each with its own cell in front, and on its own cell if there are enough. */
 function cutHatches(rnd, cells, count) {
-  const has = (x, y) => cells.some((c) => c[0] === x && c[1] === y);
+  const has = (x, y) => hasCell(cells, x, y);
   const touches = (x, y) => [0, 1, 2, 3].filter((d) => has(x + DX[d], y + DY[d])).length;
   const edges = shuffled(rnd, cells.flatMap(([x, y]) => [0, 1, 2, 3].flatMap((d) => (has(x + DX[d], y + DY[d]) || touches(x + DX[d], y + DY[d]) > 2 ? [] : [[x, y, d]]))));
   const out = [];
@@ -164,7 +156,7 @@ export function worth({ type, size, hatches, n }) {
 export function idOf({ type, look, adjective, cells, doors, value, cost, other, n, serial }) {
   const w = Math.max(...cells.map((c) => c[0])) + 1;
   const h = Math.max(...cells.map((c) => c[1])) + 1;
-  const shape = Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => (cells.some((c) => c[0] === x && c[1] === y) ? 'x' : 'o')).join('')).join('-');
+  const shape = Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => (hasCell(cells, x, y) ? 'x' : 'o')).join('')).join('-');
   return [type, look, adjective, shape, doors.map(([x, y, d]) => `${x}${y}${'NESW'[d]}`).join(''), value, cost, n ? other : '', n, serial].join('.');
 }
 

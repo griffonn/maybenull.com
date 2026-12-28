@@ -895,9 +895,7 @@ const effectWords = ({ type, n, reach }) => `${n > 0 ? '+' : '−'}${Math.abs(n)
 /** What a module that becomes airtight will pay. */
 function sealGain(def, to) {
   const i = to.rooms.findIndex((r) => r.id === def.id);
-  const n = E.sealPoints(to.rooms, to.info, i);
-  const got = { quarters: plural(n, 'point'), garden: plural(n, 'point'), tank: 'a free tube', engine: `${2 * def.hatches.length} coins`, reactor: 'one more action' }[def.type];
-  return def.flagship && def.type !== 'quarters' && def.type !== 'garden' ? `${got} and ${plural(n, 'point')}` : got;
+  return E.sealReward(def, E.sealPoints(to.rooms, to.info, i)).text;
 }
 
 const cards = new Map(); // module id → the parts of its card that change

@@ -3,6 +3,7 @@
 
 import { CONTRACTS, TYPE_IDS } from './data.js';
 import { bounds, countType, isModule, key, kindsNear, orient, progress, stationPoints } from './engine.js';
+import { DX, DY } from './grid.js';
 import { piece } from './modules.js';
 
 const CONTRACT_IDS = Object.keys(CONTRACTS);
@@ -52,7 +53,7 @@ export function features(state, seat, to, out) {
   for (const r of info) for (const d of r.hatches) {
     if (d.state !== 'open') continue;
     openAll++;
-    const [dx, dy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][d.d];
+    const [dx, dy] = [DX[d.d], DY[d.d]];
     let free = 0;
     for (const a of [1, 2, 3]) for (const b of [-1, 0, 1]) if (empty(d.x + dx * a + dy * b, d.y + dy * a + dx * b)) free++;
     airy += free / 9;
