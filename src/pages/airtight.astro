@@ -277,17 +277,21 @@ import { DEFS } from '../airtight/art.js';
   .bend-top { stroke: var(--wall-top); }
   /* The walls of a module are of the material of its type, in its colour. Tubes and the hub stay grey. */
   .walls .wall-top.quarters, .walls .wall-face.quarters { fill: url(#wall-quarters) var(--wall-quarters); }
-  .walls.quarters .bend-face, .walls.quarters .bend-top { stroke: url(#wall-quarters) var(--wall-quarters); }
+  .walls.quarters .bend-top { stroke: url(#wall-quarters) var(--wall-quarters); }
+  .walls.quarters .bend-face { stroke: color-mix(in srgb, var(--wall-quarters) 60%, var(--sky)); }
   .walls .wall-top.garden, .walls .wall-face.garden { fill: url(#wall-garden) var(--wall-garden); }
-  .walls.garden .bend-face, .walls.garden .bend-top { stroke: url(#wall-garden) var(--wall-garden); }
+  .walls.garden .bend-top { stroke: url(#wall-garden) var(--wall-garden); }
+  .walls.garden .bend-face { stroke: color-mix(in srgb, var(--wall-garden) 60%, var(--sky)); }
   .walls .wall-top.tank, .walls .wall-face.tank { fill: url(#wall-tank) var(--wall-tank); }
-  .walls.tank .bend-face, .walls.tank .bend-top { stroke: url(#wall-tank) var(--wall-tank); }
+  .walls.tank .bend-top { stroke: url(#wall-tank) var(--wall-tank); }
+  .walls.tank .bend-face { stroke: color-mix(in srgb, var(--wall-tank) 60%, var(--sky)); }
   .walls .wall-top.engine, .walls .wall-face.engine { fill: url(#wall-engine) var(--wall-engine); }
-  .walls.engine .bend-face, .walls.engine .bend-top { stroke: url(#wall-engine) var(--wall-engine); }
+  .walls.engine .bend-top { stroke: url(#wall-engine) var(--wall-engine); }
+  .walls.engine .bend-face { stroke: color-mix(in srgb, var(--wall-engine) 60%, var(--sky)); }
   .walls .wall-top.reactor, .walls .wall-face.reactor { fill: url(#wall-reactor) var(--wall-reactor); }
-  .walls.reactor .bend-face, .walls.reactor .bend-top { stroke: url(#wall-reactor) var(--wall-reactor); }
+  .walls.reactor .bend-top { stroke: url(#wall-reactor) var(--wall-reactor); }
+  .walls.reactor .bend-face { stroke: color-mix(in srgb, var(--wall-reactor) 60%, var(--sky)); }
   .wall-shade { fill: var(--sky); opacity: 0.45; }
-  .walls .bend-shade { fill: none; stroke: var(--sky); stroke-width: 2.6; opacity: 0.45; }
   .porthole { fill: var(--sky); }
   .porthole.lit { fill: var(--lamplight); }
   .module .floor, .ring .floor { fill: var(--module-tube); }

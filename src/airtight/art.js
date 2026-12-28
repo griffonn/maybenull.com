@@ -74,7 +74,7 @@ const bend = (x, y, a, b) => {
   const at = (d) => `${n2((x + 1.5) * U + 1.5 * U * Math.cos((d * Math.PI) / 180))} ${n2((y + 1.5) * U + 1.5 * U * Math.sin((d * Math.PI) / 180))}`;
   return `M${at(a)}A${1.5 * U} ${1.5 * U} 0 0 1 ${at(b)}`;
 };
-const bends = (d, type) => `<g class="walls ${type}">${[0, 0.9, 1.8, 2.7].map((up) => `<path class="bend-face" d="${d}" transform="translate(0 ${-up})"/>${WALLED.includes(type) ? `<path class="bend-shade" d="${d}" transform="translate(0 ${-up})"/>` : ''}`).join('')}<path class="bend-top" d="${d}" transform="translate(0 ${-HIGH})"/></g>`;
+const bends = (d, type) => `<g class="walls ${type}">${[0, 0.9, 1.8, 2.7].map((up) => `<path class="bend-face" d="${d}" transform="translate(0 ${-up})"/>`).join('')}<path class="bend-top" d="${d}" transform="translate(0 ${-HIGH})"/></g>`;
 
 /** The light something throws on the floor around it. */
 const spill = (t, x, y) => {
@@ -117,6 +117,7 @@ export function stationArt(rooms) {
   const drawn = new Map(); // walls and hatches: two rooms share one
   const rows = new Map();
   const sides = new Map(); // which types of room are on the two sides of a wall
+  const rounds = []; // [how far to the front, the walls on the grid around a round room]
   const put = (y, svg) => items.push([y, svg]);
   const wall = (x, y, from, to, v) => {
     const at = v ? (y + 1) * U - 0.02 : y * U;
@@ -147,6 +148,7 @@ export function stationArt(rooms) {
       const part = (back) => cut.filter(([a]) => (a >= 180) === back).map(([a, b]) => bend(x, y, a, b)).join('');
       put(y * U + 0.01, bends(part(true), def.type));
       put((y + 3) * U - 0.01, bends(part(false), def.type));
+      rounds.push([(y + 3) * U, new Set(o.cells.flatMap(([cx, cy]) => [0, 1, 2, 3].filter((s) => !has(cx + DX[s], cy + DY[s])).map((s) => `${x + cx + (s === 1 ? 1 : 0)},${y + cy + (s === 2 ? 1 : 0)},${s % 2}`)))]);
     }
     for (const [cx, cy] of o.cells) for (let side = 0; side < 4; side++) {
       if (has(cx + DX[side], cy + DY[side])) continue;
@@ -185,7 +187,14 @@ export function stationArt(rooms) {
     if (m.cls) marks += `<path class="mark ${m.cls}" d="${def.round ? d : edge(m, has)}" transform="translate(0 ${-HIGH})"/>`;
     if (m.points !== undefined) marks += tag(m, m.points);
   }
-  for (const { at, list } of rows.values()) put(at, slabs(list.map((w) => [...w.at, ...[0, 1].map((k) => sides.get(w.edge)?.[k])])));
+  const typed = (w) => [...w.at, ...[0, 1].map((k) => sides.get(w.edge)?.[k])];
+  for (const { at, list } of rows.values()) put(at, slabs(list.map(typed)));
+  // A curved wall runs into the straight wall of a neighbour, and would be drawn over it: draw that one again, on top.
+  const straight = [...rows.values()].flatMap((row) => row.list);
+  for (const [at, around] of rounds) {
+    const met = straight.filter((w) => around.has(w.edge));
+    if (met.length) put(at, slabs(met.map(typed)));
+  }
   return `<g class="floors">${floors}</g>${items.sort((a, b) => a[0] - b[0]).map((i) => i[1]).join('')}${marks}`;
 }
 
