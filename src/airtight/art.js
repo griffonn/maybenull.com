@@ -39,10 +39,16 @@ function sprite(name, x, y, h = 0, s = 1) {
 }
 
 const circle = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
-/** The floor of a placed piece. */
-const outline = ({ def, o, x, y }) => (def.round ? circle((x + 1.5) * U, (y + 1.5) * U, 1.5 * U) : o.cells.map(([cx, cy]) => `M${(x + cx) * U} ${(y + cy) * U}h${U}v${U}h-${U}z`).join(''));
+/** The floor of a placed piece. r: the radius of a round one. */
+const outline = ({ def, o, x, y }, r = 1.5 * U) => (def.round ? circle((x + 1.5) * U, (y + 1.5) * U, r) : o.cells.map(([cx, cy]) => `M${(x + cx) * U} ${(y + cy) * U}h${U}v${U}h-${U}z`).join(''));
 
 const WALLED = ['quarters', 'garden', 'tank', 'engine', 'reactor']; // types with walls of their own
+const WALL_SIZE = 1.2 * U; // a wall material repeats this often: walls are thin, so it is small
+// A round wall touches the straight walls around it from inside, and no more: each of those reaches half its
+// thickness into the room's three cells by three.
+const ROUND = 1.5 * U - THICK; // to the middle of the wall
+const FACETS = 56;
+const TILE = 8; // facets to one repeat of the material, so that it meets itself all the way round
 
 /** Straight walls: [x, y, length, up and down?, type on the north or west side, type on the south or east side] in units. */
 const slabs = (list) => {
@@ -69,12 +75,40 @@ const slabs = (list) => {
   const shine = list.map(([x, y, l, v]) => (v ? `M${n2(x - t + 0.35)} ${n2(y - t - HIGH + 0.35)}v${n2(l + THICK - 0.7)}` : `M${n2(x - t + 0.35)} ${n2(y - t - HIGH + 0.35)}h${n2(l + THICK - 0.7)}`)).join('');
   return `<g class="walls">${paths(face, 'wall-face')}<path class="wall-shade" d="${shade}"/>${paths(top, 'wall-top')}<path class="wall-shine" d="${shine}"/></g>`;
 };
-/** Part of the wall of a round room, from angle a to b, in degrees clockwise from the right. */
-const bend = (x, y, a, b) => {
-  const at = (d) => `${n2((x + 1.5) * U + 1.5 * U * Math.cos((d * Math.PI) / 180))} ${n2((y + 1.5) * U + 1.5 * U * Math.sin((d * Math.PI) / 180))}`;
-  return `M${at(a)}A${1.5 * U} ${1.5 * U} 0 0 1 ${at(b)}`;
+/**
+ * Part of the wall of a round room, from angle a to b, in degrees clockwise from the right. It is built of small flat
+ * pieces. Each is drawn in the coordinates of the material (u along the wall, v across it, then down its side) and
+ * moved into place, so the material follows the curve. x, y: the middle of the room.
+ */
+const curve = (x, y, a, b, type, back) => {
+  const t = THICK / 2;
+  const step = 360 / FACETS;
+  const at = (r, d, up = 0) => [x + r * Math.cos((d * Math.PI) / 180), y + r * Math.sin((d * Math.PI) / 180) - up];
+  const piece = (cls, u0, u1, v, high, [ax, ay], [bx, by], [cx, cy]) => {
+    // (u0, v) goes to a, (u1, v) to b, and one step of v is c.
+    const [ex, ey] = [(bx - ax) / (u1 - u0), (by - ay) / (u1 - u0)];
+    const m = [ex, ey, cx, cy, ax - ex * u0 - cx * v, ay - ey * u0 - cy * v].map((n) => Math.round(n * 10000) / 10000);
+    return `<path class="${cls} ${type}" d="M${n2(u0 - 0.15)} ${v}H${n2(u1 + 0.15)}v${high}H${n2(u0 - 0.15)}z" transform="matrix(${m})"/>`;
+  };
+  let face = '';
+  let top = '';
+  let shade = '';
+  // The side that faces us: the inside of the wall at the back of the room, the outside at the front.
+  const side = back ? ROUND - t : ROUND + t;
+  for (let from = a; from < b - 0.01;) {
+    const i = Math.floor(from / step + 0.001);
+    const to = Math.min(b, (i + 1) * step);
+    const [u0, u1] = [from, to].map((d) => (d / step) * (WALL_SIZE / TILE));
+    const mid = (((from + to) / 2) * Math.PI) / 180;
+    face += piece('wall-face', u0, u1, THICK, HIGH, at(side, from, HIGH), at(side, to, HIGH), [0, 1]);
+    top += piece('wall-top', u0, u1, 0, THICK, at(ROUND - t, from, HIGH), at(ROUND - t, to, HIGH), [Math.cos(mid), Math.sin(mid)]);
+    shade += `M${at(side, from).map(n2)}L${at(side, to).map(n2)}L${at(side, to, HIGH).map(n2)}L${at(side, from, HIGH).map(n2)}z`;
+    from = to;
+  }
+  const edgeAt = back ? ROUND + t - 0.35 : ROUND - t + 0.35;
+  const shine = `M${at(edgeAt, a, HIGH).map(n2)}A${edgeAt} ${edgeAt} 0 0 1 ${at(edgeAt, b, HIGH).map(n2)}`;
+  return `${face}<path class="wall-shade" d="${shade}"/>${top}<path class="wall-shine" d="${shine}"/>`;
 };
-const bends = (d, type) => `<g class="walls ${type}">${[0, 0.9, 1.8, 2.7].map((up) => `<path class="bend-face" d="${d}" transform="translate(0 ${-up})"/>`).join('')}<path class="bend-top" d="${d}" transform="translate(0 ${-HIGH})"/></g>`;
 
 /** The light something throws on the floor around it. */
 const spill = (t, x, y) => {
@@ -117,7 +151,6 @@ export function stationArt(rooms) {
   const drawn = new Map(); // walls and hatches: two rooms share one
   const rows = new Map();
   const sides = new Map(); // which types of room are on the two sides of a wall
-  const rounds = []; // [how far to the front, the walls on the grid around a round room]
   const put = (y, svg) => items.push([y, svg]);
   const wall = (x, y, from, to, v) => {
     const at = v ? (y + 1) * U - 0.02 : y * U;
@@ -131,24 +164,42 @@ export function stationArt(rooms) {
   for (const m of all) {
     const { def, o, x, y, r, f } = m;
     const has = (cx, cy) => o.cells.some((c) => c[0] === cx && c[1] === cy);
-    const d = outline(m);
+    const d = outline(m, ROUND);
     // The floor turns with the room, and starts at its corner.
     const [ox, oy] = [x * U, y * U];
     let shade = '';
     if (def.round) {
       shade += `<path fill="url(#shade-round)" d="${d}"/>`;
       const at = o.hatches.map((q) => [0, 90, 180, 270][(q[2] + 3) % 4]).sort((a, b) => a - b);
+      // The wall stops either side of a hatch, where a straight wall would.
+      const half = (Math.asin(((0.5 - GAP) * U) / ROUND) * 180) / Math.PI;
       const cuts = [];
       let from = 0;
       for (const a of [...at, 360]) {
-        if (a > from) cuts.push([from + (at.includes(from) ? 9.6 : 0), a - (at.includes(a % 360) ? 9.6 : 0)]);
+        if (a > from) cuts.push([from + (at.includes(from) ? half : 0), a - (at.includes(a % 360) ? half : 0)]);
         from = a;
       }
       const cut = cuts.flatMap(([a, b]) => (a < 180 && b > 180 ? [[a, 180], [180, b]] : [[a, b]]));
-      const part = (back) => cut.filter(([a]) => (a >= 180) === back).map(([a, b]) => bend(x, y, a, b)).join('');
-      put(y * U + 0.01, bends(part(true), def.type));
-      put((y + 3) * U - 0.01, bends(part(false), def.type));
-      rounds.push([(y + 3) * U, new Set(o.cells.flatMap(([cx, cy]) => [0, 1, 2, 3].filter((s) => !has(cx + DX[s], cy + DY[s])).map((s) => `${x + cx + (s === 1 ? 1 : 0)},${y + cy + (s === 2 ? 1 : 0)},${s % 2}`)))]);
+      // Short straight pieces lead from there out to the hatch, as far as the neighbour's wall if there is one.
+      const [mx, my] = [(x + 1.5) * U, (y + 1.5) * U];
+      const jambs = [[], []]; // front, back
+      for (const a of at) {
+        const dir = a / 90; // 0 right, 1 down, 2 left, 3 up
+        const [dx, dy] = [[1, 0], [0, 1], [-1, 0], [0, -1]][dir];
+        const reach = 1.5 * U - (used.has(`${x + 1 + 2 * dx},${y + 1 + 2 * dy}`) ? THICK / 2 : 0);
+        const off = (0.5 - GAP) * U + THICK / 2;
+        const inner = Math.sqrt(ROUND ** 2 - off ** 2);
+        for (const way of [-1, 1]) {
+          const back = dir % 2 ? dir === 3 : way < 0;
+          const start = (dx + dy > 0 ? inner : -reach) + THICK / 2;
+          const length = reach - inner - THICK;
+          jambs[Number(back)].push(dir % 2 ? [mx + way * off, my + start, length, 1, def.type, def.type] : [mx + start, my + way * off, length, 0, def.type, def.type]);
+        }
+      }
+      for (const back of [true, false]) {
+        const arcs = cut.filter(([a]) => (a >= 180) === back).map(([a, b]) => curve(mx, my, a, b, def.type, back)).join('');
+        put(back ? y * U + 0.01 : (y + 3) * U - 0.01, `<g class="walls">${arcs}</g>${jambs[Number(back)].length ? slabs(jambs[Number(back)]) : ''}`);
+      }
     }
     for (const [cx, cy] of o.cells) for (let side = 0; side < 4; side++) {
       if (has(cx + DX[side], cy + DY[side])) continue;
@@ -182,19 +233,12 @@ export function stationArt(rooms) {
     }
     const things = furnish(def, r, f);
     const flats = things.filter((t) => SPRITES[t.name].flat).map((t) => sprite(t.name, (x + t.x) * U, (y + t.y) * U, t.h, t.s)).join('');
-    floors += `<g transform="translate(${ox} ${oy})"><path fill="url(#floor-${def.type}${r % 2 ? '-turned' : ''})" d="${outline({ def, o, x: 0, y: 0 })}"/></g>${m.airtight ? `<path class="lamplight" d="${d}"/>` : ''}${shade}${flats}${things.map((t) => spill(t, x, y)).join('')}`;
+    floors += `<g transform="translate(${ox} ${oy})"><path fill="url(#floor-${def.type}${r % 2 ? '-turned' : ''})" d="${outline({ def, o, x: 0, y: 0 }, ROUND)}"/></g>${m.airtight ? `<path class="lamplight" d="${d}"/>` : ''}${shade}${flats}${things.map((t) => spill(t, x, y)).join('')}`;
     for (const t of things) if (!SPRITES[t.name].flat) put((y + ground(t)[3]) * U, sprite(t.name, (x + t.x) * U, (y + t.y) * U, t.h, t.s));
     if (m.cls) marks += `<path class="mark ${m.cls}" d="${def.round ? d : edge(m, has)}" transform="translate(0 ${-HIGH})"/>`;
     if (m.points !== undefined) marks += tag(m, m.points);
   }
-  const typed = (w) => [...w.at, ...[0, 1].map((k) => sides.get(w.edge)?.[k])];
-  for (const { at, list } of rows.values()) put(at, slabs(list.map(typed)));
-  // A curved wall runs into the straight wall of a neighbour, and would be drawn over it: draw that one again, on top.
-  const straight = [...rows.values()].flatMap((row) => row.list);
-  for (const [at, around] of rounds) {
-    const met = straight.filter((w) => around.has(w.edge));
-    if (met.length) put(at, slabs(met.map(typed)));
-  }
+  for (const { at, list } of rows.values()) put(at, slabs(list.map((w) => [...w.at, ...[0, 1].map((k) => sides.get(w.edge)?.[k])])));
   return `<g class="floors">${floors}</g>${items.sort((a, b) => a[0] - b[0]).map((i) => i[1]).join('')}${marks}`;
 }
 
@@ -244,7 +288,6 @@ export function hullArt(rooms, info) {
 }
 
 const SIZE = 4 * U; // a floor picture covers 4 × 4 cells
-const WALL_SIZE = 1.2 * U; // a wall material repeats this often: walls are thin, so it is small
 /** Floors, walls and shadows, once per page. */
 export const DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${['quarters', 'garden', 'tank', 'engine', 'reactor', 'tube', 'hub'].flatMap((t) => ['', '-turned'].map((turn) =>
   `<pattern id="floor-${t}${turn}" width="${SIZE}" height="${SIZE}" patternUnits="userSpaceOnUse"${turn ? ' patternTransform="rotate(90)"' : ''}><image href="${FILES}/floor-${t}.webp" width="${SIZE}" height="${SIZE}"/></pattern>`)).join('')}${WALLED.map((t) =>

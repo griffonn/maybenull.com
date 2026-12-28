@@ -10,6 +10,7 @@ import SPRITES from './sprites.js';
 const DX = [0, 1, 0, -1];
 const DY = [-1, 0, 1, 0];
 const WALL = 0.085; // how far furniture stays from the grid line a wall is on
+const CURVE = 0.13; // and further in from the circle of a round room, whose wall stands inside it
 const GRID = 8; // steps per cell when looking for a way through
 const slug = (name) => name.toLowerCase().replace(/'/g, '').replace(/ /g, '-');
 
@@ -48,7 +49,7 @@ class Room {
   has(x, y) { return x >= 0 && y >= 0 && x < this.w && y < this.h && this.is.has(Math.floor(y) * 16 + Math.floor(x)); }
 
   inside([x0, y0, x1, y1], margin = WALL) {
-    if (this.def.round) return [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].every(([x, y]) => Math.hypot(x - 1.5, y - 1.5) <= 1.5 - margin);
+    if (this.def.round) return [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].every(([x, y]) => Math.hypot(x - 1.5, y - 1.5) <= 1.5 - CURVE - margin);
     const e = margin - 1e-6;
     for (let y = Math.floor(y0 - e); y <= Math.floor(y1 + e); y++) for (let x = Math.floor(x0 - e); x <= Math.floor(x1 + e); x++) if (!this.has(x, y)) return false;
     return true;
@@ -56,7 +57,7 @@ class Room {
 
   fits(box, thing) {
     // Something round fits where a box of its size would not.
-    if (this.def.round && SPRITES[thing.name].at.length === 1) { if (Math.hypot(thing.x - 1.5, thing.y - 1.5) + (box[2] - box[0]) / 2 > 1.5 - WALL) return false; }
+    if (this.def.round && SPRITES[thing.name].at.length === 1) { if (Math.hypot(thing.x - 1.5, thing.y - 1.5) + (box[2] - box[0]) / 2 > 1.5 - CURVE - WALL) return false; }
     else if (!this.inside(box)) return false;
     return !this.taken.some((t) => overlap(box, t, 0.03)) && !this.doors.some((t) => overlap(box, t));
   }
