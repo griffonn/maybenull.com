@@ -102,8 +102,8 @@ export const ROOMS = {
 
 const around = (thing, d, turns = [0, 1, 2, 3]) => [[1, -1], [1, 1], [-1, 1], [-1, -1]].map(([x, y], i) => [thing, x * d, y * d, turns[i]]);
 export const FIXED = {
-  'garden.salad-dome': [...around('saladbed', 0.62).map((t) => [...t, 0.85]), ['growtower', 0, 0, 0, 0.8]],
-  'quarters.lookout-lounge': around('sofa', 0.59, [0, 2, 2, 0]),
+  'garden.salad-dome': [...around('saladbed', 0.7), ['growtower', 0, 0, 0, 0.8]],
+  'quarters.lookout-lounge': around('sofa', 0.67, [0, 2, 2, 0]),
   'quarters.hammock-hall': [['hammock-green', -0.52, 0.22, 2], ['hammock', 0.52, 0.22, 2]],
 };
 /** Tubes and the hub have little in them: you are only passing through. */

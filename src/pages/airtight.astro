@@ -270,16 +270,6 @@ import { DEFS } from '../airtight/art.js';
   .hull.lit { fill: var(--lamp); stroke: var(--lamp); }
   .glow { fill: none; stroke: var(--lamp); stroke-width: 11; stroke-linejoin: round; opacity: 0.22; }
   .lamplight { fill: var(--lamplight); opacity: 0.16; }
-  .wall-face { fill: var(--wall-face); }
-  .wall-top { fill: var(--wall-top); }
-  .wall-shine { fill: none; stroke: var(--wall-shine); stroke-width: 0.5; opacity: 0.55; }
-  /* The walls of a module are of the material of its type, in its colour. Tubes and the hub stay grey. */
-  .walls .wall-top.quarters, .walls .wall-face.quarters { fill: url(#wall-quarters) var(--wall-quarters); }
-  .walls .wall-top.garden, .walls .wall-face.garden { fill: url(#wall-garden) var(--wall-garden); }
-  .walls .wall-top.tank, .walls .wall-face.tank { fill: url(#wall-tank) var(--wall-tank); }
-  .walls .wall-top.engine, .walls .wall-face.engine { fill: url(#wall-engine) var(--wall-engine); }
-  .walls .wall-top.reactor, .walls .wall-face.reactor { fill: url(#wall-reactor) var(--wall-reactor); }
-  .wall-shade { fill: var(--sky); opacity: 0.45; }
   .porthole { fill: var(--sky); }
   .porthole.lit { fill: var(--lamplight); }
   .module .floor, .ring .floor { fill: var(--module-tube); }

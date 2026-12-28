@@ -61,10 +61,8 @@
   --module-engine: #f6cfdc;
   --module-reactor: #fbd3b0;
   --module-tube: #e9e6df;   /* tubes and the hub */
-  --wall-top: #d3d8de;      /* the walls of a station: from above */
-  --wall-shine: #f2f5f7;    /* their lit edge */
-  --wall-face: #7f8897;     /* their side */
-  --wall-quarters: #5b8fd9; /* the walls of a module, by type; render.py walls tints their material with these */
+  --wall-top: #d3d8de;      /* the walls of tubes and the hub; render.py walls tints their material */
+  --wall-quarters: #5b8fd9; /* the same for a module, by type */
   --wall-garden: #74ad3f;
   --wall-tank: #25aa9d;
   --wall-engine: #d8628f;
@@ -221,9 +219,6 @@
     --module-engine: #55283c;
     --module-reactor: #5e3519;
     --module-tube: #3a3a40;
-    --wall-top: #aeb5bf;
-    --wall-shine: #d0d6dd;
-    --wall-face: #636c7a;
     --lamplight: #ffd98a;
     --hull: #666b78;
     --lamp: #a87b12;

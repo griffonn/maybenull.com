@@ -14,7 +14,6 @@ import contextlib
 import json
 import math
 import os
-import re
 import subprocess
 import sys
 import tempfile
@@ -23,10 +22,10 @@ from pathlib import Path
 HERE = Path(__file__).parent
 OUT = HERE / '../../public/airtight/sprites'
 LIST = HERE / '../../src/airtight/sprites.js'
+WALL_LIST = HERE / '../../src/airtight/walls.js'
 UNIT = 20  # board units per cell, U in art.js
 FLOORS = dict(quarters='cabin', garden='hydro', tank='wet', engine='plates', reactor='heat', tube='mat', hub='deck')
 CELLS = 4  # a floor picture covers this many cells each way
-WALLS = ('quarters', 'garden', 'tank', 'engine', 'reactor')  # these have walls in the colour of their type
 
 HEAD = '// Made by scripts/airtight/render.py, which says what the numbers are. Do not edit.\nexport default '
 
@@ -116,17 +115,24 @@ def floors():
 
 
 def walls():
-    """The material of textures/wall-<type>.jpg, light and dark, in the colour of --wall-<type> in tokens.css."""
-    import numpy as np
-    from PIL import Image
-    tokens = (HERE / '../../src/styles/tokens.css').read_text()
-    for kind in WALLS:
-        colour = np.array([int(c, 16) for c in re.search(rf'--wall-{kind}: #(\w\w)(\w\w)(\w\w)', tokens).groups()], float)
-        grey = np.asarray(Image.open(HERE / f'textures/wall-{kind}.jpg').convert('L').resize((192, 192), Image.LANCZOS), float)
-        # Stretched to the same light and dark for every type: 1 is the colour itself.
-        light = np.clip(1 + (grey - grey.mean()) / grey.std() * 0.24, 0.45, 1.5)[..., None]
-        out = np.where(light < 1, colour * light, colour + (255 - colour) * (light - 1))
-        Image.fromarray(out.round().astype(np.uint8)).save(OUT / f'wall-{kind}.webp', quality=82, method=6)
+    """The kit of walls.py, and src/airtight/walls.js: where each picture goes around the middle of its cell or room."""
+    import props
+    import studio
+    import walls as kit
+    done = {}
+    with quiet(), tempfile.TemporaryDirectory() as tmp:
+        studio.setup(a.samples)
+        for kind in kit.TYPES:
+            mat = kit.material(kind, tmp)
+            for name, size, build in kit.pieces():
+                studio.clear()
+                build(mat, props.SHELL2())
+                ax, ay = studio.shoot(f'{tmp}/wall.png', size, size, kit.H + 0.03, 0, False)
+                im, box = tidy(f'{tmp}/wall.png')
+                im.save(OUT / f'wall-{kind}-{name}.webp', quality=88, alpha_quality=90, method=6)
+                q = UNIT / studio.PX
+                done[f'{kind}-{name}'] = [round((box[0] - ax) * q, 2), round((box[1] - ay) * q, 2), round(im.width * q, 2), round(im.height * q, 2)]
+    WALL_LIST.write_text(HEAD + '{\n' + ',\n'.join(f'{json.dumps(k)}: {json.dumps(v)}' for k, v in done.items()) + '\n};\n')
 
 
 def sky():
@@ -179,11 +185,11 @@ if a.part:
     sys.exit()
 
 OUT.mkdir(parents=True, exist_ok=True)
-FLAT = ['floors', 'walls', 'sky']  # made from pictures, so they don't need Blender
-every = [] if a.names and set(a.names) <= set(FLAT) else subprocess.run([sys.executable, '-c', 'import props; print(*props.PROPS, *(f"crew-{i}" for i in range(len(props.CREW))))'], cwd=HERE, check=True, capture_output=True, text=True).stdout.split()
+FLAT = ['floors', 'sky']  # made from pictures, so they don't need Blender
+every = [] if a.names and set(a.names) <= set([*FLAT, 'walls']) else subprocess.run([sys.executable, '-c', 'import props; print(*props.PROPS, *(f"crew-{i}" for i in range(len(props.CREW))))'], cwd=HERE, check=True, capture_output=True, text=True).stdout.split()
 crew = [n for n in every if n.startswith('crew-')]
-wanted = [m for n in (a.names or [*every, *FLAT]) for m in (crew if n == 'crew' else [n])]
-unknown = [n for n in wanted if n not in [*every, *FLAT]]
+wanted = [m for n in (a.names or [*every, *FLAT, 'walls']) for m in (crew if n == 'crew' else [n])]
+unknown = [n for n in wanted if n not in [*every, *FLAT, 'walls']]
 if unknown: sys.exit(f'No such prop: {", ".join(unknown)}')
 if 'floors' in wanted: floors()
 if 'walls' in wanted: walls()
@@ -199,6 +205,6 @@ if names:
         data |= json.loads(out.strip().splitlines()[-1])
     if not a.names:  # everything was asked for: forget what is no longer made
         for f in OUT.glob('*.webp'):
-            if f.stem not in ('sky', *(f'floor-{k}' for k in FLOORS), *(f'wall-{k}' for k in WALLS)) and f.stem.rsplit('-', 1)[0 if f.stem not in every else 0] not in every and f.stem not in every: f.unlink()
+            if f.stem not in ('sky', *(f'floor-{k}' for k in FLOORS)) and not f.stem.startswith('wall-') and f.stem.rsplit('-', 1)[0 if f.stem not in every else 0] not in every and f.stem not in every: f.unlink()
     LIST.write_text(HEAD + '{\n' + ',\n'.join(f'{json.dumps(k)}: {json.dumps(data[k])}' for k in every if k in data) + '\n};\n')
     if a.sheet: look(names, a.sheet)
