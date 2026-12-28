@@ -17,7 +17,7 @@ import { drawRating } from './rating-view.js';
 import { canRate, rating } from './record.js';
 import { move, putAway, replaceWithComputer, say, sendRound } from './session.js';
 import { cur, here, NO_TAGS, table, ui } from './state.js';
-import { canTube, mustI } from './widgets.js';
+import { absent, canTube, mustI } from './widgets.js';
 
 /** A new view of the game: draw it, and act out what happened. */
 export function show(next) {
@@ -112,7 +112,10 @@ const DO = {
   next: nextSpot,
   cancel: cancelPlacing,
   place,
-  replace() { replaceWithComputer(cur.game.turn); },
+  replace() {
+    const gone = absent();
+    if (gone !== undefined) replaceWithComputer(gone);
+  },
 };
 $('bar').addEventListener('click', (e) => {
   const b = e.target.closest('button');

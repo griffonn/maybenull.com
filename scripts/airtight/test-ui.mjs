@@ -224,9 +224,9 @@ async function online() {
   await note(guest, 'online guest end');
 }
 
-/** A guest who leaves: from the lobby the seat goes, from a game a computer can play on. And a rating carried over. */
-async function leaving() {
-  const host = await open({ seed: 61 });
+/** A host with a table that only guests and whoever is added can join. sit() brings a guest to it. */
+async function hosting(seed) {
+  const host = await open({ seed });
   await host.locator('#seats [data-remove]').click();
   await host.locator('#invite').click();
   const link = await host.locator('#invite-link').inputValue();
@@ -238,6 +238,12 @@ async function leaving() {
     await host.locator(`#seats li >> text=${name}`).waitFor({ timeout: 20_000 });
     return guest;
   };
+  return { host, sit };
+}
+
+/** A guest who leaves: from the lobby the seat goes, from a game a computer can play on. And a rating carried over. */
+async function leaving() {
+  const { host, sit } = await hosting(61);
   const early = await sit(67, 'Cy');
   // What a closing tab does, without the closing.
   await early.evaluate(() => dispatchEvent(new Event('beforeunload')));
@@ -245,6 +251,16 @@ async function leaving() {
   await early.context().close();
   await note(host, 'leaving lobby');
   const guest = await sit(71, 'Di');
+  // Guests hear of new names: the host's, and that of a second player on the host's device.
+  await host.locator('#name').fill('Hal');
+  await host.locator('#name').press('Tab');
+  await guest.locator('#seats li >> text=Hal').waitFor({ timeout: 10_000 });
+  await host.locator('#add-here').click();
+  await host.locator('#seats input[data-name]').fill('Eve');
+  await host.locator('#seats input[data-name]').press('Tab');
+  await guest.locator('#seats li >> text=Eve').waitFor({ timeout: 10_000 });
+  await host.locator('#seats [data-remove="2"]').click();
+  await guest.locator('#seats li >> text=Eve').waitFor({ state: 'detached', timeout: 10_000 });
   await host.locator('#start').click();
   await guest.locator('#table').waitFor({ timeout: 20_000 });
   // Both pin their tags first: the host is only offered a computer for someone who is building.
@@ -274,6 +290,20 @@ async function leaving() {
   await note(other, 'rating good code');
 }
 
+/** A guest who is gone before pinning their tags doesn't stop the game. */
+async function vanishing() {
+  const { host, sit } = await hosting(89);
+  const guest = await sit(97, 'Flo');
+  await host.locator('#start').click();
+  await guest.locator('#table').waitFor({ timeout: 20_000 });
+  await guest.context().close();
+  await settled(host);
+  await decide(host, 0); // the host's own tags
+  await host.locator('[data-do="replace"]').click({ timeout: 60_000 });
+  await host.locator('#players .doing', { hasText: 'building' }).waitFor({ timeout: 20_000 });
+  await play([host], 'vanishing', { until: (turn) => turn >= 3 });
+}
+
 /** With everything moving: tags and modules fly, numbers roll, confetti. Only errors count, so it is not in the trace. */
 async function moving() {
   const page = await open({ seed: 83, motion: true });
@@ -294,7 +324,7 @@ async function network() {
 }
 
 const only = process.env.ONLY?.split(',');
-for (const [name, run] of Object.entries({ solo, hotSeat, online, leaving, moving, network })) {
+for (const [name, run] of Object.entries({ solo, hotSeat, online, leaving, vanishing, moving, network })) {
   if (only && !only.includes(name)) continue;
   const start = Date.now();
   await run();

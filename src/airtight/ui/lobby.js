@@ -52,6 +52,8 @@ export function setup() {
     store.set('airtight-name', $('name').value.trim());
     if (table.host && table.seats[0]) { table.seats[0].name = myName(); renderLobby(); }
   });
+  // Guests hear of a new name once it is typed, not at every letter.
+  $('name').addEventListener('change', () => { if (table.host) sendRound(); });
   for (const el of document.querySelectorAll('[name="mode"]')) {
     el.addEventListener('change', () => { table.mode = el.value; store.set('airtight-mode', el.value); sendRound(); });
     if (el.value === (hash.has('classic') ? 'classic' : store.get('airtight-mode') ?? 'random')) { el.checked = true; table.mode = el.value; }
@@ -102,6 +104,7 @@ export function setup() {
     renderLobby();
   });
   $('seats').addEventListener('change', (e) => {
+    if (e.target.dataset?.name) sendRound();
     const i = Number(e.target.dataset?.rival);
     if (!i) return;
     table.seats[i] = { name: e.target.value, kind: 'bot' };

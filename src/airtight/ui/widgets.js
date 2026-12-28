@@ -4,13 +4,15 @@ import * as E from '../engine.js';
 import { TUBE_COST } from '../modules.js';
 import { play } from '../sound.js';
 import { esc } from './dom.js';
-import { cur, here, ui } from './state.js';
+import { cur, here, table, ui } from './state.js';
 
 /** table.js puts the drawing of the whole table here. */
 export const redraw = { all() {} };
 export function complain(text) { ui.info = { text, kind: 'error' }; play('no'); redraw.all(); }
 export const chip = (seat, part = '.badge') => document.querySelector(`.player[data-seat="${seat}"] ${part}`);
 export const mustI = () => ui.curtain === null && !ui.busy && cur.viewer !== null && E.mustAct(cur.game, cur.viewer);
+/** Host: a seat the game is waiting for, whose player has gone quiet. undefined if there is none. */
+export const absent = () => (table.line && table.host ? cur.away.find((i) => E.mustAct(cur.game, i)) : undefined);
 export const canTube = () => {
   const p = cur.game.players[cur.viewer];
   return p.free > 0 || (!cur.game.did.tube && p.coins >= TUBE_COST);

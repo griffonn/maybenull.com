@@ -8,7 +8,7 @@ import { piece, TUBE_COST, TUBES } from '../modules.js';
 import { gainOf, worth } from './advice.js';
 import { $, cap, copy, esc, fill, plural, signed } from './dom.js';
 import { cur, table, ui } from './state.js';
-import { badge, canTube, isMe, mustI, pinHtml, seatStyle } from './widgets.js';
+import { absent, badge, canTube, isMe, mustI, pinHtml, seatStyle } from './widgets.js';
 
 export function renderTop() {
   const over = cur.game.phase === 'end';
@@ -83,10 +83,11 @@ export function renderBar() {
   if (cur.game.phase === 'end') { fill(bar, ''); return; }
   const p = cur.game.players[cur.viewer];
   const b = (act2, text, cls = '', extra = '') => `<button class="${cls}" data-key="${act2}" data-do="${act2}" ${extra}>${text}</button>`;
+  const gone = absent();
   let html = '';
   if (ui.curtain !== null) html = `<span class="ask">Pass the device to <b>${esc(cur.game.players[ui.curtain].name)}</b>.</span>${b('uncover', `I'm ${esc(cur.game.players[ui.curtain].name)}`, 'primary')}`;
   else if (ui.busy) html = '<span class="ask">Sending…</span>';
-  else if (!mustI()) html = `<span class="ask">${table.line && table.host && cur.away.includes(cur.game.turn) && cur.game.phase === 'build' ? `${esc(cur.game.players[cur.game.turn].name)} is away. ${b('replace', 'Let the computer play for them')}` : cur.game.phase !== 'build' ? 'Waiting for the others…' : `${esc(cur.game.players[cur.game.turn].name)} is thinking…`}</span>`;
+  else if (!mustI()) html = `<span class="ask">${gone !== undefined ? `${esc(cur.game.players[gone].name)} is away. ${b('replace', 'Let the computer play for them')}` : cur.game.phase !== 'build' ? 'Waiting for the others…' : `${esc(cur.game.players[cur.game.turn].name)} is thinking…`}</span>`;
   else if (cur.game.phase === 'tag') {
     const next = ui.tags.indexOf(null);
     html = `<span class="ask tray">${next < 0 ? 'Both pinned' : 'Your tags'} ${E.TAGS.map((t, k) => (ui.tags[k] === null ? pinHtml(t, cur.viewer).replace('class="pin"', `class="pin ${k === next ? 'next' : ''}"`) : '<span class="pin-gone"></span>')).join('')}</span>${ui.tags.some((x) => x !== null) ? b('untag', 'Undo') : ''}${b('tag', 'Pin the tags', 'primary', next < 0 ? '' : 'disabled')}`;
