@@ -12,8 +12,8 @@ someone to play against. There is no server, so that someone has to
 fit in the page. This is how it works, how good it is, whether it cheats, and what else it turned out to be good for.
 
 *Updated 29 December. The game no longer has printed prices: the players set every price. I rewrote the rules and method below
-for that. The new networks are still training, so the figures further down are marked as coming from the previous rules until I
-have measured them again.*
+for that and trained new networks. I haven't measured them for this post yet, so the figures further down are marked as coming
+from the previous rules.*
 
 ## Context
 
@@ -172,7 +172,7 @@ comparison is with someone who only knows the round number.
 
 The first version of this post had a section here on how I used the network to price the random modules. That job is gone. A
 price is now what the other players pin on a module. What is left for me is the points printed on it, which were fitted to the
-old prices. I'm measuring those again too.
+old prices. I have since fitted them again, so that every module is worth about the same.
 
 ## What the playtesters said
 

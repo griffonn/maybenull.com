@@ -55,9 +55,10 @@ const FIXED = new Map([...TUBES, HUB, ...CLASSIC].map((p) => [p.id, p]));
 /**
  * The deck for a game of Airtight Classic: every module once, in random order, but dealt so that
  * each five in a row are of five types. `mix` shuffles a list.
+ * The Flagships are left out for now (work in progress): they are defined, but never drawn.
  */
 export function newDeck(mix) {
-  const piles = TYPE_IDS.map((type) => mix(CLASSIC.filter((m) => m.type === type).map((m) => m.id)));
+  const piles = TYPE_IDS.map((type) => mix(CLASSIC.filter((m) => m.type === type && !m.flagship).map((m) => m.id)));
   return piles[0].flatMap((_, i) => mix(piles.map((pile) => pile[i])));
 }
 
@@ -139,14 +140,13 @@ function cutHatches(rnd, cells, count) {
  * own games and asks the network how much better each made the station.
  */
 export const WORTH = {
-  type: { quarters: 3.5, garden: 4, tank: 2.2, engine: 3.8, reactor: 4.8 },
-  hatches: [0, -0.3, 0, -0.3, -0.05],
-  size: -0.18, // per cell over 4
-  like: 0.6, // per n
-  likeSize: 0.05, // big modules touch more
-  dislike: 0.25,
-  coin: 0.5,
-  buy: 6.3, // what every module is worth, after its price
+  type: { quarters: 8.6, garden: 9, tank: 6.8, engine: 7.55, reactor: 12 },
+  hatches: [0, -0.6, 0, -0.2, -0.25],
+  size: -0.13, // per cell over 4
+  like: 0.55, // per n
+  likeSize: 0.04, // big modules touch more
+  dislike: 0.36,
+  base: 13.3, // what every module is worth: there is no price for its points to make up for
 };
 export function worth({ type, size, hatches, n }) {
   return WORTH.type[type] + WORTH.hatches[hatches] + WORTH.size * (size - 4)
@@ -168,8 +168,8 @@ export function design(rnd, bags, serial, given = {}) {
   const doors = cutHatches(rnd, cells, take(rnd, bags, 'hatches'));
   const cost = given.cost ?? take(rnd, bags, 'cost');
   let n = take(rnd, bags, 'n');
-  // The printed points make up the difference between what it costs and what it is worth without them.
-  const points = () => Math.round(WORTH.buy + WORTH.coin * cost - worth({ type, size, hatches: doors.length, n }));
+  // The printed points make up the difference between what it is worth without them and what every module should be worth.
+  const points = () => Math.round(WORTH.base - worth({ type, size, hatches: doors.length, n }));
   while (points() < 0) n--;
   const value = given.value ?? points();
   const other = (n > 0 ? friends : foes)(type)[Math.floor(rnd() * 2)];
