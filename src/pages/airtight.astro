@@ -130,7 +130,7 @@ import { DEFS } from '../airtight/art.js';
   </section>
 
   <h2>how to play</h2>
-  <p>Build a station around a hub, as far into space as you like. Most points after 9 rounds wins (8 rounds with four players). The first round goes clockwise from a player drawn at random; after that, whoever has the fewest points builds first, then whoever has the fewest coins. No module has a printed price: each round, everyone secretly pins a price tag on every module, and you pay the others what they pinned on the one you take. A module that nobody buys gets a coin from the bank every round, for whoever buys it later. You start with 12 coins, and can scavenge for 5 more instead of building. Coins only buy things and score nothing, and the score you see is the score.</p>
+  <p>Build a station around a hub, as far into space as you like. Most points after 9 rounds wins (8 rounds with four players). The first round goes clockwise from a player drawn at random; after that, whoever has the fewest points builds first, then whoever has the fewest coins. No module has a printed price: each round, everyone secretly pins a price tag on every module, and you pay the others what they pinned on the one you take. A module that nobody buys stays for sale and gets a coin from the bank every round, for whoever buys it later. You start with 8 coins, and can scavenge for 5 more instead of building. Coins only buy things and score nothing, and the score you see is the score.</p>
   <Fragment set:html={DEFS} />
   <div id="guide" set:html={GUIDE} />
 
@@ -326,7 +326,6 @@ import { DEFS } from '../airtight/art.js';
   .rise.gold { background: var(--coin); color: var(--on-coin); border-color: transparent; }
   .rise.off { background: var(--success); color: var(--bg); border-color: transparent; }
   .rise.score { font-size: var(--text-xl); padding: 0 var(--space-3); background: var(--fg); color: var(--bg); }
-  .scrap { position: absolute; inset: 0; display: grid; place-items: center; font: 600 var(--text-lg) var(--mono); color: var(--danger); transform: rotate(-14deg); }
   .bit { position: absolute; pointer-events: none; font: 600 var(--text-lg) var(--mono); line-height: 1; -webkit-text-stroke: 3px var(--fg); paint-order: stroke; color: var(--lamp); }
   .bit.quarters { color: var(--module-quarters); }
   .bit.garden { color: var(--module-garden); }

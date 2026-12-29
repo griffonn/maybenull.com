@@ -931,10 +931,6 @@ function renderMarket() {
   const left = new Map([...cards.values()].map((c) => [c.li, c.li.offsetLeft]));
   for (const [id, c] of cards) {
     if (game.market.some((m) => m.id === id)) continue;
-    if (round && within(c.li, list)) { // nobody wanted it, even for one coin
-      const copy = fall(c.button, rectOf(c.button), { ms: 700 });
-      copy?.insertAdjacentHTML('beforeend', '<span class="scrap">scrap</span>');
-    }
     left.delete(c.li);
     c.li.remove();
     cards.delete(id);
@@ -1010,7 +1006,7 @@ function renderMarket() {
       } else if (ui.from) { flyIn(el, ui.from, { ms: 380 }); ui.from = null; }
     }
     c.was.hidden = !m.dust;
-    if (m.dust) c.was.textContent = `bank +${m.dust}${m.dust < E.STALE ? '' : ', last round'}`;
+    if (m.dust) c.was.textContent = `bank +${m.dust}`;
     c.coin.hidden = !buying;
     if (!buying) c.price = null;
     else {

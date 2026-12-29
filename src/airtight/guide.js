@@ -85,8 +85,8 @@ ${example("Don't block a hatch", scene(blocked, 'A garden with one hatch facing 
     `${equation(blocked, 1)}<p>A hatch against a wall costs a point. A hatch open to space costs nothing, and space has no edge.</p>`)}
 ${example('Close every hatch', `${scene(leaky, 'An engine with one open hatch')}<span class="arrow" aria-label="then">→</span>${scene(sealed, 'The same engine with a tube on its last hatch: the hull lights up')}`,
     `<p>The tube closes the last hatch, so the engine is <b>airtight</b>. It lights up and pays its bonus once: ${2 * piece(TUBA).hatches.length} coins.</p>`)}
-${example('Leftovers', `<div class="fading">${[1, 2].map((n) => coin(`+${n}`)).join('<span class="arrow">→</span>')}<span class="arrow">→</span><s>scrap</s></div>`,
-    `<p>What nobody buys gets a coin from the bank every round, for whoever buys it. After ${E.STALE} more rounds it goes to scrap. Too poor? Scavenge for ${coin(E.REST)} instead of building.</p>`)}
+${example('Leftovers', `<div class="fading">${[1, 2, 3].map((n) => coin(`+${n}`)).join('<span class="arrow">→</span>')}<span class="arrow">→</span>…</div>`,
+    `<p>What nobody buys stays, and gets a coin from the bank every round, for whoever buys it. Wait long enough and it pays you to take it. Too poor? Scavenge for ${coin(E.REST)} instead of building.</p>`)}
 </div>
 <h3>What each type pays when it becomes airtight</h3>
 <ul class="bonuses">${TYPE_IDS.map((t) => `<li>${planArt(SAMPLES[t]).replace('class="module', 'class="airtight module')}<span><b>${TYPES[t].name}</b><br>${TYPES[t].seal}</span></li>`).join('')}</ul>

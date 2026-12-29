@@ -10,13 +10,12 @@ import { HUB, TUBES, TUBE_COST, design, emptyBags, isCorner, newDeck, piece } fr
  * pinned on it, paid to them; your own tag costs you nothing. A module that nobody buys gets a coin from the bank every round,
  * for whoever buys it later. Coins also come from scavenging and airtight engines, and score nothing at the end.
  */
-export const START_COINS = 12;
+export const START_COINS = 8;
 export const REST = 5; // coins found by scavenging instead of building
-export const STALE = 2; // rounds an unsold module stays for before it goes to scrap
 /** The tags each player pins this round. The first of a player's slots takes the first of these. */
 export const tagValues = (state) => state.market.map((_, i) => state.market.length - i);
 /** Goes up when the rules change so that a saved game can't be carried on. */
-export const RULES = 2;
+export const RULES = 3;
 export const DEMAND = 4; // for the most modules of a type in demand
 /** Goes up when the modules of Airtight Classic are redrawn: a saved game holds only their names. */
 export const SET_VERSION = 3;
@@ -327,8 +326,8 @@ function startRound(s) {
   const n = s.players.length;
   s.taken = 0;
   s.did = newDid();
-  // What nobody bought stays for a while, then goes to scrap. dust: how many rounds it has waited, and the coins the bank has put on it.
-  s.market = s.market.filter((m) => m.dust < STALE).map((m) => ({ id: m.id, dust: m.dust + 1, tags: Array(n).fill(0) }));
+  // What nobody bought stays until someone does. dust: how many rounds it has waited, and the coins the bank has put on it.
+  s.market = s.market.map((m) => ({ id: m.id, dust: m.dust + 1, tags: Array(n).fill(0) }));
   while (s.market.length < n + 3) s.market.push({ id: s.deck ? s.deck.pop() : design(() => rnd(s), s.bags, ++s.made), dust: 0, tags: Array(n).fill(0) });
   for (const p of s.players) p.tags = null;
   s.order = catchUp(s);
