@@ -5,12 +5,12 @@
 //               network can't load.
 // Both only get view(state, seat): what a person in that seat could see.
 
-import { REST, TAGS, placements, preview, price, readStation, sealPoints, stationPoints, tubeCost } from './engine.js';
+import { REST, orderOf, placements, preview, price, readStation, sealPoints, stationPoints, tagValues, tubeCost } from './engine.js';
 import { FEATURES, features, shown } from './features.js';
 import { TUBES, piece } from './modules.js';
 
 const PAID = 0.15; // how much a coin in a rival's pocket hurts, in points
-const COIN = 0.45; // what a coin is worth, in points
+const COIN = 0.45; // what a coin is worth in points, for the rules of thumb
 const SEAL = { quarters: 2.5, garden: 3, tank: 1.5, engine: 2.2, reactor: 3, tube: 0, hub: 0 };
 
 // ---------- rules of thumb ----------
@@ -50,7 +50,7 @@ export function moves(state, seat) {
   if (state.did.acts) {
     out.push({ type: 'rest' });
     state.market.forEach((m, slot) => {
-      if (price(state, slot).total > p.coins) return;
+      if (price(state, slot, seat).total > p.coins) return;
       for (const { x, y, r, f } of placements(p.rooms, m.id)) out.push({ type: 'build', slot, x, y, r, f });
     });
   }
@@ -63,46 +63,66 @@ export function moves(state, seat) {
 
 // ---------- price tags ----------
 
+/** Every order of the numbers 0 … n-1. */
+const orders = [];
+const ordersOf = (n) => (orders[n] ??= n === 1 ? [[0]] : ordersOf(n - 1).flatMap((o) => Array.from({ length: n }, (_, at) => [...o.slice(0, at), n - 1, ...o.slice(at)])));
+
 /**
- * Where to pin the tags. want[i][slot] is how much better player i does with that module at
- * the bank's price than by scavenging, in points (-99: can't). Every way to pin the two tags is played
- * out a few times, with everyone buying what suits them best after the tags.
+ * Where to pin the tags, one on every module and each value once. want[i][slot] is how much better player i does with that
+ * module for free than by scavenging (its bank coins counted), in points (-99: can't). rate[i] is what a coin is worth to player i, in points. Every way to
+ * pin is played out a few times: everyone buys what suits them best, pays the others' tags and is paid for their own.
  */
-function pinTags(state, seat, want, random) {
+function pinTags(state, seat, want, rate, random) {
   const n = state.players.length;
-  const slots = state.market.map((_, i) => i);
-  const order = Array.from({ length: n }, (_, k) => (state.first + k) % n);
-  // Nobody knows quite what the others think, nor where their tags are.
+  const count = state.market.length;
+  const values = tagValues(state);
+  const order = orderOf(state);
+  // The others are taken to put their high tags on what is wanted most, more or less.
   const guesses = Array.from({ length: 6 }, () => ({
     want: want.map((w, i) => w.map((v) => (i === seat ? v : v + (random() + random() - 1) * 3))),
-    tags: slots.map(() => (random() < (n - 1) / slots.length ? TAGS[0] : 0) + (random() < (n - 1) / slots.length ? TAGS[1] : 0)),
+    tags: state.players.map(() => {
+      const keen = state.market.map((_, s) => Math.max(0, ...want.map((w) => w[s])) + random() * 4);
+      const tags = [];
+      keen.map((v, s) => [v, s]).sort((a, b) => b[0] - a[0]).forEach(([, s], t) => { tags[s] = values[t]; });
+      return tags;
+    }),
   }));
   let best = null;
-  for (const a of slots) for (const b of slots) {
-    if (a === b) continue;
+  const mine = Array(count);
+  const coins = Array(n);
+  for (const slots of ordersOf(count)) {
+    slots.forEach((s, t) => { mine[s] = values[t]; });
     let total = 0;
     for (const g of guesses) {
-      const gone = new Set();
+      state.players.forEach((p, i) => { coins[i] = p.coins; });
+      let gone = 0;
       for (const i of order) {
         let pick = -1;
         let most = 0;
-        for (const s of slots) {
-          if (gone.has(s)) continue;
-          const tag = (s === a ? TAGS[0] : s === b ? TAGS[1] : 0) + g.tags[s];
-          if (price(state, s).base + tag > state.players[i].coins) continue;
-          const v = g.want[i][s] - COIN * tag;
-          if (v > most) { most = v; pick = s; }
+        let cost = 0;
+        for (let s = 0; s < count; s++) {
+          if (gone & (1 << s)) continue;
+          let price = i === seat ? 0 : mine[s];
+          for (let k = 0; k < n; k++) if (k !== i && k !== seat) price += g.tags[k][s];
+          const { dust } = state.market[s]; // the bank's coins on it, which want already counts
+          if (price > coins[i] + dust) continue;
+          const v = g.want[i][s] - rate[i] * price;
+          if (v > most) { most = v; pick = s; cost = price - dust; }
         }
         if (i === seat) total += most;
-        else {
-          total -= (0.3 * most) / (n - 1);
-          if (pick === a) total += TAGS[0] * COIN;
-          if (pick === b) total += TAGS[1] * COIN;
+        else total -= (0.3 * most) / (n - 1);
+        if (pick < 0) continue;
+        gone |= 1 << pick;
+        coins[i] -= cost;
+        for (let k = 0; k < n; k++) {
+          if (k === i) continue;
+          const t = k === seat ? mine[pick] : g.tags[k][pick];
+          coins[k] += t;
+          if (k === seat) total += t * rate[seat];
         }
-        gone.add(pick);
       }
     }
-    if (!best || total > best.total) best = { total, slots: [a, b] };
+    if (!best || total > best.total) best = { total, slots };
   }
   return { type: 'tag', slots: best.slots };
 }
@@ -130,12 +150,14 @@ export async function thinkMove(state, seat, judge, { random = Math.random, expl
     state.players.forEach((_, i) => {
       for (const m of moves(state, i).filter(noticed)) if (i !== seat || !allow || allow(state, i, m)) jobs.push({ state, seat: i, m, to: preview(state, i, m) });
     });
-    const { score } = await scores(judge, jobs);
+    // The network also says what coins are worth to each player: nothing else does.
+    const richer = state.players.map((_, i) => { const to = preview(state, i, { type: 'rest' }); return { state, seat: i, m: null, to: { ...to, coins: to.coins + 4 } }; });
+    const { score } = await scores(judge, [...jobs, ...richer]);
     const rest = [];
     const want = state.players.map(() => state.market.map(() => -99));
     jobs.forEach((j, k) => { if (j.m.type === 'rest') rest[j.seat] = score[k]; });
     jobs.forEach((j, k) => { if (j.m.type === 'build') want[j.seat][j.m.slot] = Math.max(want[j.seat][j.m.slot], score[k] - rest[j.seat]); });
-    return pinTags(state, seat, want, random);
+    return pinTags(state, seat, want, richer.map((_, i) => Math.min(1, Math.max(0.02, (score[jobs.length + i] - rest[i]) / 4))), random);
   }
   const list = moves(state, seat).filter(noticed).filter((m) => !allow || allow(state, seat, m));
   const outcomes = list.map((m) => preview(state, seat, m));
@@ -154,14 +176,14 @@ export async function thinkMove(state, seat, judge, { random = Math.random, expl
 export function botMove(state, seat, random = Math.random) {
   const p = state.players[seat];
   if (state.phase === 'tag') {
-    const want = state.players.map((_, i) => state.market.map((m, slot) => (bestSpot(state, i, m.id)?.gain ?? -99) - (price(state, slot).base + REST) * COIN));
-    return pinTags(state, seat, want, random);
+    const want = state.players.map((_, i) => state.market.map((m) => (bestSpot(state, i, m.id)?.gain ?? -99) + (m.dust - REST) * COIN));
+    return pinTags(state, seat, want, state.players.map(() => COIN), random);
   }
   const coin = state.rounds > state.round ? COIN : 0.2;
   if (state.did.acts) {
     let best = { gain: REST * coin, action: { type: 'rest' } };
     state.market.forEach((m, slot) => {
-      const cost = price(state, slot).total;
+      const cost = price(state, slot, seat).total;
       if (cost > p.coins) return;
       const spot = bestSpot(state, seat, m.id);
       if (!spot) return;

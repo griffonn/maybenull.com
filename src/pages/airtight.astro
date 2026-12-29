@@ -131,12 +131,15 @@ import '../styles/airtight.css';
   </section>
 
   <h2>how to play</h2>
-  <p>Build a station around a hub, as far into space as you like. Most points after 9 rounds wins (8 rounds with four players, so everyone goes first equally often). You start with 8 coins, and nothing is hidden: the score you see is the score. In Airtight Classic, some start with 9, because without that coin they won a little less often: the second builder of the first round if there are two of you, the second and the third if there are four.</p>
+  <p>Build a station around a hub, as far into space as you like. Most points after 9 rounds wins (8 rounds with four players). The first round goes clockwise from a player drawn at random; after that, whoever has the fewest points builds first, then whoever has the fewest coins. No module has a printed price: each round, everyone secretly pins a price tag on every module, and you pay the others what they pinned on the one you take. A module that nobody buys stays for sale and gets a coin from the bank every round, for whoever buys it later. You start with 8 coins, and can scavenge for 5 more instead of building. Coins only buy things and score nothing, and the score you see is the score.</p>
   <Fragment set:html={DEFS} />
   <div id="guide" set:html={GUIDE} />
-
-  <h2>notes</h2>
+  <h2>playing online</h2>
   <ul class="notes">
+    <li>
+      To play with friends, choose "Invite by link" and send them the link. They open it, and you start the game once everyone
+      is at the table.
+    </li>
     <li>
       There is no game server. The host's browser runs the game, so keep that page open and awake. If it reloads, "Carry on
       building" brings everyone back.
@@ -145,41 +148,10 @@ import '../styles/airtight.css';
       Only online games use the network. Browsers can't find each other alone, so they meet through public Nostr
       relays, which see encrypted notes and your IP address. The key is in the invite link. Then the browsers connect directly
       if they can, with help from Google's and Cloudflare's STUN servers, and the players' browsers see each other's IP
-      addresses.
+      addresses. Where they can't connect directly, the relays keep carrying the game.
     </li>
     <li>The host's browser knows where everyone pins their tags. Play with people who won't open the developer tools.</li>
-    <li>
-      The computer is a small neural network that learned by playing thousands of games against itself. It guesses the
-      final score of every station its turn could lead to and picks the best. The easier opponents are the same network, but
-      they overlook most of their options each turn: Mr. Pemble notices about one in 20. It runs in this tab with{' '}
-      <a href="https://ai.google.dev/edge/litert/web">LiteRT.js</a>, a download of about 3 MB the first time a computer joins a
-      game. It sees only what a person in its seat would see, and has never been to space.
-    </li>
-    <li>
-      In Airtight, every module is designed at random when it comes up for sale. Its price and points are set so that no type,
-      size or number of hatches is a better buy than another. Airtight Classic has a fixed set of 75, fifteen of each type,
-      and you see about half of them in a game. There, each type has its own build: tanks are small dead ends, quarters have four hatches, and each type has one big Flagship that pays extra when airtight. A round room there touches others only in the middles of its sides, and nothing fits in the corners around it. I balanced both by letting a network play itself, one network for each.
-    </li>
-    <li>
-      The rating works like the ones on chess sites (it is Glicko, a relative of Elo): it moves a lot at first and calms down after about ten games. The computers' ratings come from thousands of games between them, on a scale where my
-      hand-written bot is 1000. Only games between you and computers count, and leaving one after the first round for a new game is a
-      loss. With more than one rival, you play a small match against each. Your rating stays in this browser, so it is as honest as you are.
-    </li>
-    <li>
-      The points on top of each card are exactly what the score would go up by now, coins aside. They don't know the future: a module
-      that leaves room for its friends can be worth more later than the one with the star. You can hide the star, or the points too, before you start. It
-      only changes what you see on this device.
-    </li>
-    <li>The crew walking around changes nothing. They just live there.</li>
   </ul>
-
-  <h2>credits</h2>
-  <p class="note">
-    Airtight is an original game for people who like tile-laying board games such as Castles of Mad King Ludwig. It isn't
-    a version of that game and uses none of its rules text, tiles or art. The furniture, the
-    plants and the crew are 3D models written in code and rendered with <a href="https://www.blender.org">Blender</a>; the page furnishes every room itself. A few surfaces
-    on them, such as moss and rust, come from Nano Banana, Google's image model. The sounds are made in code by the page. Signatures for the relays use <a href="https://github.com/paulmillr/noble-curves">noble-curves</a> (MIT).
-  </p>
 </Base>
 
 <script>

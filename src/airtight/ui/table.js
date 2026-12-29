@@ -16,7 +16,7 @@ import { cancelPlacing, nextSpot, place, startPlacing, turnGhost } from './placi
 import { drawRating } from './rating-view.js';
 import { canRate, rating } from './record.js';
 import { move, putAway, replaceWithComputer, say, sendRound } from './session.js';
-import { cur, here, NO_TAGS, table, ui } from './state.js';
+import { cur, here, NO_TAGS, table, trim, ui } from './state.js';
 import { absent, canTube, mustI } from './widgets.js';
 
 /** A new view of the game: draw it, and act out what happened. */
@@ -103,7 +103,7 @@ export function render() {
 }
 const DO = {
   uncover() { ui.curtain = null; ui.shown = cur.viewer; cur.game.events = []; show(cur.game); },
-  untag() { const k = ui.tags.findLastIndex((x) => x !== null); ui.tags = ui.tags.map((x, i) => (i === k ? null : x)); render(); },
+  untag() { const k = ui.tags.findLastIndex((x) => x !== null); ui.tags = trim(ui.tags.map((x, i) => (i === k ? null : x))); render(); },
   tag() { const slots = ui.tags; if (!move({ type: 'tag', slots })) ui.tags = slots; },
   rest() { play('coin'); move({ type: 'rest' }); },
   end() { ui.room = null; ui.info = null; move({ type: 'end' }); },

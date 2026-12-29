@@ -87,13 +87,22 @@ const clickIf = async (page, selector) => {
 };
 const shown = (page, selector) => page.locator(selector).first().isVisible();
 
+/** A tag on every module still without one, starting somewhere else each turn. */
+async function pinAll(page, turn) {
+  const cards = page.locator('#market .plan');
+  const n = await cards.count();
+  for (let i = 0; i < n; i++) {
+    const card = cards.nth((turn + i) % n);
+    if ((await card.getAttribute('aria-pressed')) !== 'true') await card.click();
+  }
+}
+
 /** Takes one decision, if there is one to take. `tour`: also try everything else there is to press. */
 async function decide(page, turn, tour) {
   if (await clickIf(page, '[data-do="uncover"]')) return true;
   if (await shown(page, '[data-do="tag"]')) {
-    await page.locator('#market .plan').nth(turn % 3).click();
-    await page.locator('#market .plan').nth((turn % 3) + 1).click();
-    if (tour) { await page.locator('[data-do="untag"]').click(); await note(page, `${tour} untag`); await page.locator('#market .plan').nth((turn % 3) + 1).click(); }
+    await pinAll(page, turn);
+    if (tour) { await page.locator('[data-do="untag"]').click(); await note(page, `${tour} untag`); await pinAll(page, turn); }
     await page.locator('[data-do="tag"]').click();
     return true;
   }

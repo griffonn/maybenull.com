@@ -71,7 +71,7 @@ if (cmd === 'run') {
       const totals = s.final.map((f) => f.total).sort((a, b) => b - a);
       row.comeback = s.winners.includes(leader) ? 1 - 1 / s.winners.length : 1;
       row.margin = totals[0] - totals[1];
-      row.order = s.winners.map((i) => ({ n, at: (i - (s.first - (s.rounds - 1)) % n + n * 2) % n, share: 1 / s.winners.length }));
+      row.order = s.winners.map((i) => ({ n, at: (i - s.opener + n) % n, share: 1 / s.winners.length }));
       row.flagships = s.players.reduce((a, p) => a + p.rooms.filter((r) => M.piece(r.id).flagship).length, 0) / n;
       row.offered = [...row.offered];
       // Two more games for two: against a player that overlooks most moves, and against one that may not buy a Flagship.

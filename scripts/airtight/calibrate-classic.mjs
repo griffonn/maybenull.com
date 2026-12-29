@@ -1,6 +1,8 @@
-// Is every module of Airtight Classic worth its price? Lets the network play itself, offers it random modules of the set for
+// Is every module of Airtight Classic worth the same? Lets the network play itself, offers it random modules of the set for
 // free along the way, and asks it how much better each would make the station in its best spot. Also counts
 // how often the ones for sale get bought, and how the players who bought them did.
+// There are no printed prices, so the points are fair when no module is worth much more than another. The network is also
+// asked about 3 coins more, to report what a coin is worth.
 //   node scripts/airtight/calibrate-classic.mjs <mind.json> [games] [out.json]
 import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
@@ -11,7 +13,6 @@ import { thinkMove } from '../../src/airtight/bot.js';
 import { FEATURES, features, shown } from '../../src/airtight/features.js';
 import { load } from './judge.mjs';
 
-const COIN = 0.7; // what a coin is worth in points, about
 const [mind, games = 160, out] = process.argv.slice(2);
 const rng = (s) => () => {
   s = (s + 0x6d2b79f5) | 0;
@@ -42,8 +43,7 @@ if (process.env.SHARD) {
         const still = { ...E.preview(v, seat, { type: 'rest' }), coins: v.players[seat].coins };
         const [none, rich] = rate(v, seat, [still, { ...still, coins: still.coins + 3 }]);
         const { id } = M.CLASSIC[Math.floor(random() * M.CLASSIC.length)];
-        const p = M.piece(id);
-        const w = { ...v, market: [{ id, dust: p.cost, tags: v.players.map(() => 0) }] };
+        const w = { ...v, market: [{ id, dust: 0, tags: v.players.map(() => 0) }] }; // for free
         const spots = E.placements(v.players[seat].rooms, id);
         const gain = spots.length ? Math.max(...rate(w, seat, spots.map((q) => E.preview(w, seat, { type: 'build', slot: 0, ...q })))) - none : 0;
         rows.push({ id, round: s.round, gain, coin: (rich - none) / 3 });
@@ -70,9 +70,10 @@ if (process.env.SHARD) {
   const sd = (a) => Math.sqrt(mean(a.map((x) => (x - mean(a)) ** 2)));
 
   const asked = rows.filter((r) => 'gain' in r);
-  const net = (r) => r.gain - COIN * M.piece(r.id).cost;
+  const coin = mean(asked.map((r) => r.coin)); // what a coin is worth in points
+  const net = (r) => r.gain;
   const all = mean(asked.map(net));
-  console.log(`${asked.length} offers. A coin is worth ${mean(asked.map((r) => r.coin)).toFixed(2)} points (round 1: ${mean(asked.filter((r) => r.round === 1).map((r) => r.coin)).toFixed(2)}). An average module is worth ${all.toFixed(2)} more than its price, ±${sd(asked.map(net)).toFixed(2)} from fit and luck.`);
+  console.log(`${asked.length} offers. A coin is worth ${coin.toFixed(2)} points (round 1: ${mean(asked.filter((r) => r.round === 1).map((r) => r.coin)).toFixed(2)}). An average module is worth ${all.toFixed(2)} points, ±${sd(asked.map(net)).toFixed(2)} from fit and luck.`);
   const of = (id) => {
     const a = asked.filter((r) => r.id === id).map(net);
     const b = rows.filter((r) => r.id === id && r.bought);
@@ -81,7 +82,7 @@ if (process.env.SHARD) {
   const table = M.CLASSIC.map(({ id }) => of(id)).sort((a, b) => b.off - a.off);
   console.log('module, points above average (0 is fair), how often it was bought when for sale, how its buyers finished against the table:');
   for (const t of table) console.log(`  ${t.id.padEnd(28)} ${t.off.toFixed(2).padStart(5)} (±${t.pm.toFixed(2)})  ${(t.sold * 100).toFixed(0).padStart(3)}%  ${t.over.toFixed(1).padStart(5)}`);
-  const groups = { type: (p) => p.type, shape: (p) => p.shape, hatches: (p) => p.hatches.length, price: (p) => p.cost, effect: (p) => (p.effect ? `${p.effect.reach} ${p.effect.n}` : 'plain') };
+  const groups = { type: (p) => p.type, shape: (p) => p.shape, hatches: (p) => p.hatches.length, effect: (p) => (p.effect ? `${p.effect.reach} ${p.effect.n}` : 'plain') };
   for (const [name, f] of Object.entries(groups)) {
     const keys = [...new Set(M.CLASSIC.map(f))].sort();
     console.log(`  ${name}: ${keys.map((k) => { const a = asked.filter((r) => f(M.piece(r.id)) === k).map(net); return `${k} ${(mean(a) - all).toFixed(2)} (±${((1.96 * sd(a)) / Math.sqrt(a.length)).toFixed(2)})`; }).join(', ')}`);

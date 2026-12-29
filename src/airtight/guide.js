@@ -59,8 +59,6 @@ const DOME = at('garden.salad-dome', 7, 5);
 const flagship = [HUB, at('tank.great-reservoir', 7, 6)];
 const dome = [HUB, DOME, at('tank.mop-cupboard', 10, 5, 3), at('quarters.sock-exchange', 8, 8, 1), at('quarters.whisper-booth', 9, 4)];
 
-const tagged = piece(GARDEN).cost;
-const [big, small] = E.TAGS;
 const met = [HUB, at(GARDEN, 7, 6)];
 const missed = [HUB, at(GARDEN, 7, 5)];
 const touching = [HUB, at(GARDEN, 7, 6), at(BUNKS, 9, 6), at(LIBRARY, 7, 7)];
@@ -73,12 +71,12 @@ export const GUIDE = `
   <li><b>Tag</b><span>everyone, in secret</span></li>
   <li><b>Build or scavenge</b><span>one by one</span></li>
   <li><b>Add a tube</b><span>if you like, ${TUBE_COST} coins</span></li>
-  <li><b>+${E.STIPEND} coins</b><span>and the next round</span></li>
+  <li><b>Next round</b><span>coins score nothing</span></li>
 </ol>
 <div class="examples">
-${example('Pin your tags', `<div class="tagged">${planArt(GARDEN)}${pin(big, 2, 'A')}${pin(small, 1, 'Y')}</div>`,
-    `${sum(coin(tagged, 'bank'), '+', `${pin(big, 2, 'A')}<span class="hint">Ann</span>`, '+', `${pin(small, 1, 'Y')}<span class="hint">you</span>`, '=', `<b>${tagged + big + small} coins</b>`)}
-    <p>Ben buys it: Ann gets ${big}, you get ${small}. If you buy it, your own ${small} go to the bank. The price is the same for everybody.</p>`)}
+${example('Pin a price on everything', `<div class="tagged">${planArt(GARDEN)}${pin(5, 2, 'A')}${pin(4, 3, 'B')}${pin(1, 1, 'Y')}</div>`,
+    `${sum(`${pin(5, 2, 'A')}<span class="hint">Ann</span>`, '+', `${pin(4, 3, 'B')}<span class="hint">Ben</span>`, '=', '<b>9 coins</b>', '<span class="hint">for you</span>')}
+    <p>With five modules for sale, everyone pins 1, 2, 3, 4 and 5, one on each. You pay what the others pinned, to them. Your own tag costs you nothing: here Ben would pay 6, to Ann and you.</p>`)}
 ${example('Make hatches meet', `<div>${scene(met, 'A garden whose hatch meets a hatch of the hub')}${yes}</div><div>${scene(missed, 'A garden beside the hub, with its hatch against a wall', true)}${no}</div>`,
     '<p>Turn it, flip it, put it anywhere. One of its hatches has to meet a hatch of your station.</p>')}
 ${example('Mind the neighbors', scene(touching, 'A garden that touches two quarters'),
@@ -87,8 +85,8 @@ ${example("Don't block a hatch", scene(blocked, 'A garden with one hatch facing 
     `${equation(blocked, 1)}<p>A hatch against a wall costs a point. A hatch open to space costs nothing, and space has no edge.</p>`)}
 ${example('Close every hatch', `${scene(leaky, 'An engine with one open hatch')}<span class="arrow" aria-label="then">→</span>${scene(sealed, 'The same engine with a tube on its last hatch: the hull lights up')}`,
     `<p>The tube closes the last hatch, so the engine is <b>airtight</b>. It lights up and pays its bonus once: ${2 * piece(TUBA).hatches.length} coins.</p>`)}
-${example('Shop around', `<div class="fading">${[3, 2, 1].map((n) => coin(n)).join('<span class="arrow">→</span>')}<span class="arrow">→</span><s>scrap</s></div>`,
-    `<p>What nobody buys gets a coin cheaper every round. Too poor? Scavenge for ${coin(E.REST)} instead of building.</p>`)}
+${example('Leftovers', `<div class="fading">${[1, 2, 3].map((n) => coin(`+${n}`)).join('<span class="arrow">→</span>')}<span class="arrow">→</span>…</div>`,
+    `<p>What nobody buys stays, and gets a coin from the bank every round, for whoever buys it. Wait long enough and it pays you to take it. Too poor? Scavenge for ${coin(E.REST)} instead of building.</p>`)}
 </div>
 <h3>What each type pays when it becomes airtight</h3>
 <ul class="bonuses">${TYPE_IDS.map((t) => `<li>${planArt(SAMPLES[t]).replace('class="module', 'class="airtight module')}<span><b>${TYPES[t].name}</b><br>${TYPES[t].seal}</span></li>`).join('')}</ul>
@@ -98,11 +96,10 @@ ${example('Only in Airtight Classic', `${scene(dome, 'A round garden that touche
     `${equation(dome, 1)}<p>Every type counts once, so it wants a mixed crowd. A round room touches others only in the middles of its sides.</p>`)}
 ${example('Flagships, in Classic too', scene(flagship, 'A long tank, the Flagship of its type, joined to the hub'),
     `<p>Each type has one Flagship: big, with a door of two hatches and a third one. Close all three and it pays <b>${E.FLAGSHIP} points</b> on top of what its type pays.</p>`)}
-${example('What is it worth to you?', `<div class="worthy">${[[9, 1, '★ best'], [6, 0.67, ''], [11, 1, 'too dear']].map(([n, w, word], i) => `<span class="fit ${['best', '', 'dear'][i]}" style="--seat: var(--seat-1); --fit: ${w}"><span class="fit-bar"></span><b>+${n}</b><span class="fit-word">${word}</span></span>`).join('')}</div>`,
+${example('What is it worth to you?', `<div class="worthy">${[[9, 1, '★ best'], [6, 0.67, ''], [11, 1, 'too costly']].map(([n, w, word], i) => `<span class="fit ${['best', '', 'expensive'][i]}" style="--seat: var(--seat-1); --fit: ${w}"><span class="fit-bar"></span><b>+${n}</b><span class="fit-word">${word}</span></span>`).join('')}</div>`,
     '<p>On top of every card: the points it adds right now, on its best spot of the station you are looking at. The best one that its builder can pay for has a star. Tap a name to see what the others want, then pin your tag on it.</p>')}
 ${example('Then add it up', `<div class="endgame">
     <p>Contract, first <b>+${E.FIRST}</b></p><p>Contract, later <b>+${E.LATER}</b></p>
-    <p>Most in demand <span>${typeIcon('tank').repeat(3)}</span> <b>+${E.DEMAND}</b></p>
-    <p>${coin(1).repeat(E.COINS_PER_POINT)} <b>+1</b></p></div>`,
-    '<p>If several have the most, each of them scores. The hub and tubes pay no bonus and don\'t count as modules. Most points wins, then most coins. If that is a tie too, you share it.</p>')}
+    <p>Most in demand <span>${typeIcon('tank').repeat(3)}</span> <b>+${E.DEMAND}</b></p></div>`,
+    '<p>If several have the most, each of them scores. The hub and tubes pay no bonus and don\'t count as modules. Most points wins, and a tie is shared. Coins left over are worth nothing.</p>')}
 </div>`;

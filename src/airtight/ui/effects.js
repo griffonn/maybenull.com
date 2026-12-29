@@ -24,8 +24,7 @@ export function readShelf() {
   }
   return out;
 }
-/** Points without coins, as they are in a view. */
-const pointsOf = (g, seat) => { const s = E.score(g, seat); return s.total - s.coins; };
+const pointsOf = (g, seat) => E.score(g, seat).total;
 export function act1({ before, events, landing }, shelf) {
   // Every number at the top counts to its new value. What someone is paid counts when it arrives.
   const built = events.find((e) => e.type === 'build');

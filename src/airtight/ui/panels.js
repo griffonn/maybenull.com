@@ -55,7 +55,7 @@ export function renderInfo() {
   } else if (ui.peek?.stay && worth(ui.shown)[ui.peek.slot]) {
     const { slot } = ui.peek;
     const [best] = worth(ui.shown)[slot];
-    const { total } = E.price(cur.game, slot);
+    const { total } = E.price(cur.game, slot, ui.shown);
     const short = cur.game.phase === 'build' && total > cur.game.players[ui.shown].coins;
     html = best ? `${placeWords(ui.shown, { ...best, slot })}${short ? ` It costs ${total}, too much for ${isMe(ui.shown) ? 'you' : esc(cur.game.players[ui.shown].name)} now.` : ''}` : `The ${esc(piece(cur.game.market[slot].id).name)} doesn't fit anywhere on this station.`;
   } else if (ui.room !== null && cur.game.players[ui.shown].rooms[ui.room]) {
@@ -66,7 +66,7 @@ export function renderInfo() {
   } else if (ui.info?.kind === 'line') html = `<i>${esc(ui.info.text)}</i>`;
   else if (cur.game.phase === 'end') html = `${cur.game.winners.map((i) => esc(cur.game.players[i].name)).join(' and ')} ${cur.game.winners.length > 1 ? 'share the win' : 'wins'}. Tap a name to visit their station.`;
   else if (ui.curtain !== null) html = 'No peeking.';
-  else if (cur.game.phase === 'tag') html = mustI() ? 'Tap the module that gets your 4, then the one that gets your 2. Whoever buys it pays you that. Buy it yourself and it goes to the bank.' : 'Your tags are pinned. Waiting for the others.';
+  else if (cur.game.phase === 'tag') html = mustI() ? `Pin a price on every module: tap the one that gets your ${cur.game.market.length} first, then ${cur.game.market.length - 1}, down to 1. Whoever buys it pays you that. Your own tag costs you nothing.` : 'Your tags are pinned. Waiting for the others.';
   else if (mustI()) html = !cur.game.did.any ? 'Your turn: tap a module to buy it and build it, or go scavenging for coins.' : cur.game.did.acts ? '<b>The reactor gives you one more action.</b> Buy another module, or go scavenging.' : 'Add a tube if you like, or end your turn.';
   else html = `${esc(cur.game.players[cur.game.turn].name)} is building.`;
   fill(el, html);
@@ -89,10 +89,12 @@ export function renderBar() {
   else if (ui.busy) html = '<span class="ask">Sending…</span>';
   else if (!mustI()) html = `<span class="ask">${gone !== undefined ? `${esc(cur.game.players[gone].name)} is away. ${b('replace', 'Let the computer play for them')}` : cur.game.phase !== 'build' ? 'Waiting for the others…' : `${esc(cur.game.players[cur.game.turn].name)} is thinking…`}</span>`;
   else if (cur.game.phase === 'tag') {
-    const next = ui.tags.indexOf(null);
-    html = `<span class="ask tray">${next < 0 ? 'Both pinned' : 'Your tags'} ${E.TAGS.map((t, k) => (ui.tags[k] === null ? pinHtml(t, cur.viewer).replace('class="pin"', `class="pin ${k === next ? 'next' : ''}"`) : '<span class="pin-gone"></span>')).join('')}</span>${ui.tags.some((x) => x !== null) ? b('untag', 'Undo') : ''}${b('tag', 'Pin the tags', 'primary', next < 0 ? '' : 'disabled')}`;
+    const values = E.tagValues(cur.game);
+    const free = (k) => ui.tags[k] === undefined || ui.tags[k] === null;
+    const at = values.findIndex((_, k) => free(k));
+    html = `<span class="ask tray">${at < 0 ? 'All pinned' : 'Your tags'} ${values.map((t, k) => (free(k) ? pinHtml(t, cur.viewer).replace('class="pin"', `class="pin ${k === at ? 'next' : ''}"`) : '<span class="pin-gone"></span>')).join('')}</span>${ui.tags.some((x) => x !== null) ? b('untag', 'Undo') : ''}${b('tag', 'Pin the tags', 'primary', at < 0 ? '' : 'disabled')}`;
   }
-  else if (ui.placing) html = `${b('turn', 'Turn')}${b('flip', 'Flip')}${b('next', 'Next')}${b('cancel', 'Cancel')}${b('place', ui.placing.slot === undefined ? (p.free ? 'Build, free' : `Build: ${TUBE_COST}`) : `Build: ${E.price(cur.game, ui.placing.slot).total}`, 'primary', ui.placing.bad ? 'disabled' : '')}`;
+  else if (ui.placing) html = `${b('turn', 'Turn')}${b('flip', 'Flip')}${b('next', 'Next')}${b('cancel', 'Cancel')}${b('place', ui.placing.slot === undefined ? (p.free ? 'Build, free' : `Build: ${TUBE_COST}`) : (({ total }) => (total < 0 ? `Build: get ${-total}` : `Build: ${total}`))(E.price(cur.game, ui.placing.slot, cur.viewer)), 'primary', ui.placing.bad ? 'disabled' : '')}`;
   else {
     const tubes = canTube() ? `<span class="group"><span class="hint">${p.free ? `${plural(p.free, 'free tube')}:` : `tube, ${TUBE_COST} coins:`}</span>${TUBES.map((t) => b(`p-${t.id}`, t.name, 'small')).join('')}</span>` : '';
     html = tubes + (cur.game.did.acts ? b('rest', `Scavenge, +${E.REST} coins`) : '') + (cur.game.did.any ? b('end', 'End turn', cur.game.did.acts ? '' : 'primary') : '');
@@ -117,8 +119,8 @@ export function renderEnd() {
   if (cur.game.phase !== 'end') return;
   const read = (q) => E.readStation(q.rooms);
   if (prizesFor?.v !== cur.game.v) prizesFor = { v: cur.game.v, list: prizes(cur.game, read) };
-  const order = cur.game.players.map((_, i) => i).sort((a, b) => cur.game.final[b].total - cur.game.final[a].total || cur.game.players[b].coins - cur.game.players[a].coins);
-  const rows = [['total', 'total'], ['modules', 'station'], ['airtight', 'airtight'], ['contracts', 'contracts'], ['demand', 'demand'], ['coins', 'coins']];
+  const order = cur.game.players.map((_, i) => i).sort((a, b) => cur.game.final[b].total - cur.game.final[a].total );
+  const rows = [['total', 'total'], ['modules', 'station'], ['airtight', 'airtight'], ['contracts', 'contracts'], ['demand', 'demand']];
   fill($('standings'), `<thead><tr><th>points</th>${order.map((i) => `<th scope="col">${esc(cur.game.players[i].name)}</th>`).join('')}</tr></thead><tbody>${rows.map(([name, k]) => `<tr><th scope="row">${name}</th>${order.map((i) => `<td>${k === 'total' ? `<b>${cur.game.final[i][k]}</b>` : cur.game.final[i][k]}</td>`).join('')}</tr>`).join('')}</tbody>`);
   fill($('awards'), order.map((i) => `<li><b>${esc(prizesFor.list[i].title)}</b>: ${esc(cur.game.players[i].name)}, ${esc(prizesFor.list[i].why)}.</li>`).join(''));
   const p = cur.game.players[ui.shown];

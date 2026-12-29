@@ -7,19 +7,22 @@ import { DX, DY } from './grid.js';
 import { HUB, TUBES, TUBE_COST, design, emptyBags, isCorner, newDeck, piece } from './modules.js';
 import { next, shuffled } from './random.js';
 
-export const TAGS = [4, 2]; // what each player pins on the modules, every round
-export const STIPEND = 2;
-export const REST = 5;
+/**
+ * There are no printed prices. Everyone pins the tags 1, 2, 3 … one on every module for sale, and a module costs what the others
+ * pinned on it, paid to them; your own tag costs you nothing. A module that nobody buys gets a coin from the bank every round,
+ * for whoever buys it later. Coins also come from scavenging and airtight engines, and score nothing at the end.
+ */
 export const START_COINS = 8;
-/** Airtight Classic: extra coins at the start, by the order of building in round one. */
-export const EXTRA_COINS = { 2: [0, 1], 3: [0, 0, 0], 4: [0, 1, 1, 0] };
-export const COINS_PER_POINT = 3;
+export const REST = 5; // coins found by scavenging instead of building
+/** The tags each player pins this round. The first of a player's slots takes the first of these. */
+export const tagValues = (state) => state.market.map((_, i) => state.market.length - i);
+/** Goes up when the rules change so that a saved game can't be carried on. */
+export const RULES = 3;
 export const DEMAND = 4; // for the most modules of a type in demand
 /** Goes up when the modules of Airtight Classic are redrawn: a saved game holds only their names. */
 export const SET_VERSION = 3;
 /** What a Flagship of Airtight Classic pays on top, when it becomes airtight. */
 export const FLAGSHIP = 6;
-/** Everyone goes first equally often with 3 or 4 players. */
 export const ROUNDS = { 2: 9, 3: 9, 4: 8 };
 export const FIRST = 5; // contract points
 export const LATER = 2;
@@ -278,9 +281,9 @@ export function score(state, seat) {
   const p = state.players[seat];
   const out = {
     station: stationPoints(readStation(p.rooms)), airtight: p.sealing, contracts: p.contracts,
-    demand: demandPoints(state, seat), coins: Math.floor(p.coins / COINS_PER_POINT),
+    demand: demandPoints(state, seat),
   };
-  out.total = out.station + out.airtight + out.contracts + out.demand + out.coins;
+  out.total = out.station + out.airtight + out.contracts + out.demand;
   return out;
 }
 
@@ -289,7 +292,7 @@ export function score(state, seat) {
 /** seats: [{name, bot?}]. mode: 'random' (Airtight) or 'classic' (Airtight Classic). */
 export function newGame({ seats, seed, mode = 'random' }) {
   if (seats.length < 2 || seats.length > 4) throw new Error('Airtight is for 2 to 4 players.');
-  const s = { v: 1, mode, rng: seed | 0, rounds: ROUNDS[seats.length], round: 0, phase: 'tag', log: [], events: [] };
+  const s = { v: 1, rules: RULES, mode, rng: seed | 0, rounds: ROUNDS[seats.length], round: 0, phase: 'tag', log: [], events: [] };
   if (mode === 'classic') Object.assign(s, { set: SET_VERSION, deck: newDeck((list) => shuffled(() => next(s), list)) });
   else Object.assign(s, { bags: emptyBags(), made: 0 });
   s.contracts = shuffled(() => next(s), Object.keys(CONTRACTS)).slice(0, 3).map((id) => ({ id, by: [] }));
@@ -299,10 +302,8 @@ export function newGame({ seats, seed, mode = 'random' }) {
     rooms: [{ id: HUB.id, x: 5, y: 5, r: 0, f: 0, airtight: false }],
   }));
   s.market = [];
-  s.first = Math.floor(next(s) * seats.length);
+  s.first = s.opener = Math.floor(next(s) * seats.length);
   startRound(s);
-  // Measured (selfplay.mjs mirror): without these, some builders win a little too rarely. With three players it is even as it is.
-  if (mode === 'classic') EXTRA_COINS[seats.length].forEach((n, i) => { s.players[(s.first + i) % seats.length].coins += n; });
   return s;
 }
 
@@ -317,24 +318,41 @@ function startRound(s) {
   s.round++;
   s.phase = 'tag';
   const n = s.players.length;
-  if (s.round > 1) s.first = (s.first + 1) % n;
-  s.turn = s.first;
   s.taken = 0;
   s.did = newDid();
-  // What nobody bought gets a coin cheaper, and goes to scrap when it can't.
-  s.market = s.market.filter((m) => bankPrice(m) > 1).map((m) => ({ id: m.id, dust: m.dust + 1, tags: Array(n).fill(0) }));
+  // What nobody bought stays until someone does. dust: how many rounds it has waited, and the coins the bank has put on it.
+  s.market = s.market.map((m) => ({ id: m.id, dust: m.dust + 1, tags: Array(n).fill(0) }));
   while (s.market.length < n + 3) s.market.push({ id: s.deck ? s.deck.pop() : design(() => next(s), s.bags, ++s.made), dust: 0, tags: Array(n).fill(0) });
-  for (const p of s.players) { if (s.round > 1) p.coins += STIPEND; p.tags = null; }
+  for (const p of s.players) p.tags = null;
+  s.order = catchUp(s);
+  s.turn = s.first = s.order[0];
   say(s, null, `Round ${s.round} of ${s.rounds}.`, { type: 'round' });
 }
 
-const bankPrice = (m) => piece(m.id).cost - m.dust;
-/** What a module costs, the same for everyone: the bank's price and every tag on it. */
-export function price(state, slot) {
+/**
+ * Who builds when, this round. Round one goes clockwise from a seat drawn at random. After that
+ * it is catch-up order: the fewest points build first, then the fewest coins, and if that is a tie
+ * too, clockwise from a seat that moves on every round.
+ */
+function catchUp(s) {
+  const n = s.players.length;
+  const opener = (s.opener ??= s.first); // games saved before catch-up order have none
+  const clockwise = s.players.map((_, k) => (opener + s.round - 1 + k) % n);
+  if (s.round === 1) return clockwise;
+  const points = s.players.map((_, i) => score(s, i).total);
+  return clockwise.sort((a, b) => points[a] - points[b] || s.players[a].coins - s.players[b].coins);
+}
+/** The seats in the order they build this round. */
+export const orderOf = (state) => state.order ?? state.players.map((_, k) => (state.first + k) % state.players.length);
+
+/**
+ * What a module costs `seat`. due: every tag the others pinned on it. bonus: the bank's coins lying on it, which the buyer takes.
+ * total: due less bonus, so below zero if the module brings more than it costs.
+ */
+export function price(state, slot, seat) {
   const m = state.market[slot];
-  const base = bankPrice(m);
-  const tags = m.tags.reduce((a, t) => a + t, 0);
-  return { base, tags, total: base + tags };
+  const due = m.tags.reduce((a, t, i) => a + (i === seat ? 0 : t), 0);
+  return { due, bonus: m.dust, total: due - m.dust };
 }
 export const tubeCost = (state, seat) => (state.players[seat].free ? 0 : TUBE_COST);
 
@@ -356,12 +374,13 @@ export function apply(state, seat, action) {
     if (s.phase !== 'tag') throw new Error('This is not the time for price tags.');
     if (p.tags) throw new Error('You have already pinned your tags.');
     const { slots } = action;
-    if (!Array.isArray(slots) || slots.length !== TAGS.length || new Set(slots).size !== TAGS.length || !slots.every((i) => Number.isInteger(i) && s.market[i])) {
-      throw new Error('Pin your two tags on two different modules.');
+    const values = tagValues(s);
+    if (!Array.isArray(slots) || slots.length !== values.length || new Set(slots).size !== values.length || !slots.every((i) => Number.isInteger(i) && s.market[i])) {
+      throw new Error('Pin one tag on every module.');
     }
     p.tags = slots;
     if (s.players.every((q) => q.tags)) {
-      s.players.forEach((q, i) => q.tags.forEach((slot, t) => { s.market[slot].tags[i] = TAGS[t]; }));
+      s.players.forEach((q, i) => q.tags.forEach((slot, t) => { s.market[slot].tags[i] = values[t]; }));
       s.phase = 'build';
       say(s, null, 'The price tags are up.', { type: 'reveal' });
     }
@@ -375,7 +394,7 @@ export function apply(state, seat, action) {
       if (!s.did.acts) throw new Error('You have had your action.');
       const m = s.market[action.slot];
       if (!m) throw new Error('That module is gone.');
-      const cost = price(s, action.slot).total;
+      const cost = price(s, action.slot, seat).total;
       if (cost > p.coins) throw new Error(`That costs ${cost} coins and you have ${p.coins}.`);
       const place = clean(m.id, action);
       const bad = problem(p.rooms, place);
@@ -398,8 +417,10 @@ export function apply(state, seat, action) {
       const place = clean(action.id, action);
       const bad = problem(p.rooms, place);
       if (bad) throw new Error(bad);
-      if (cost) { p.coins -= cost; s.did.tube = true; } else p.free--;
-      say(s, seat, `added a tube (${piece(action.id).name.toLowerCase()}).`, { type: 'build', id: action.id, cost: 0, paid: [] });
+      // The coins for a tube go to the next player along, so that they stay in the game.
+      const paid = cost ? [{ to: (seat + 1) % s.players.length, n: cost }] : [];
+      if (cost) { p.coins -= cost; s.did.tube = true; for (const { to, n } of paid) s.players[to].coins += n; } else p.free--;
+      say(s, seat, `added a tube (${piece(action.id).name.toLowerCase()}).`, { type: 'build', id: action.id, cost: 0, paid });
       add(s, seat, place);
       break;
     }
@@ -414,7 +435,7 @@ export function apply(state, seat, action) {
       if (!s.did.any) throw new Error('Add a module or go scavenging first.');
       s.did = newDid();
       s.taken++;
-      s.turn = (s.turn + 1) % s.players.length;
+      s.turn = orderOf(s)[s.taken % s.players.length];
       if (s.taken === s.players.length) {
         if (s.round === s.rounds) finish(s);
         else startRound(s);
@@ -447,16 +468,16 @@ export function preview(state, seat, action) {
   if (action.type === 'end') { to.acts = 0; to.tube = true; }
   if (action.type === 'build') {
     const m = state.market[action.slot];
-    const { total, tags } = price(state, action.slot);
+    const { due, total } = price(state, action.slot, seat);
     to.coins -= total;
-    to.paid = tags - m.tags[seat];
+    to.paid = due;
     to.acts--;
     to.slot = action.slot;
     place = placed(m.id, action);
   }
   if (action.type === 'tube') {
     if (to.free) to.free--;
-    else { to.coins -= TUBE_COST; to.tube = true; }
+    else { to.coins -= TUBE_COST; to.tube = true; to.paid = TUBE_COST; }
     place = placed(action.id, action);
   }
   if (place) to.rooms = [...p.rooms, place];
@@ -545,10 +566,9 @@ function checkContracts(s, seat) {
 function finish(s) {
   s.phase = 'end';
   s.final = s.players.map((_, i) => score(s, i));
-  // The richest of the best wins. If that is a tie too, they share it.
-  const rank = (i) => s.final[i].total * 1000 + s.players[i].coins;
-  const best = Math.max(...s.players.map((_, i) => rank(i)));
-  s.winners = s.players.flatMap((_, i) => (rank(i) === best ? [i] : []));
+  // Most points wins, and a tie is shared.
+  const best = Math.max(...s.final.map((f) => f.total));
+  s.winners = s.players.flatMap((_, i) => (s.final[i].total === best ? [i] : []));
   if (s.winners.length > 1) say(s, null, `A tie between ${s.winners.map((i) => s.players[i].name).join(' and ')}, with ${s.final[s.winners[0]].total} points.`, { type: 'end' });
   else say(s, s.winners[0], `wins with ${s.final[s.winners[0]].total} points.`, { type: 'end' });
 }

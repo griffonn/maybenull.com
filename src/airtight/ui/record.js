@@ -26,8 +26,8 @@ export function settle(table) {
   table.rated = null;
   return { rating: rating.me.rating, change: rating.me.games.at(-1).change };
 }
-/** The game in progress. One of Airtight Classic from before its modules were last redrawn can't go on. */
-export const stored = () => { const t = store.get('airtight-table'); return t?.state?.mode === 'classic' && t.state.set !== E.SET_VERSION ? null : t; };
+/** The game in progress. One from before the rules or Classic's modules last changed can't go on. */
+export const stored = () => { const t = store.get('airtight-table'); return t?.state && (t.state.rules !== E.RULES || (t.state.mode === 'classic' && t.state.set !== E.SET_VERSION)) ? null : t; };
 /** A rated game that was left for a new one is lost, or nobody would ever lose. The first round is free. */
 export const left = () => { const old = stored(); return old?.rated && old.state?.round > 1 ? old : null; };
 export function giveUp() {

@@ -140,7 +140,6 @@ html:has(.table:not([hidden])), html:has(.table:not([hidden])) body { overflow-x
 .rise.gold { background: var(--coin); color: var(--on-coin); border-color: transparent; }
 .rise.off { background: var(--success); color: var(--bg); border-color: transparent; }
 .rise.score { font-size: var(--text-xl); padding: 0 var(--space-3); background: var(--fg); color: var(--bg); }
-.scrap { position: absolute; inset: 0; display: grid; place-items: center; font: 600 var(--text-lg) var(--mono); color: var(--danger); transform: rotate(-14deg); }
 .bit { position: absolute; pointer-events: none; font: 600 var(--text-lg) var(--mono); line-height: 1; -webkit-text-stroke: 3px var(--fg); paint-order: stroke; color: var(--lamp); }
 .bit.quarters { color: var(--module-quarters); }
 .bit.garden { color: var(--module-garden); }
@@ -159,7 +158,7 @@ html:has(.table:not([hidden])), html:has(.table:not([hidden])) body { overflow-x
 .plan.live { cursor: pointer; }
 @media (hover: hover) { .plan.live:hover { transform: translateY(-3px); } }
 .plan > :not(.fit) { transition: opacity 0.25s; }
-.plan.dear > :not(.fit, .plan-price) { opacity: 0.5; }
+.plan.expensive > :not(.fit, .plan-price) { opacity: 0.5; }
 .plan.best { border-color: var(--seat); box-shadow: inset 0 0 0 1px var(--seat); }
 .plan[aria-pressed='true'], .plan.peeked { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 /* What it adds to the station on show: a bar behind the number, full for the most. */
@@ -171,12 +170,10 @@ html:has(.table:not([hidden])), html:has(.table:not([hidden])) body { overflow-x
 .fit b { font: 600 var(--text-base) / 1 var(--mono); font-variant-numeric: tabular-nums; }
 .best .fit, .fit.best { background: var(--seat); color: var(--on-seat); font-weight: 600; }
 .best .fit-bar, .fit.best .fit-bar { opacity: 0; }
-.dear .fit-bar, .fit.dear .fit-bar { background: color-mix(in srgb, var(--muted) 22%, transparent); }
+.expensive .fit-bar, .fit.expensive .fit-bar { background: color-mix(in srgb, var(--muted) 22%, transparent); }
 .fit .minus { color: var(--danger); }
 .plan-price { display: flex; flex-wrap: wrap; align-items: center; gap: 3px var(--space-1); min-height: 1.65rem; align-content: flex-start; padding-top: var(--space-1); }
 .market.tall .plan-price { min-height: 3.2rem; }
-.plan-price .coin { transition: background-color 0.3s, color 0.3s; }
-.plan-price .coin.cut { background: var(--success); color: var(--bg); }
 .plan-price .was { color: var(--muted); font: 400 var(--text-sm) var(--mono); }
 .pins { display: contents; }
 .plan-name { font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
