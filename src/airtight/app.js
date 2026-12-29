@@ -984,7 +984,7 @@ function renderMarket() {
       c.points = n;
     }
     c.n.classList.toggle('minus', n < 0);
-    c.word.textContent = n === null ? 'no room' : expensive ? 'too expensive' : i === best ? '★ best' : '';
+    c.word.textContent = n === null ? 'no room' : expensive ? 'too costly' : i === best ? '★ best' : '';
 
     // The tags, then the price they add up to.
     const wanted = new Set(tags.map(({ k, t }) => `${k}:${t}`));

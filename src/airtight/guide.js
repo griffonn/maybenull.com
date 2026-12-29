@@ -98,7 +98,7 @@ ${example('Only in Airtight Classic', `${scene(dome, 'A round garden that touche
     `${equation(dome, 1)}<p>Every type counts once, so it wants a mixed crowd. A round room touches others only in the middles of its sides.</p>`)}
 ${example('Flagships, in Classic too', scene(flagship, 'A long tank, the Flagship of its type, joined to the hub'),
     `<p>Each type has one Flagship: big, with a door of two hatches and a third one. Close all three and it pays <b>${E.FLAGSHIP} points</b> on top of what its type pays.</p>`)}
-${example('What is it worth to you?', `<div class="worthy">${[[9, 1, '★ best'], [6, 0.67, ''], [11, 1, 'too expensive']].map(([n, w, word], i) => `<span class="fit ${['best', '', 'expensive'][i]}" style="--seat: var(--seat-1); --fit: ${w}"><span class="fit-bar"></span><b>+${n}</b><span class="fit-word">${word}</span></span>`).join('')}</div>`,
+${example('What is it worth to you?', `<div class="worthy">${[[9, 1, '★ best'], [6, 0.67, ''], [11, 1, 'too costly']].map(([n, w, word], i) => `<span class="fit ${['best', '', 'expensive'][i]}" style="--seat: var(--seat-1); --fit: ${w}"><span class="fit-bar"></span><b>+${n}</b><span class="fit-word">${word}</span></span>`).join('')}</div>`,
     '<p>On top of every card: the points it adds right now, on its best spot of the station you are looking at. The best one that its builder can pay for has a star. Tap a name to see what the others want, then pin your tag on it.</p>')}
 ${example('Then add it up', `<div class="endgame">
     <p>Contract, first <b>+${E.FIRST}</b></p><p>Contract, later <b>+${E.LATER}</b></p>
