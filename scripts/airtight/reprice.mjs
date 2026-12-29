@@ -1,5 +1,5 @@
 // Moves the points of every module of Airtight Classic against what calibrate-classic.mjs measured, and writes set.js.
-// Prices stay: every type has to keep the same ones.
+// The price column of set.js is no longer used by the game.
 //
 //   node scripts/airtight/reprice.mjs <calibration.json> [how much of the error to remove, 0.7] [points to add to all, 0]
 import { readFileSync, writeFileSync } from 'node:fs';

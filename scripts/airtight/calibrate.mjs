@@ -44,10 +44,10 @@ if (process.env.SHARD) {
         for (const fair of [false, true]) {
           const id = M.design(random, bags, 0, fair ? {} : { value: Math.floor(random() * 9) });
           const p = M.piece(id);
-          const w = { ...v, market: [{ id, dust: p.cost, tags: v.market[0].tags.map(() => 0) }] };
+          const w = { ...v, market: [{ id, dust: 0, tags: v.players.map(() => 0) }] }; // for free
           const spots = E.placements(v.players[seat].rooms, id);
           const gain = spots.length ? Math.max(...rate(w, seat, spots.map((q) => E.preview(w, seat, { type: 'build', slot: 0, ...q })))) - none : 0;
-          rows.push({ fair, round: s.round, type: p.type, hatches: p.hatches.length, size: p.cells.length, n: p.effect?.n ?? 0, value: p.value, cost: p.cost, gain, coin: (rich - none) / 3 });
+          rows.push({ fair, round: s.round, type: p.type, hatches: p.hatches.length, size: p.cells.length, n: p.effect?.n ?? 0, value: p.value, gain, coin: (rich - none) / 3 });
         }
       }
       s = E.apply(s, seat, await thinkMove(v, seat, judge, { random }));
@@ -78,10 +78,10 @@ if (process.env.SHARD) {
   console.log(`  what is left unexplained: ±${sd(learn.map((r, q) => r.gain - x[q].reduce((a, v, i) => a + v * b[i], 0))).toFixed(2)}`);
 
   const fair = rows.filter((r) => r.fair);
-  const net = (r) => r.gain - M.WORTH.coin * r.cost;
-  console.log(`As designed: worth ${mean(fair.map(net)).toFixed(2)} more than it costs, ±${sd(fair.map(net)).toFixed(2)} from fit and luck. By property (0 is fair):`);
+  const net = (r) => r.gain;
+  console.log(`As designed: worth ${mean(fair.map(net)).toFixed(2)} points, with ${mean(fair.map((r) => r.value)).toFixed(2)} printed, ±${sd(fair.map(net)).toFixed(2)} from fit and luck. By property (0 is fair):`);
   const all = mean(fair.map(net));
-  for (const what of ['type', 'hatches', 'size', 'n', 'cost', 'round']) {
+  for (const what of ['type', 'hatches', 'size', 'n', 'round']) {
     const groups = [...new Set(fair.map((r) => r[what]))].sort();
     console.log(`  ${what}: ${groups.map((g) => { const a = fair.filter((r) => r[what] === g).map(net); return `${g} ${(mean(a) - all).toFixed(2)} (±${((1.96 * sd(a)) / Math.sqrt(a.length)).toFixed(2)})`; }).join(', ')}`);
   }
