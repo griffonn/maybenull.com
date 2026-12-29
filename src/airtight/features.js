@@ -2,7 +2,7 @@
 // be trained again (scripts/airtight/train.sh): the order and scale are part of what it learned.
 
 import { CONTRACTS, TYPE_IDS } from './data.js';
-import { COINS_PER_POINT, bounds, countType, demandPoints, isModule, key, kindsNear, orderOf, orient, progress, score, stationPoints } from './engine.js';
+import { bounds, countType, demandPoints, isModule, key, kindsNear, orderOf, orient, progress, score, stationPoints } from './engine.js';
 import { piece } from './modules.js';
 
 const CONTRACT_IDS = Object.keys(CONTRACTS);
@@ -78,7 +78,7 @@ export function features(state, seat, to, out) {
   put(state.market.length / 7); put(Math.min(...state.players.map((p, i) => (i === seat ? 99 : p.coins))) / 10);
 
   // Catch-up order: when this player builds now, and where this position leaves them for the next round.
-  const mine = shown(state, seat, to) + demandPoints(state, seat, rooms) + Math.floor(to.coins / COINS_PER_POINT);
+  const mine = shown(state, seat, to) + demandPoints(state, seat, rooms);
   const theirs = scoresOf(state).filter((_, i) => i !== seat);
   put(orderOf(state).indexOf(seat) / theirs.length);
   put(theirs.reduce((a, t) => a + (t > mine ? 1 : t === mine ? 0.5 : 0), 0) / theirs.length);

@@ -130,7 +130,7 @@ import { DEFS } from '../airtight/art.js';
   </section>
 
   <h2>how to play</h2>
-  <p>Build a station around a hub, as far into space as you like. Most points after 9 rounds wins (8 rounds with four players). The first round goes clockwise from a player drawn at random; after that, whoever has the fewest points builds first, then whoever has the fewest coins. You start with 8 coins, and nothing is hidden: the score you see is the score. In Airtight Classic, some start with 9, because without that coin they won a little less often: the second builder of the first round if there are two of you, the second and the third if there are four.</p>
+  <p>Build a station around a hub, as far into space as you like. Most points after 9 rounds wins (8 rounds with four players). The first round goes clockwise from a player drawn at random; after that, whoever has the fewest points builds first, then whoever has the fewest coins. No module has a printed price: each round, everyone secretly pins a price tag on every module, and you pay the others what they pinned on the one you take. You start with 12 coins. They only buy things and score nothing, and the score you see is the score.</p>
   <Fragment set:html={DEFS} />
   <div id="guide" set:html={GUIDE} />
 
@@ -155,9 +155,8 @@ import { DEFS } from '../airtight/art.js';
       game. It sees only what a person in its seat would see, and has never been to space.
     </li>
     <li>
-      In Airtight, every module is designed at random when it comes up for sale. Its price and points are set so that no type,
-      size or number of hatches is a better buy than another. Airtight Classic has a fixed set of 75, fifteen of each type,
-      and you see about half of them in a game. There, each type has its own build: tanks are small dead ends, quarters have four hatches, and each type has one big Flagship that pays extra when airtight. A round room there touches others only in the middles of its sides, and nothing fits in the corners around it. I balanced both by letting a network play itself, one network for each.
+      In Airtight, every module is designed at random when it comes up for sale. Airtight Classic has a fixed set of 75, fifteen
+      of each type, and you see about half of them in a game. There, each type has its own build: tanks are small dead ends, quarters have four hatches, and each type has one big Flagship that pays extra when airtight. A round room there touches others only in the middles of its sides, and nothing fits in the corners around it. The players set every price; a network learns to play each of the two games against itself.
     </li>
     <li>
       The rating works like the ones on chess sites (it is Glicko, a relative of Elo): it moves a lot at first and calms down after about ten games. The computers' ratings come from thousands of games between them, on a scale where my
@@ -165,7 +164,7 @@ import { DEFS } from '../airtight/art.js';
       loss. With more than one rival, you play a small match against each. Your rating stays in this browser, so it is as honest as you are.
     </li>
     <li>
-      The points on top of each card are exactly what the score would go up by now, coins aside. They don't know the future: a module
+      The points on top of each card are exactly what the score would go up by now. They don't know the future: a module
       that leaves room for its friends can be worth more later than the one with the star. You can hide the star, or the points too, before you start. It
       only changes what you see on this device.
     </li>
@@ -362,8 +361,6 @@ import { DEFS } from '../airtight/art.js';
   .fit .minus { color: var(--danger); }
   .plan-price { display: flex; flex-wrap: wrap; align-items: center; gap: 3px var(--space-1); min-height: 1.65rem; align-content: flex-start; padding-top: var(--space-1); }
   .market.tall .plan-price { min-height: 3.2rem; }
-  .plan-price .coin { transition: background-color 0.3s, color 0.3s; }
-  .plan-price .coin.cut { background: var(--success); color: var(--bg); }
   .plan-price .was { color: var(--muted); font: 400 var(--text-sm) var(--mono); }
   .pins { display: contents; }
   .plan-name { font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

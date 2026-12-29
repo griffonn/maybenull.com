@@ -133,8 +133,6 @@ assert.match(E.problem([hub], { id: bay, x: 11, y: 6, r: 0, f: 0 }), /hatches ha
   const patch = 'garden.vegetable-patch'; // +1 per quarters anywhere
   assert.equal(count([hub, at(patch, 7, 5)], 1), 0);
   assert.equal(count([hub, at(patch, 7, 5), at('quarters.sock-exchange', 13, 6), at('quarters.bunks', 0, 0)], 1), 2);
-  const start = E.newGame({ seats: ['a', 'b', 'c', 'd'].map((name) => ({ name })), seed: 5, mode: 'classic' });
-  assert.deepEqual([0, 1, 2, 3].map((i) => start.players[(start.first + i) % 4].coins), [8, 9, 9, 8]);
   for (const mode of ['classic', 'random']) assert(E.newGame({ seats: ['a', 'b', 'c'].map((name) => ({ name })), seed: 5, mode }).players.every((p) => p.coins === E.START_COINS));
   const dome = 'garden.salad-dome'; // +2 per type touching it; tubes and the hub are no type
   assert.equal(count([hub, at(dome, 7, 5), at('cross', 8, 4)], 1), 0);
@@ -164,19 +162,21 @@ assert.match(E.problem([hub], { id: bay, x: 11, y: 6, r: 0, f: 0 }), /hatches ha
   let s = E.newGame({ seats: [{ name: 'a' }, { name: 'b' }], seed: 7 });
   assert.equal(s.market.length, 5);
   assert.throws(() => E.apply(s, 0, { type: 'rest' }), /Nobody is building/);
-  assert.throws(() => E.apply(s, 0, { type: 'tag', slots: [0, 0] }), /two different/);
-  s = E.apply(s, 0, { type: 'tag', slots: [0, 1] });
+  assert.deepEqual(E.tagValues(s), [5, 4, 3, 2, 1]);
+  for (const slots of [[0, 1], [0, 0, 1, 2, 3], [0, 1, 2, 3, 5]]) assert.throws(() => E.apply(s, 0, { type: 'tag', slots }), /every module/);
+  s = E.apply(s, 0, { type: 'tag', slots: [0, 1, 2, 3, 4] });
   assert.equal(s.phase, 'tag');
   assert.deepEqual(E.view(s, 1).players[0].tags, []); // others see that you are done, not where
-  s = E.apply(s, 1, { type: 'tag', slots: [0, 3] });
+  s = E.apply(s, 1, { type: 'tag', slots: [4, 0, 1, 2, 3] });
   assert.equal(s.phase, 'build');
-  const { cost } = M.piece(s.market[0].id);
-  assert.equal(E.price(s, 0).total, cost + 8); // everyone pays every tag
+  assert.deepEqual(s.market[0].tags, [5, 4]);
+  assert.deepEqual([E.price(s, 0, 0).total, E.price(s, 0, 1).total], [4, 5]); // you pay the others, not yourself
   s.players[0].coins = s.players[1].coins = 20;
   const me = s.first;
   const spot = E.placements(s.players[me].rooms, s.market[0].id)[0];
   const n = E.apply(s, me, { type: 'build', slot: 0, ...spot });
-  assert.equal(n.players[1 - me].coins, 20 + 4);
+  const due = E.price(s, 0, me).total;
+  assert.deepEqual([n.players[me].coins, n.players[1 - me].coins], [20 - due, 20 + due]); // coins only change hands
   assert.throws(() => E.apply(s, me, { type: 'end' }), /first/);
   assert.throws(() => E.apply(n, 1 - me, { type: 'rest' }), /not your turn/);
   assert.throws(() => E.apply(s, me, { type: 'build', slot: 0, ...spot, x: spot.x + 4000, y: spot.y - 1 }), /not a place/);
@@ -198,7 +198,7 @@ assert.match(E.problem([hub], { id: bay, x: 11, y: 6, r: 0, f: 0 }), /hatches ha
   const { opener } = s;
   assert.deepEqual(s.order, [0, 1, 2].map((k) => (opener + k) % 3)); // round one goes clockwise
   const playRound = (change) => {
-    for (const i of [0, 1, 2]) s = E.apply(s, i, { type: 'tag', slots: [0, 1] });
+    for (const i of [0, 1, 2]) s = E.apply(s, i, { type: 'tag', slots: s.market.map((_, k) => k) });
     const order = E.orderOf(s);
     for (const seat of order) {
       assert.equal(s.turn, seat);
@@ -207,7 +207,7 @@ assert.match(E.problem([hub], { id: bay, x: 11, y: 6, r: 0, f: 0 }), /hatches ha
       s = E.apply(s, seat, { type: 'end' });
     }
   };
-  // Fewest points first: coins count for a third of a point each.
+  // Fewest points first.
   playRound(() => { s.players[0].contracts = 20; s.players[1].contracts = 0; s.players[2].contracts = 10; });
   assert.deepEqual(s.order, [1, 2, 0]);
   assert.equal(s.turn, 1);
@@ -236,7 +236,7 @@ for (const mode of ['random', 'classic']) {
     const other = structuredClone(s);
     other.rng = 12345;
     if (mode === 'classic') other.deck.reverse(); else other.bags = M.emptyBags();
-    if (s.phase === 'tag') other.players.forEach((p, i) => { if (i !== seat && p.tags) p.tags = [4, 3]; });
+    if (s.phase === 'tag') other.players.forEach((p, i) => { if (i !== seat && p.tags) p.tags = [...p.tags].reverse(); });
     assert.deepEqual(E.view(other, seat), E.view(s, seat));
     const [a, b] = await Promise.all([s, other].map((q) => thinkMove(E.view(q, seat), seat, judge, { random: rng(looked) })));
     assert.deepEqual(a, b);
@@ -289,7 +289,7 @@ for (let g = shard[0]; g < games; g += shard[1]) {
         if (m.type === 'end') continue;
         const next = E.apply(s, seat, m);
         const { [seat]: p } = next.players;
-        const points = (q) => E.score(q, seat).total - E.score(q, seat).coins;
+        const points = (q) => E.score(q, seat).total;
         assert.equal(E.gain(s, seat, to).total, points(next) - points(s), 'gain() is off');
         assert.deepEqual([to.coins, to.free, to.sealing, to.acts, to.tube, to.rooms.length], [p.coins, p.free, p.sealing, next.did.acts, next.did.tube, p.rooms.length]);
       }
