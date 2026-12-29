@@ -967,16 +967,16 @@ function renderMarket() {
   game.market.forEach((m, i) => {
     const c = cards.get(m.id);
     const n = fits[i];
-    const dear = due(i) > purse;
+    const expensive = due(i) > purse;
     const mineToBuy = buying && mine && game.did.acts > 0 && cost[i].total <= game.players[viewer].coins;
     const own = game.players[viewer].tags ?? ui.tags;
     const tags = buying ? m.tags.flatMap((t, k) => (t ? [{ k, t }] : [])) : E.TAGS.flatMap((t, k) => (own[k] === i && ui.curtain === null ? [{ k: viewer, t }] : []));
     c.button.dataset.slot = i;
-    c.button.className = `plan ${c.def.type} ${i === best ? 'best' : ''} ${dear ? 'dear' : ''} ${mineToBuy || (mine && !buying) ? 'live' : ''} ${ui.peek?.stay && ui.peek.slot === i ? 'peeked' : ''}`;
+    c.button.className = `plan ${c.def.type} ${i === best ? 'best' : ''} ${expensive ? 'expensive' : ''} ${mineToBuy || (mine && !buying) ? 'live' : ''} ${ui.peek?.stay && ui.peek.slot === i ? 'peeked' : ''}`;
     c.button.setAttribute('style', `${seatStyle(ui.shown)}; --fit: ${Math.max(0, (n ?? 0) / most).toFixed(3)}`);
     c.button.setAttribute('aria-pressed', ui.placing?.slot === i || (!buying && tags.length > 0));
     const whose = (k) => (isMe(k) ? 'you' : game.players[k].name);
-    c.button.setAttribute('aria-label', `${c.def.name}, ${TYPES[c.def.type].name}, ${plural(c.def.value, 'point')} on the card. ${plural(buying ? cost[i].total : cost[i].base, 'coin')}${tags.length ? `: ${cost[i].base} for the bank, ${tags.map(({ k, t }) => `${t} for ${whose(k)}`).join(', ')}` : ''}. ${hints === 'none' ? (dear ? 'Too expensive. ' : '') : `${n === null ? 'Fits nowhere' : `${signed(n)} points now`} for ${whose(ui.shown)}${i === best ? ', the best buy' : dear ? ', too expensive' : ''}. `}${c.button.querySelector('.plan-text').textContent}`);
+    c.button.setAttribute('aria-label', `${c.def.name}, ${TYPES[c.def.type].name}, ${plural(c.def.value, 'point')} on the card. ${plural(buying ? cost[i].total : cost[i].base, 'coin')}${tags.length ? `: ${cost[i].base} for the bank, ${tags.map(({ k, t }) => `${t} for ${whose(k)}`).join(', ')}` : ''}. ${hints === 'none' ? (expensive ? 'Too expensive. ' : '') : `${n === null ? 'Fits nowhere' : `${signed(n)} points now`} for ${whose(ui.shown)}${i === best ? ', the best buy' : expensive ? ', too expensive' : ''}. `}${c.button.querySelector('.plan-text').textContent}`);
 
     if (c.points !== n) {
       if (n === null || c.points === null) c.n.textContent = n === null ? '–' : signed(n);
@@ -984,7 +984,7 @@ function renderMarket() {
       c.points = n;
     }
     c.n.classList.toggle('minus', n < 0);
-    c.word.textContent = n === null ? 'no room' : dear ? 'too dear' : i === best ? '★ best' : '';
+    c.word.textContent = n === null ? 'no room' : expensive ? 'too expensive' : i === best ? '★ best' : '';
 
     // The tags, then the price they add up to.
     const wanted = new Set(tags.map(({ k, t }) => `${k}:${t}`));

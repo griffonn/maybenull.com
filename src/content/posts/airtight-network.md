@@ -189,7 +189,7 @@ measured again:
 The margin of error on each is about 0.1. No property is worth more than 0.4 of a point either way. How well a module *fits* your
 station moves its worth by ± 2 points, so the choice that matters is the one you make, not the one the dice made.
 
-I didn't change the prices for the new network, and it shows: it thinks reactors are a bit cheap and tanks a bit dear. The
+I didn't change the prices for the new network, and it shows: it thinks reactors are a bit cheap and tanks a bit expensive. The
 prices count a coin as half a point, and the new network says 0.53.
 
 ## What the playtesters said
