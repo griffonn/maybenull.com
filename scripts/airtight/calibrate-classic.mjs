@@ -1,6 +1,7 @@
 // Is every module of Airtight Classic worth its price? Lets the network play itself, offers it random modules of the set for
 // free along the way, and asks it how much better each would make the station in its best spot. Also counts
 // how often the ones for sale get bought, and how the players who bought them did.
+// A module's price is taken off at what the same run finds a coin is worth: the network is also asked about 3 coins more.
 //   node scripts/airtight/calibrate-classic.mjs <mind.json> [games] [out.json]
 import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
@@ -11,7 +12,6 @@ import { thinkMove } from '../../src/airtight/bot.js';
 import { FEATURES, features, shown } from '../../src/airtight/features.js';
 import { load } from './judge.mjs';
 
-const COIN = 0.7; // what a coin is worth in points, about
 const [mind, games = 160, out] = process.argv.slice(2);
 const rng = (s) => () => {
   s = (s + 0x6d2b79f5) | 0;
@@ -70,9 +70,10 @@ if (process.env.SHARD) {
   const sd = (a) => Math.sqrt(mean(a.map((x) => (x - mean(a)) ** 2)));
 
   const asked = rows.filter((r) => 'gain' in r);
-  const net = (r) => r.gain - COIN * M.piece(r.id).cost;
+  const coin = mean(asked.map((r) => r.coin)); // what a coin is worth in points
+  const net = (r) => r.gain - coin * M.piece(r.id).cost;
   const all = mean(asked.map(net));
-  console.log(`${asked.length} offers. A coin is worth ${mean(asked.map((r) => r.coin)).toFixed(2)} points (round 1: ${mean(asked.filter((r) => r.round === 1).map((r) => r.coin)).toFixed(2)}). An average module is worth ${all.toFixed(2)} more than its price, ±${sd(asked.map(net)).toFixed(2)} from fit and luck.`);
+  console.log(`${asked.length} offers. A coin is worth ${coin.toFixed(2)} points (round 1: ${mean(asked.filter((r) => r.round === 1).map((r) => r.coin)).toFixed(2)}). An average module is worth ${all.toFixed(2)} more than its price, ±${sd(asked.map(net)).toFixed(2)} from fit and luck.`);
   const of = (id) => {
     const a = asked.filter((r) => r.id === id).map(net);
     const b = rows.filter((r) => r.id === id && r.bought);
