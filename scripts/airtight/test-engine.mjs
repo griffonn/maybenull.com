@@ -192,6 +192,32 @@ assert.match(E.problem([hub], { id: bay, x: 11, y: 6, r: 0, f: 0 }), /hatches ha
   assert.throws(() => E.apply(done, me, { type: 'rest' }), /had your action/);
 }
 
+// ---------- leftovers and scavenging ----------
+{
+  let s = E.newGame({ seats: ['a', 'b'].map((name) => ({ name })), seed: 3 });
+  const tag = () => { for (const i of [0, 1]) s = E.apply(s, i, { type: 'tag', slots: s.market.map((_, k) => k) }); };
+  const pass = () => { for (const seat of E.orderOf(s)) { s = E.apply(s, seat, { type: 'rest' }); s = E.apply(s, seat, { type: 'end' }); } };
+  const { id } = s.market[4];
+  for (const bonus of [0, 1, 2]) {
+    assert.deepEqual([s.market.find((m) => m.id === id).dust, s.players[0].coins], [bonus, E.START_COINS + bonus * E.REST]);
+    tag();
+    const slot = s.market.findIndex((m) => m.id === id);
+    const { due, total } = E.price(s, slot, 0);
+    assert.equal(total, due - bonus);
+    if (bonus === 2) {
+      const seat = s.turn;
+      const spot = E.placements(s.players[seat].rooms, id)[0];
+      const had = s.players.map((p) => p.coins);
+      const n = E.apply(s, seat, { type: 'build', slot, ...spot });
+      const paid = E.price(s, slot, seat);
+      assert.equal(n.players[seat].coins, had[seat] - paid.due + 2); // the buyer takes the bank's coins
+      assert.equal(n.players[1 - seat].coins, had[1 - seat] + paid.due);
+    }
+    pass();
+  }
+  assert(!s.market.some((m) => m.id === id), 'leftovers go to scrap');
+}
+
 // ---------- catch-up order ----------
 {
   let s = E.newGame({ seats: ['a', 'b', 'c'].map((name) => ({ name })), seed: 9 });

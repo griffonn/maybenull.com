@@ -69,7 +69,7 @@ const sealed = [...leaky, at('cross', 9, 6)];
 export const GUIDE = `
 <ol class="steps">
   <li><b>Tag</b><span>everyone, in secret</span></li>
-  <li><b>Build or pass</b><span>one by one</span></li>
+  <li><b>Build or scavenge</b><span>one by one</span></li>
   <li><b>Add a tube</b><span>if you like, ${TUBE_COST} coins</span></li>
   <li><b>Next round</b><span>coins score nothing</span></li>
 </ol>
@@ -85,8 +85,8 @@ ${example("Don't block a hatch", scene(blocked, 'A garden with one hatch facing 
     `${equation(blocked, 1)}<p>A hatch against a wall costs a point. A hatch open to space costs nothing, and space has no edge.</p>`)}
 ${example('Close every hatch', `${scene(leaky, 'An engine with one open hatch')}<span class="arrow" aria-label="then">→</span>${scene(sealed, 'The same engine with a tube on its last hatch: the hull lights up')}`,
     `<p>The tube closes the last hatch, so the engine is <b>airtight</b>. It lights up and pays its bonus once: ${2 * piece(TUBA).hatches.length} coins.</p>`)}
-${example('Leftovers', `<div class="fading">${planArt(GARDEN)}<span class="arrow">→</span><s>scrap</s></div>`,
-    `<p>What nobody buys stays for ${E.STALE} more rounds, then goes to scrap. Can't afford anything, or want nothing? Pass.</p>`)}
+${example('Leftovers', `<div class="fading">${[1, 2].map((n) => coin(`+${n}`)).join('<span class="arrow">→</span>')}<span class="arrow">→</span><s>scrap</s></div>`,
+    `<p>What nobody buys gets a coin from the bank every round, for whoever buys it. After ${E.STALE} more rounds it goes to scrap. Too poor? Scavenge for ${coin(E.REST)} instead of building.</p>`)}
 </div>
 <h3>What each type pays when it becomes airtight</h3>
 <ul class="bonuses">${TYPE_IDS.map((t) => `<li>${planArt(SAMPLES[t]).replace('class="module', 'class="airtight module')}<span><b>${TYPES[t].name}</b><br>${TYPES[t].seal}</span></li>`).join('')}</ul>

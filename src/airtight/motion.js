@@ -96,6 +96,25 @@ export function fall(el, rect, { delay = 0, ms = 620, turn = 14 } = {}) {
 
 export const pop = (el, delay = 0) => animate(el, [{ transform: 'none' }, { transform: 'scale(1.18)', offset: 0.35 }, { transform: 'none' }], { duration: 320, delay });
 
+/** Coins jump from one place to another, one after the other. */
+export function coins(from, target, n, { delay = 0, land } = {}) {
+  if (!from || !target || still()) { land?.(); return; }
+  const [[ax, ay], [bx, by]] = [mid(from), mid(rectOf(target))];
+  const many = Math.min(n, 6);
+  for (let i = 0; i < many; i++) {
+    const c = document.createElement('span');
+    c.className = 'coin';
+    Object.assign(c.style, { position: 'fixed', left: `${ax - 11}px`, top: `${ay - 11}px` });
+    air().append(c);
+    const side = (i - (many - 1) / 2) * 16;
+    fling(c, [
+      { transform: 'scale(.3)', opacity: 0 },
+      { transform: `translate(${side}px, -34px) scale(1.1)`, opacity: 1, offset: 0.35 },
+      { transform: `translate(${bx - ax}px, ${by - ay}px) scale(.6)`, opacity: 0.8 },
+    ], { duration: 640, delay: delay + i * 55 }, i === many - 1 ? () => { pop(target); land?.(); } : undefined);
+  }
+}
+
 /** A word that rises from a place, or sinks, and fades: "+4", "−1". */
 export function rise(text, rect, { delay = 0, cls = '', down = false, ms = 1300 } = {}) {
   if (!rect || still()) return;

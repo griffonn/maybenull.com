@@ -7,10 +7,11 @@ import { HUB, TUBES, TUBE_COST, design, emptyBags, isCorner, newDeck, piece } fr
 
 /**
  * There are no printed prices. Everyone pins the tags 1, 2, 3 … one on every module for sale, and a module costs what the others
- * pinned on it, paid to them; your own tag costs you nothing. The only coins from the bank are an airtight engine's, and coins
- * score nothing at the end.
+ * pinned on it, paid to them; your own tag costs you nothing. A module that nobody buys gets a coin from the bank every round,
+ * for whoever buys it later. Coins also come from scavenging and airtight engines, and score nothing at the end.
  */
 export const START_COINS = 12;
+export const REST = 5; // coins found by scavenging instead of building
 export const STALE = 2; // rounds an unsold module stays for before it goes to scrap
 /** The tags each player pins this round. The first of a player's slots takes the first of these. */
 export const tagValues = (state) => state.market.map((_, i) => state.market.length - i);
@@ -326,7 +327,7 @@ function startRound(s) {
   const n = s.players.length;
   s.taken = 0;
   s.did = newDid();
-  // What nobody bought stays for a while, then goes to scrap. dust: how many rounds it has waited.
+  // What nobody bought stays for a while, then goes to scrap. dust: how many rounds it has waited, and the coins the bank has put on it.
   s.market = s.market.filter((m) => m.dust < STALE).map((m) => ({ id: m.id, dust: m.dust + 1, tags: Array(n).fill(0) }));
   while (s.market.length < n + 3) s.market.push({ id: s.deck ? s.deck.pop() : design(() => rnd(s), s.bags, ++s.made), dust: 0, tags: Array(n).fill(0) });
   for (const p of s.players) p.tags = null;
@@ -351,10 +352,14 @@ function catchUp(s) {
 /** The seats in the order they build this round. */
 export const orderOf = (state) => state.order ?? state.players.map((_, k) => (state.first + k) % state.players.length);
 
-/** What a module costs `seat`: every tag the others pinned on it. */
+/**
+ * What a module costs `seat`. due: every tag the others pinned on it. bonus: the bank's coins lying on it, which the buyer takes.
+ * total: due less bonus, so below zero if the module brings more than it costs.
+ */
 export function price(state, slot, seat) {
-  const total = state.market[slot].tags.reduce((a, t, i) => a + (i === seat ? 0 : t), 0);
-  return { total };
+  const m = state.market[slot];
+  const due = m.tags.reduce((a, t, i) => a + (i === seat ? 0 : t), 0);
+  return { due, bonus: m.dust, total: due - m.dust };
 }
 export const tubeCost = (state, seat) => (state.players[seat].free ? 0 : TUBE_COST);
 
@@ -428,12 +433,13 @@ export function apply(state, seat, action) {
     }
     case 'rest':
       if (!s.did.acts) throw new Error('You have had your action.');
+      p.coins += REST;
       s.did.acts--;
       s.did.any = true;
-      say(s, seat, 'passed.', { type: 'rest' });
+      say(s, seat, `went scavenging and found ${REST} coins.`, { type: 'rest' });
       break;
     case 'end':
-      if (!s.did.any) throw new Error('Add a module or pass first.');
+      if (!s.did.any) throw new Error('Add a module or go scavenging first.');
       s.did = newDid();
       s.taken++;
       s.turn = orderOf(s)[s.taken % s.players.length];
@@ -463,13 +469,13 @@ export function preview(state, seat, action) {
   const p = state.players[seat];
   const to = { rooms: p.rooms, info: null, coins: p.coins, free: p.free, sealing: p.sealing, paid: 0, slot: -1, ...state.did };
   let place = null;
-  if (action.type === 'rest') to.acts--;
+  if (action.type === 'rest') { to.coins += REST; to.acts--; }
   if (action.type === 'end') { to.acts = 0; to.tube = true; }
   if (action.type === 'build') {
     const m = state.market[action.slot];
-    const { total } = price(state, action.slot, seat);
+    const { due, total } = price(state, action.slot, seat);
     to.coins -= total;
-    to.paid = total;
+    to.paid = due;
     to.acts--;
     to.slot = action.slot;
     place = { id: m.id, x: action.x, y: action.y, r: action.r, f: action.f, airtight: false };

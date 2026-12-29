@@ -14,7 +14,7 @@ import { START, closest, expected, fromCode, newRating, rate, readRating, result
 import { SHOUTS, prizes, report, stationName } from './flavour.js';
 import { Line, randomId } from './net.js';
 import { Crew } from './crew.js';
-import { animate, calm, deal, fall, flyIn, flyTo, lift, pop, rectOf, rise, roll, slide, still, within } from './motion.js';
+import { animate, calm, coins, deal, fall, flyIn, flyTo, lift, pop, rectOf, rise, roll, slide, still, within } from './motion.js';
 import { play, setSound, soundOn } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
@@ -551,7 +551,7 @@ const pointsOf = (g, seat) => E.score(g, seat).total;
 function act1({ before, events, landing }, shelf) {
   // Every number at the top counts to its new value. What someone is paid counts when it arrives.
   const built = events.find((e) => e.type === 'build');
-  const wait = game.players.map((_, i) => (built?.paid.some((p) => p.to === i) ? 700 : 0));
+  const wait = game.players.map((_, i) => (built?.paid.some((p) => p.to === i) ? 700 : events.some((e) => e.type === 'rest' && e.seat === i) ? 760 : 0));
   game.players.forEach((p, i) => {
     const old = before.players[i];
     if (!old) return;
@@ -577,6 +577,8 @@ function act1({ before, events, landing }, shelf) {
       setTimeout(() => copy.remove(), 260);
     }
   }
+  const rest = events.find((e) => e.type === 'rest');
+  if (rest) coins(ui.shown === rest.seat ? rectOf($('stage')) : rectOf(chip(rest.seat)), chip(rest.seat, '.purse'), E.REST);
   if (built) {
     const more = pointsOf(game, built.seat) - pointsOf(before, built.seat);
     setTimeout(() => { if (ui.shown === built.seat) { land(); if (more) rise(`${more > 0 ? '+' : '−'}${Math.abs(more)}`, roomRect(game.players[built.seat].rooms.at(-1)), { cls: 'score', ms: 1700 }); } }, landing);
@@ -882,7 +884,7 @@ function renderInfo() {
   else if (game.phase === 'end') html = `${game.winners.map((i) => esc(game.players[i].name)).join(' and ')} ${game.winners.length > 1 ? 'share the win' : 'wins'}. Tap a name to visit their station.`;
   else if (ui.curtain !== null) html = 'No peeking.';
   else if (game.phase === 'tag') html = mustI() ? `Pin a price on every module: tap the one that gets your ${game.market.length} first, then ${game.market.length - 1}, down to 1. Whoever buys it pays you that. Your own tag costs you nothing.` : 'Your tags are pinned. Waiting for the others.';
-  else if (mustI()) html = !game.did.any ? 'Your turn: tap a module to buy it and build it, or pass.' : game.did.acts ? '<b>The reactor gives you one more action.</b> Buy another module, or pass.' : 'Add a tube if you like, or end your turn.';
+  else if (mustI()) html = !game.did.any ? 'Your turn: tap a module to buy it and build it, or go scavenging for coins.' : game.did.acts ? '<b>The reactor gives you one more action.</b> Buy another module, or go scavenging.' : 'Add a tube if you like, or end your turn.';
   else html = `${esc(game.players[game.turn].name)} is building.`;
   fill(el, html);
   el.dataset.kind = kind;
@@ -975,7 +977,7 @@ function renderMarket() {
     c.button.setAttribute('style', `${seatStyle(ui.shown)}; --fit: ${Math.max(0, (n ?? 0) / most).toFixed(3)}`);
     c.button.setAttribute('aria-pressed', ui.placing?.slot === i || (!buying && tags.length > 0));
     const whose = (k) => (isMe(k) ? 'you' : game.players[k].name);
-    c.button.setAttribute('aria-label', `${c.def.name}, ${TYPES[c.def.type].name}, ${plural(c.def.value, 'point')} on the card. ${buying ? `${plural(due(i), 'coin')} for ${whose(ui.shown)}. ` : ''}${tags.length ? `Tags: ${tags.map(({ k, t }) => `${t} from ${whose(k)}`).join(', ')}` : 'No tag yet'}. ${hints === 'none' ? (expensive ? 'Too expensive. ' : '') : `${n === null ? 'Fits nowhere' : `${signed(n)} points now`} for ${whose(ui.shown)}${i === best ? ', the best buy' : expensive ? ', too expensive' : ''}. `}${c.button.querySelector('.plan-text').textContent}`);
+    c.button.setAttribute('aria-label', `${c.def.name}, ${TYPES[c.def.type].name}, ${plural(c.def.value, 'point')} on the card. ${buying ? `${due(i) < 0 ? `Brings ${plural(-due(i), 'coin')}` : plural(due(i), 'coin')} for ${whose(ui.shown)}. ` : ''}${m.dust ? `The bank has put ${plural(m.dust, 'coin')} on it. ` : ''}${tags.length ? `Tags: ${tags.map(({ k, t }) => `${t} from ${whose(k)}`).join(', ')}` : 'No tag yet'}. ${hints === 'none' ? (expensive ? 'Too expensive. ' : '') : `${n === null ? 'Fits nowhere' : `${signed(n)} points now`} for ${whose(ui.shown)}${i === best ? ', the best buy' : expensive ? ', too expensive' : ''}. `}${c.button.querySelector('.plan-text').textContent}`);
 
     if (c.points !== n) {
       if (n === null || c.points === null) c.n.textContent = n === null ? '–' : signed(n);
@@ -1007,12 +1009,12 @@ function renderMarket() {
         flyIn(el, rectOf(chip(k)), { delay: 150 + turn * 230 + 110 * (values.indexOf(t) % 3), land: () => { c.busy--; count(c, c.busy ? Math.min(c.due, c.price + more) : c.due); play('tick'); } });
       } else if (ui.from) { flyIn(el, ui.from, { ms: 380 }); ui.from = null; }
     }
-    c.was.hidden = m.dust < E.STALE;
-    if (!c.was.hidden) c.was.textContent = 'last round';
+    c.was.hidden = !m.dust;
+    if (m.dust) c.was.textContent = `bank +${m.dust}${m.dust < E.STALE ? '' : ', last round'}`;
     c.coin.hidden = !buying;
     if (!buying) c.price = null;
     else {
-      if (reveal && c.price === null) { c.price = 0; c.coin.textContent = 0; }
+      if (reveal && c.price === null) { c.price = -m.dust; c.coin.textContent = money(c.price); }
       if (!c.busy && c.price !== c.due) count(c, c.due); // busy: tags are still on their way
     }
   });
@@ -1030,8 +1032,10 @@ function showCard(slot) {
   const to = Math.max(b, Math.min(a, list.scrollLeft));
   if (Math.abs(to - list.scrollLeft) > 2) list.scrollTo({ left: to, behavior: calm.matches ? 'auto' : 'smooth' });
 }
+/** A price on a card. Below zero, the module brings coins. */
+const money = (n) => (n < 0 ? `+${-n}` : `${n}`);
 function count(c, to) {
-  roll(c.coin, c.price ?? to, to, { ms: 240 });
+  roll(c.coin, c.price ?? to, to, { ms: 240, show: money });
   if (c.price !== null) pop(c.coin);
   c.price = to;
 }
@@ -1052,10 +1056,10 @@ function renderBar() {
     const done = values.every((_, k) => ui.tags[k] !== undefined && ui.tags[k] !== null);
     html = `<span class="ask tray">${done ? 'All pinned' : 'Your tags'} ${values.map((t, k) => (ui.tags[k] === undefined || ui.tags[k] === null ? pinHtml(t, viewer).replace('class="pin"', `class="pin ${k === at ? 'next' : ''}"`) : '<span class="pin-gone"></span>')).join('')}</span>${ui.tags.some((x) => x !== null) ? b('untag', 'Undo') : ''}${b('tag', 'Pin the tags', 'primary', done ? '' : 'disabled')}`;
   }
-  else if (ui.placing) html = `${b('turn', 'Turn')}${b('flip', 'Flip')}${b('next', 'Next')}${b('cancel', 'Cancel')}${b('place', ui.placing.slot === undefined ? (p.free ? 'Build, free' : `Build: ${TUBE_COST}`) : `Build: ${E.price(game, ui.placing.slot, viewer).total}`, 'primary', ui.placing.bad ? 'disabled' : '')}`;
+  else if (ui.placing) html = `${b('turn', 'Turn')}${b('flip', 'Flip')}${b('next', 'Next')}${b('cancel', 'Cancel')}${b('place', ui.placing.slot === undefined ? (p.free ? 'Build, free' : `Build: ${TUBE_COST}`) : (({ total }) => (total < 0 ? `Build: get ${-total}` : `Build: ${total}`))(E.price(game, ui.placing.slot, viewer)), 'primary', ui.placing.bad ? 'disabled' : '')}`;
   else {
     const tubes = canTube() ? `<span class="group"><span class="hint">${p.free ? `${plural(p.free, 'free tube')}:` : `tube, ${TUBE_COST} coins:`}</span>${TUBES.map((t) => b(`p-${t.id}`, t.name, 'small')).join('')}</span>` : '';
-    html = tubes + (game.did.acts ? b('rest', 'Pass') : '') + (game.did.any ? b('end', 'End turn', game.did.acts ? '' : 'primary') : '');
+    html = tubes + (game.did.acts ? b('rest', `Scavenge, +${E.REST} coins`) : '') + (game.did.any ? b('end', 'End turn', game.did.acts ? '' : 'primary') : '');
   }
   fill(bar, html);
 }
@@ -1162,7 +1166,7 @@ const DO = {
   uncover() { ui.curtain = null; ui.shown = viewer; game.events = []; show(game); },
   untag() { const k = ui.tags.findLastIndex((x) => x !== null); ui.tags = trim(ui.tags.map((x, i) => (i === k ? null : x))); render(); },
   tag() { const slots = ui.tags; if (!move({ type: 'tag', slots })) ui.tags = slots; },
-  rest() { play('tick'); move({ type: 'rest' }); },
+  rest() { play('coin'); move({ type: 'rest' }); },
   end() { ui.room = null; ui.info = null; move({ type: 'end' }); },
   turn() { turnGhost(1); },
   flip() { turnGhost(0, true); },

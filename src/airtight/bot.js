@@ -5,7 +5,7 @@
 //               network can't load.
 // Both only get view(state, seat): what a person in that seat could see.
 
-import { orderOf, placements, preview, price, readStation, sealPoints, stationPoints, tagValues, tubeCost } from './engine.js';
+import { REST, orderOf, placements, preview, price, readStation, sealPoints, stationPoints, tagValues, tubeCost } from './engine.js';
 import { FEATURES, features, shown } from './features.js';
 import { TUBES, piece } from './modules.js';
 
@@ -69,7 +69,7 @@ const ordersOf = (n) => (orders[n] ??= n === 1 ? [[0]] : ordersOf(n - 1).flatMap
 
 /**
  * Where to pin the tags, one on every module and each value once. want[i][slot] is how much better player i does with that
- * module for free than by passing, in points (-99: can't). rate[i] is what a coin is worth to player i, in points. Every way to
+ * module for free than by scavenging (its bank coins counted), in points (-99: can't). rate[i] is what a coin is worth to player i, in points. Every way to
  * pin is played out a few times: everyone buys what suits them best, pays the others' tags and is paid for their own.
  */
 function pinTags(state, seat, want, rate, random) {
@@ -104,9 +104,10 @@ function pinTags(state, seat, want, rate, random) {
           if (gone & (1 << s)) continue;
           let price = i === seat ? 0 : mine[s];
           for (let k = 0; k < n; k++) if (k !== i && k !== seat) price += g.tags[k][s];
-          if (price > coins[i]) continue;
+          const { dust } = state.market[s]; // the bank's coins on it, which want already counts
+          if (price > coins[i] + dust) continue;
           const v = g.want[i][s] - rate[i] * price;
-          if (v > most) { most = v; pick = s; cost = price; }
+          if (v > most) { most = v; pick = s; cost = price - dust; }
         }
         if (i === seat) total += most;
         else total -= (0.3 * most) / (n - 1);
@@ -139,7 +140,7 @@ async function scores(judge, jobs) {
  * The network's move. `judge` takes the features of many positions in one Float32Array
  * and gives back the points each of them should still bring. `explore` is for training: how often
  * to try a move that only looks almost as good. `allow` rules moves out, for quality.mjs. `sees` makes an easier opponent: the share of its
- * options it notices each turn, picked at random. It never overlooks passing or ending the turn.
+ * options it notices each turn, picked at random. It never overlooks scavenging or ending the turn.
  */
 export async function thinkMove(state, seat, judge, { random = Math.random, explore = 0, sees = 1, onPick, allow } = {}) {
   const noticed = (m) => sees >= 1 || m.type === 'rest' || m.type === 'end' || random() < sees;
@@ -175,12 +176,12 @@ export async function thinkMove(state, seat, judge, { random = Math.random, expl
 export function botMove(state, seat, random = Math.random) {
   const p = state.players[seat];
   if (state.phase === 'tag') {
-    const want = state.players.map((_, i) => state.market.map((m) => bestSpot(state, i, m.id)?.gain ?? -99));
+    const want = state.players.map((_, i) => state.market.map((m) => (bestSpot(state, i, m.id)?.gain ?? -99) + (m.dust - REST) * COIN));
     return pinTags(state, seat, want, state.players.map(() => COIN), random);
   }
   const coin = state.rounds > state.round ? COIN : 0.2;
   if (state.did.acts) {
-    let best = { gain: 0, action: { type: 'rest' } };
+    let best = { gain: REST * coin, action: { type: 'rest' } };
     state.market.forEach((m, slot) => {
       const cost = price(state, slot, seat).total;
       if (cost > p.coins) return;
