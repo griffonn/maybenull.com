@@ -5,7 +5,7 @@
 //               network can't load.
 // Both only get view(state, seat): what a person in that seat could see.
 
-import { REST, TAGS, placements, preview, price, readStation, sealPoints, stationPoints, tubeCost } from './engine.js';
+import { REST, TAGS, orderOf, placements, preview, price, readStation, sealPoints, stationPoints, tubeCost } from './engine.js';
 import { FEATURES, features, shown } from './features.js';
 import { TUBES, piece } from './modules.js';
 
@@ -71,7 +71,7 @@ export function moves(state, seat) {
 function pinTags(state, seat, want, random) {
   const n = state.players.length;
   const slots = state.market.map((_, i) => i);
-  const order = Array.from({ length: n }, (_, k) => (state.first + k) % n);
+  const order = orderOf(state);
   // Nobody knows quite what the others think, nor where their tags are.
   const guesses = Array.from({ length: 6 }, () => ({
     want: want.map((w, i) => w.map((v) => (i === seat ? v : v + (random() + random() - 1) * 3))),

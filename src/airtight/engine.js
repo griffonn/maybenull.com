@@ -17,7 +17,6 @@ export const DEMAND = 4; // for the most modules of a type in demand
 export const SET_VERSION = 3;
 /** What a Flagship of Airtight Classic pays on top, when it becomes airtight. */
 export const FLAGSHIP = 6;
-/** Everyone goes first equally often with 3 or 4 players. */
 export const ROUNDS = { 2: 9, 3: 9, 4: 8 };
 export const FIRST = 5; // contract points
 export const LATER = 2;
@@ -305,7 +304,7 @@ export function newGame({ seats, seed, mode = 'random' }) {
     rooms: [{ id: HUB.id, x: 5, y: 5, r: 0, f: 0, airtight: false }],
   }));
   s.market = [];
-  s.first = Math.floor(rnd(s) * seats.length);
+  s.first = s.opener = Math.floor(rnd(s) * seats.length);
   startRound(s);
   // Measured (selfplay.mjs mirror): without these, some builders win a little too rarely. With three players it is even as it is.
   if (mode === 'classic') EXTRA_COINS[seats.length].forEach((n, i) => { s.players[(s.first + i) % seats.length].coins += n; });
@@ -323,16 +322,32 @@ function startRound(s) {
   s.round++;
   s.phase = 'tag';
   const n = s.players.length;
-  if (s.round > 1) s.first = (s.first + 1) % n;
-  s.turn = s.first;
   s.taken = 0;
   s.did = newDid();
   // What nobody bought gets a coin cheaper, and goes to scrap when it can't.
   s.market = s.market.filter((m) => bankPrice(m) > 1).map((m) => ({ id: m.id, dust: m.dust + 1, tags: Array(n).fill(0) }));
   while (s.market.length < n + 3) s.market.push({ id: s.deck ? s.deck.pop() : design(() => rnd(s), s.bags, ++s.made), dust: 0, tags: Array(n).fill(0) });
   for (const p of s.players) { if (s.round > 1) p.coins += STIPEND; p.tags = null; }
+  s.order = catchUp(s);
+  s.turn = s.first = s.order[0];
   say(s, null, `Round ${s.round} of ${s.rounds}.`, { type: 'round' });
 }
+
+/**
+ * Who builds when, this round. Round one goes clockwise from a seat drawn at random. After that
+ * it is catch-up order: the fewest points build first, then the fewest coins, and if that is a tie
+ * too, clockwise from a seat that moves on every round.
+ */
+function catchUp(s) {
+  const n = s.players.length;
+  const opener = (s.opener ??= s.first); // games saved before catch-up order have none
+  const clockwise = s.players.map((_, k) => (opener + s.round - 1 + k) % n);
+  if (s.round === 1) return clockwise;
+  const points = s.players.map((_, i) => score(s, i).total);
+  return clockwise.sort((a, b) => points[a] - points[b] || s.players[a].coins - s.players[b].coins);
+}
+/** The seats in the order they build this round. */
+export const orderOf = (state) => state.order ?? state.players.map((_, k) => (state.first + k) % state.players.length);
 
 const bankPrice = (m) => piece(m.id).cost - m.dust;
 /** What a module costs, the same for everyone: the bank's price and every tag on it. */
@@ -420,7 +435,7 @@ export function apply(state, seat, action) {
       if (!s.did.any) throw new Error('Add a module or go scavenging first.');
       s.did = newDid();
       s.taken++;
-      s.turn = (s.turn + 1) % s.players.length;
+      s.turn = orderOf(s)[s.taken % s.players.length];
       if (s.taken === s.players.length) {
         if (s.round === s.rounds) finish(s);
         else startRound(s);

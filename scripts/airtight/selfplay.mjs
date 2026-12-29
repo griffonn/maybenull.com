@@ -29,7 +29,7 @@ function rng(seed) {
 async function playGame(seed, n, minds, explore = 0, note = null) {
   const random = rng(seed * 31 + 7);
   let s = E.newGame({ seats: Array.from({ length: n }, (_, i) => ({ name: `${i}`, bot: true })), seed, mode: process.env.MODE });
-  const opener = s.first;
+  const { opener } = s;
   const kept = { rests: 0, builds: 0, tubes: 0, turns: 0, halfway: 0 };
   while (s.phase !== 'end') {
     const seat = s.players.findIndex((_, i) => E.mustAct(s, i));

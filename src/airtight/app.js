@@ -744,7 +744,7 @@ function renderTop() {
   fill($('players'), game.players.map((p, i) => {
     const sc = over ? game.final[i] : E.score(game, i);
     const doing = over ? (game.winners.includes(i) ? 'winner' : '')
-      : away.includes(i) ? 'away' : game.phase === 'tag' ? `${['1st', '2nd', '3rd', '4th'][(i - game.first + n) % n]}${p.tags ? ' ✓' : ''}<span class="more">${p.tags ? ' ready' : ' · tagging'}</span>` : game.turn === i ? 'building' : (i - game.first + n) % n === game.taken + 1 ? 'next' : '';
+      : away.includes(i) ? 'away' : game.phase === 'tag' ? `${['1st', '2nd', '3rd', '4th'][E.orderOf(game).indexOf(i)]}${p.tags ? ' ✓' : ''}<span class="more">${p.tags ? ' ready' : ' · tagging'}</span>` : game.turn === i ? 'building' : E.orderOf(game).indexOf(i) === game.taken + 1 ? 'next' : '';
     return `<button data-key="p${i}" data-seat="${i}" aria-pressed="${ui.shown === i}" class="player ${doing === 'building' || doing === 'winner' ? 'active' : ''}" style="${seatStyle(i)}">
       <span class="who">${badge(i)}<span class="name">${esc(p.name)}</span></span><span class="nums"><span><b class="pts">${sc.total}</b> pts</span> <span class="purse"><span class="coin" aria-hidden="true"></span><b>${p.coins}</b><span class="visually-hidden"> coins</span></span></span><span class="doing">${doing || '&nbsp;'}</span></button>`;
   }).join(''));
@@ -1002,7 +1002,7 @@ function renderMarket() {
       const el = c.pins.lastElementChild;
       if (reveal && within(c.li, list)) {
         // Everyone's tags come flying, one builder after the other.
-        const turn = (k - game.first + game.players.length) % game.players.length;
+        const turn = E.orderOf(game).indexOf(k);
         c.busy++;
         flyIn(el, rectOf(chip(k)), { delay: 150 + turn * 230 + (t === E.TAGS[0] ? 0 : 110), land: () => { c.busy--; count(c, c.busy ? Math.min(c.due, c.price + t) : c.due); play('tick'); } });
       } else if (ui.from) { flyIn(el, ui.from, { ms: 380 }); ui.from = null; }

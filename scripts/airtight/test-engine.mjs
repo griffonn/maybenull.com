@@ -163,7 +163,6 @@ assert.match(E.problem([hub], { id: bay, x: 11, y: 6, r: 0, f: 0 }), /hatches ha
 {
   let s = E.newGame({ seats: [{ name: 'a' }, { name: 'b' }], seed: 7 });
   assert.equal(s.market.length, 5);
-  assert.equal(E.ROUNDS[3] % 3 + E.ROUNDS[4] % 4, 0); // everyone goes first equally often
   assert.throws(() => E.apply(s, 0, { type: 'rest' }), /Nobody is building/);
   assert.throws(() => E.apply(s, 0, { type: 'tag', slots: [0, 0] }), /two different/);
   s = E.apply(s, 0, { type: 'tag', slots: [0, 1] });
@@ -191,6 +190,38 @@ assert.match(E.problem([hub], { id: bay, x: 11, y: 6, r: 0, f: 0 }), /hatches ha
   assert.equal(again.did.acts, 1);
   const done = E.apply(again, me, { type: 'rest' });
   assert.throws(() => E.apply(done, me, { type: 'rest' }), /had your action/);
+}
+
+// ---------- catch-up order ----------
+{
+  let s = E.newGame({ seats: ['a', 'b', 'c'].map((name) => ({ name })), seed: 9 });
+  const { opener } = s;
+  assert.deepEqual(s.order, [0, 1, 2].map((k) => (opener + k) % 3)); // round one goes clockwise
+  const playRound = (change) => {
+    for (const i of [0, 1, 2]) s = E.apply(s, i, { type: 'tag', slots: [0, 1] });
+    const order = E.orderOf(s);
+    for (const seat of order) {
+      assert.equal(s.turn, seat);
+      s = E.apply(s, seat, { type: 'rest' });
+      if (seat === order.at(-1)) change?.();
+      s = E.apply(s, seat, { type: 'end' });
+    }
+  };
+  // Fewest points first: coins count for a third of a point each.
+  playRound(() => { s.players[0].contracts = 20; s.players[1].contracts = 0; s.players[2].contracts = 10; });
+  assert.deepEqual(s.order, [1, 2, 0]);
+  assert.equal(s.turn, 1);
+  assert.equal(s.first, 1);
+  // Level on points, the fewest coins first; level on both, clockwise from the seat whose round it is.
+  playRound(() => { for (const p of s.players) { p.contracts = 0; p.coins = 9; } s.players[(opener + 2) % 3].coins = 10; });
+  assert.equal(s.order[2], (opener + 2) % 3);
+  playRound(() => { for (const p of s.players) { p.contracts = 0; p.coins = 9; } });
+  assert.deepEqual(s.order, [0, 1, 2].map((k) => (opener + s.round - 1 + k) % 3));
+  // A game saved before there was an order can be carried on.
+  delete s.order;
+  delete s.opener;
+  playRound();
+  assert.equal(s.order.length, 3);
 }
 
 // ---------- nobody sees more than a person would ----------

@@ -2,13 +2,17 @@
 // be trained again (scripts/airtight/train.sh): the order and scale are part of what it learned.
 
 import { CONTRACTS, TYPE_IDS } from './data.js';
-import { bounds, countType, isModule, key, kindsNear, orient, progress, stationPoints } from './engine.js';
+import { COINS_PER_POINT, bounds, countType, demandPoints, isModule, key, kindsNear, orderOf, orient, progress, score, stationPoints } from './engine.js';
 import { piece } from './modules.js';
 
 const CONTRACT_IDS = Object.keys(CONTRACTS);
-export const FEATURES = 81;
+export const FEATURES = 84;
 /** Each mode has its own network. Airtight's doesn't need the last ten: only Airtight Classic has effects that reach further, and Flagships. */
-export const INPUTS = { random: 71, classic: 81 };
+export const INPUTS = { random: 74, classic: 84 };
+
+/** Everyone's score in a position. Kept, because every move of a turn is compared with the same one. */
+const scores = new WeakMap();
+const scoresOf = (state) => scores.get(state) ?? scores.set(state, state.players.map((_, i) => score(state, i).total)).get(state);
 
 /** The points on show, which the network's prediction is added to. */
 export const shown = (state, seat, to) => stationPoints(to.info) + to.sealing + state.players[seat].contracts;
@@ -72,6 +76,13 @@ export function features(state, seat, to, out) {
   for (const type of TYPE_IDS) put(state.market.filter((m, i) => i !== to.slot && piece(m.id).type === type).length / 2);
   put(rooms.filter((r) => isModule(r.id)).length / 9); put(defs.reduce((a, d) => a + d.hatches.length, 0) / 25);
   put(state.market.length / 7); put(Math.min(...state.players.map((p, i) => (i === seat ? 99 : p.coins))) / 10);
+
+  // Catch-up order: when this player builds now, and where this position leaves them for the next round.
+  const mine = shown(state, seat, to) + demandPoints(state, seat, rooms) + Math.floor(to.coins / COINS_PER_POINT);
+  const theirs = scoresOf(state).filter((_, i) => i !== seat);
+  put(orderOf(state).indexOf(seat) / theirs.length);
+  put(theirs.reduce((a, t) => a + (t > mine ? 1 : t === mine ? 0.5 : 0), 0) / theirs.length);
+  put((mine - Math.min(...theirs)) / 20);
 
   // Effects that reach further: what one more module of each type would bring wherever it goes,
   // and what the types still missing around the showpieces would.

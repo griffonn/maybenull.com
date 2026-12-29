@@ -3,7 +3,7 @@
   python scripts/airtight/train.py mind.json data.f32.* [--from old.json]
   python scripts/airtight/train.py --export mind.json public/airtight/mind.tflite
 
-The network: 71 numbers about a station (81 in Airtight Classic; INPUTS=81), 16 hidden units, and one number out: how many
+The network: 74 numbers about a station (84 in Airtight Classic; INPUTS=84), 16 hidden units, and one number out: how many
 points (in twenties) that player will still make. --export needs flatbuffers and ai-edge-litert.
 """
 import json, os, sys, time
@@ -11,8 +11,8 @@ import numpy as np
 
 HIDDEN = tuple(int(n) for n in os.environ.get('HIDDEN', '16').split(',') if n)  # HIDDEN= is a linear model
 
-COLUMNS = 83  # game, target, and FEATURES of src/airtight/features.js
-INPUTS = int(os.environ.get('INPUTS', 71))  # how many of them this mode's network gets
+COLUMNS = 86  # game, target, and FEATURES of src/airtight/features.js
+INPUTS = int(os.environ.get('INPUTS', 74))  # how many of them this mode's network gets
 
 
 def train(out, files, start=None, minutes=float(os.environ.get('MINUTES', 0.8))):
