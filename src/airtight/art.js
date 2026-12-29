@@ -8,13 +8,12 @@
 
 import { orient } from './engine.js';
 import { furnish, ground } from './furnish.js';
+import { DX, DY, has as hasCell } from './grid.js';
 import { piece } from './modules.js';
 import SPRITES from './sprites.js';
 import WALLS from './walls.js';
 
 export const U = 20;
-const DX = [0, 1, 0, -1];
-const DY = [-1, 0, 1, 0];
 const FILES = '/airtight/sprites';
 
 const TYPE_ICON = {
@@ -100,7 +99,7 @@ export function stationArt(rooms) {
 
   for (const m of all) {
     const { def, o, x, y, r, f } = m;
-    const has = (cx, cy) => o.cells.some((c) => c[0] === cx && c[1] === cy);
+    const has = (cx, cy) => hasCell(o.cells, cx, cy);
     const d = outline(m);
     // The floor turns with the room, and starts at its corner.
     const [ox, oy] = [x * U, y * U];
@@ -177,7 +176,7 @@ export function gridArt({ x0, y0, x1, y1 }) {
 /** The outside of a placed piece, for the light that runs around it when it becomes airtight. */
 export function outlineOf(p) {
   const m = { def: piece(p.id), o: orient(p.id, p.r, p.f), x: p.x, y: p.y };
-  return m.def.round ? outline(m) : edge(m, (x, y) => m.o.cells.some((c) => c[0] === x && c[1] === y));
+  return m.def.round ? outline(m) : edge(m, (x, y) => hasCell(m.o.cells, x, y));
 }
 
 /** A little sign with what a move is worth, above a piece that is `w` cells wide and drawn at 0,0. `big`: for when the camera is far away. */

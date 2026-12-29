@@ -1,6 +1,6 @@
 ---
 title: "A 6 KB network that prices space stations and plays them"
-description: "The computer player in Airtight, my browser board game, is a network with 1,217 numbers. It learned from about 10,000 simulated games, most of them against itself. It wins 95% of two-player games against the hand-written bot that taught it, comes out nearly even against itself from every seat, and helped me set the price of every randomly designed module in the game."
+description: "The computer player in Airtight, my browser board game, is a network with 1,217 numbers. It learned from about 10,000 simulated games, most of them against itself. It learned to choose modules, and in a game with no printed prices it also has to set them."
 date: 2026-12-24
 draft: false
 building: workshop
@@ -11,12 +11,15 @@ them onto a space station, and score for how well they get along. It needed
 someone to play against. There is no server, so that someone has to
 fit in the page. This is how it works, how good it is, whether it cheats, and what else it turned out to be good for.
 
-*Updated 29 December. The player with the fewest points now builds first, so I trained the network again and measured
-everything again. I also added what the playtesters said.*
+*Updated 29 December. The game no longer has printed prices: the players set every price. I rewrote the rules and method below
+for that. The new networks are still training, so the figures further down are marked as coming from the previous rules until I
+have measured them again.*
 
 ## Context
 
-Each turn you buy one of the modules on the market and build it, or go scavenging for 5 coins.
+Each round, everyone secretly pins the tags 1, 2, 3 and so on, one on every module for sale. Then you take turns: buy a
+module and build it, paying the others what they pinned on it, or go scavenging for 5 coins. Your own tag costs you nothing.
+A module that nobody buys stays for sale and gets a coin from the bank every round. Coins score nothing at the end.
 A module can go anywhere one of its hatches meets one of yours, turned or flipped, so
 the typical turn has 49 legal moves, and the worst I saw had 142.
 Modules like or dislike what touches them, and pay a bonus once all their hatches are connected.
@@ -25,7 +28,7 @@ The first round goes clockwise from a random seat. After that, whoever has the f
 
 I wrote it down anyway. The first computer player is a page of
 [rules of thumb](https://github.com/griffonn/maybenull.com/blob/main/src/airtight/bot.js):
-points now, plus a guess for each unfinished hatch, minus 0.45 points per coin spent.
+points now, plus a guess for each unfinished hatch, with a coin counted as 0.45 points.
 It's the teacher, the baseline and the backup in everything below.
 
 An earlier version of the game had more rules and a network of 15,937 numbers. That network was about eight times bigger than
@@ -49,11 +52,10 @@ const score = outcomes.map((o, i) => shown(o) + guess[i] - 0.15 * o.paid);
 play(moves[argmax(score)]);
 ```
 
-**Price tags** work the other way round. Before building, everyone secretly pins two price tags on modules, and whoever
-buys a tagged one pays the owner of the tag. So the computer asks the same question for every player at the table: how much would
-each module be worth to them? Stations and coins are public, so it's allowed to. Then it tries every
-way to pin its two tags, plays out who would buy what, and keeps the best. The old version did this with a
-hand-written rule, and paid about 5 coins a game for its own tags. This one pays 3.
+**Price tags** work the other way round. Nothing in the rules says what a coin is worth, so the computer asks the network:
+how many more points would each player make with four more coins? It also asks how much each module would be worth to each
+player. Stations and coins are public, so it's allowed to. Then it tries every order of its tags, up to 5,040 of them with
+seven modules for sale, plays out who would buy what, and keeps the best.
 
 ## The network
 
@@ -90,6 +92,9 @@ A GPU wouldn't change much. I timed games of the network against itself: the net
 is the rules, running in JavaScript. A graphics card can't run those unless I rewrite the game for it.
 
 ## Results
+
+*Everything in this section was measured with the previous rules: two price tags, printed prices and leftover coins that scored.
+It will be replaced.*
 
 ### Against the rules of thumb
 
@@ -163,34 +168,11 @@ comparison is with someone who only knows the round number.
 
 *Typical error (root mean square) of the guess of points still to come. Dashed: always guessing the average for that round. Solid: the network.*
 
-## Setting prices with it
+## Who sets the prices
 
-Every module in the game is designed at random when it comes up for sale: type, shape, hatches, what it likes. If prices are off, the game
-is a lottery: whoever is offered the bargain wins. So I needed to know what each property is worth, and I had something that
-answers exactly that question.
-
-I let the network play itself, and along the way offered it random modules for free. For each one I asked how much better the best spot would make the station,
-then fitted a straight line through all of them. Out came a price list: a coin is worth about half a point, one point of liking a
-neighbour type is worth about 0.5, one point of disliking costs only 0.3, because you can build elsewhere. The printed points make up the difference, so that every module is worth the same after paying for it.
-
-Prices change how the network plays and the network sets the prices, so I went round three times, then trained the final network on the result and
-measured again:
-
-| | |
-|---|---|
-| type | quarters −0.12, garden −0.16, tank −0.29, engine +0.18, reactor +0.38 |
-| hatches | one −0.38, two −0.01, three +0.17, four +0.07 |
-| cells | two −0.14, three +0.01, four +0.03, five −0.01, six +0.06 |
-| likes and dislikes | between −0.23 and +0.16 |
-| price, 1 to 8 coins | between −0.37 and +0.27 |
-
-*How much better or worse than average a module is, after its price, in points, as the new network sees it. 0 is fair.*
-
-The margin of error on each is about 0.1. No property is worth more than 0.4 of a point either way. How well a module *fits* your
-station moves its worth by ± 2 points, so the choice that matters is the one you make, not the one the dice made.
-
-I didn't change the prices for the new network, and it shows: it thinks reactors are a bit cheap and tanks a bit expensive. The
-prices count a coin as half a point, and the new network says 0.53.
+The first version of this post had a section here on how I used the network to price the random modules. That job is gone. A
+price is now what the other players pin on a module. What is left for me is the points printed on it, which were fitted to the
+old prices. I'm measuring those again too.
 
 ## What the playtesters said
 
@@ -222,7 +204,7 @@ modules, on 27 December. That was before the player behind went first.
 
 > "The tag phase felt like a mostly blind coin transfer." (another Ann)
 
-The network disagrees about tags. In random Airtight it earns about 9 coins a game from them.
+These are about the older rules. The complaint that tags were close to pointless is one reason they now do all the pricing.
 
 ## Where this breaks
 
@@ -231,65 +213,13 @@ The network disagrees about tags. In random Airtight it earns about 9 coins a ga
 **The baseline is mine too.** Winning against a bot I wrote says as much about the bot as about the network.
 I haven't measured this version against people.
 
-**Fair means fair to this network.** The prices are balanced for the way it plays. If people find a strategy it never tries, a type could
-turn out to be a bargain after all.
+**Fair means fair to this network.** The points are balanced for the way it plays. If people find a strategy it never tries, a type could
+turn out to be stronger than it looks.
 
 **The held-out games picked the best training epoch**, so I don't quote their error here. The win rates and the 600 fresh games don't have that problem.
 
 The code is in [the site's repo](https://github.com/griffonn/maybenull.com): `src/airtight/features.js` turns a position into the 74 numbers,
-`scripts/airtight/train.sh` does the training and `scripts/airtight/calibrate.mjs` the prices. Or [go and lose to it](/airtight/).
-
-## Appendix: how to win at it
-
-I had the final network play 600 two-player games against itself and compared the winners with the losers. These
-are things that go together with winning between two equal players, not proof that they cause it. Where a tip follows from the rules alone, I say so.
-
-| per game | winners | losers |
-|---|---|---|
-| modules built | 8.6 | 8.3 |
-| airtight modules | 7.0 | 6.6 |
-| points from contracts | 8.6 | 6.4 |
-| coins from other people's purchases | 9.8 | 8.3 |
-| turns spent scavenging | 1.9 | 2.3 |
-| coins left at the end | 4.7 | 5.8 |
-| blocked hatches | 0.6 | 0.6 |
-
-**Tags**
-
-- **Tag what they want, not what you want.** Tags bring in about 9 coins a game, more than the 8 you start with.
-- **Your 4 has to survive its own price.** Put it on something they'd still buy when it costs 4 more. The network sells its 2 in two rounds out of nine
-  and its 4 in only 1.2, because a 4 scares people off.
-- **Scaring them off is also a use.** About once a game the network buys a module carrying its own tag. That's the fee for keeping others away from it.
-
-**Money**
-
-- **Spend it.** Three coins make one point at the end, and nearly any module is a better deal than that.
-- **Scavenge when you must, and no more.** The network does it about twice a game, least often in the first round.
-- **Close an engine before you shop.** From the rules: a tube can come before your action, and the engine's coins arrive at once.
-
-**Building**
-
-- **Stay compact.** The network's modules touch three other pieces on average, and friends bring it 14 points a game.
-- **Don't fear a minus on a card.** It costs the network 0.1 points a game, because it simply puts the module somewhere else. The minus is why the
-  card has more points printed on it.
-- **One blocked hatch is fine.** Winners have as many as losers. But that module can never become airtight, so block a cheap one.
-- **Mind the order.** From the rules: close a garden while there's still empty space around it, and quarters once they're surrounded. Both are paid at that moment, and never again.
-- **Close a reactor when you can afford a second module.** From the rules: the extra action is only good this turn.
-
-**Contracts and demand**
-
-- **Read the contracts first.** They separate winners from losers more than anything else I measured. Being first is worth 3 points more than being second.
-- **Some come almost by themselves.** Touching four modules, reaching 11 cells and having six airtight modules get done in more than nine games out of ten.
-  Three of a type in a group happens in about half, so that one takes a plan.
-- **For demand, a tie is enough.** From the rules: everyone with the most modules of the type gets the full 4 points.
-
-**Turn order**
-
-- **Don't skip points to go first.** Tested above: a copy of the network that did it more lost more.
-
-**The last round**
-
-- **Leave the holes open.** The network ends with about eight open hatches. They cost nothing, so only buy a tube if it makes something airtight.
+`scripts/airtight/train.sh` does the training and `scripts/airtight/calibrate.mjs` measures the modules. Or [go and lose to it](/airtight/).
 
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 <script src="/js/chart-theme.js"></script>

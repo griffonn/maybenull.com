@@ -4,14 +4,14 @@
 // any hatch to any other. Units are cells; x to the right, y down.
 
 import { KINDS } from './data.js';
+import { DX, DY } from './grid.js';
+import { slug } from './modules.js';
+import { next } from './random.js';
 import { FIXED, PASSAGES, ROOMS } from './rooms.js';
 import SPRITES from './sprites.js';
 
-const DX = [0, 1, 0, -1];
-const DY = [-1, 0, 1, 0];
 const WALL = 0.085; // how far furniture stays from the grid line a wall is on
 const GRID = 8; // steps per cell when looking for a way through
-const slug = (name) => name.toLowerCase().replace(/'/g, '').replace(/ /g, '-');
 
 /** The ground a thing covers. h: quarter turns clockwise from facing the viewer; s: its scale. */
 export function ground({ name, x, y, h, s = 1 }) {
@@ -25,7 +25,8 @@ const overlap = (a, b, gap = 0) => a[0] < b[2] + gap && b[0] < a[2] + gap && a[1
 function random(text) {
   let s = 2166136261;
   for (const c of text) s = Math.imul(s ^ c.charCodeAt(0), 16777619);
-  return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const holder = { rng: s };
+  return () => next(holder);
 }
 
 class Room {

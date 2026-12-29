@@ -3,7 +3,9 @@
 // that can be shown to the player.
 
 import { CONTRACTS, TYPE_IDS } from './data.js';
+import { DX, DY } from './grid.js';
 import { HUB, TUBES, TUBE_COST, design, emptyBags, isCorner, newDeck, piece } from './modules.js';
+import { next, shuffled } from './random.js';
 
 /**
  * There are no printed prices. Everyone pins the tags 1, 2, 3 … one on every module for sale, and a module costs what the others
@@ -24,8 +26,6 @@ export const FLAGSHIP = 6;
 export const ROUNDS = { 2: 9, 3: 9, 4: 8 };
 export const FIRST = 5; // contract points
 export const LATER = 2;
-const DX = [0, 1, 0, -1];
-const DY = [-1, 0, 1, 0];
 // Space has no edge. A cell is one number, so that sets of them are quick. Everything has to be connected to the hub, so
 // no station gets anywhere near FAR cells away from it.
 const FAR = 2000;
@@ -33,23 +33,6 @@ const ROW = 2 * FAR;
 export const key = (x, y) => (y + FAR) * ROW + x + FAR;
 /** Not a tube and not the hub. */
 export const isModule = (id) => id.includes('.');
-
-// ---------- random ----------
-
-function rnd(s) {
-  s.rng = (s.rng + 0x6d2b79f5) | 0;
-  let t = Math.imul(s.rng ^ (s.rng >>> 15), 1 | s.rng);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-}
-function shuffled(s, list) {
-  const a = [...list];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd(s) * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
 
 // ---------- pieces on the grid ----------
 
@@ -221,6 +204,17 @@ export function sealPoints(rooms, info, i) {
   return extra;
 }
 
+/** What becoming airtight gives: coins, free tubes, actions, and the words for all of it. `points`: from sealPoints. */
+export function sealReward({ type, hatches, flagship }, points) {
+  const coins = type === 'engine' ? 2 * hatches.length : 0;
+  const free = type === 'tank' ? 1 : 0;
+  const acts = type === 'reactor' ? 1 : 0;
+  const scored = `${points} ${points === 1 ? 'point' : 'points'}`;
+  let text = { quarters: scored, garden: scored, tank: 'a free tube', engine: `${coins} coins`, reactor: 'one more action' }[type] ?? '';
+  if (flagship && type !== 'quarters' && type !== 'garden') text += ` and ${scored}`;
+  return { coins, free, acts, text };
+}
+
 // ---------- goals ----------
 
 export function bounds(rooms) {
@@ -299,16 +293,16 @@ export function score(state, seat) {
 export function newGame({ seats, seed, mode = 'random' }) {
   if (seats.length < 2 || seats.length > 4) throw new Error('Airtight is for 2 to 4 players.');
   const s = { v: 1, rules: RULES, mode, rng: seed | 0, rounds: ROUNDS[seats.length], round: 0, phase: 'tag', log: [], events: [] };
-  if (mode === 'classic') Object.assign(s, { set: SET_VERSION, deck: newDeck((list) => shuffled(s, list)) });
+  if (mode === 'classic') Object.assign(s, { set: SET_VERSION, deck: newDeck((list) => shuffled(() => next(s), list)) });
   else Object.assign(s, { bags: emptyBags(), made: 0 });
-  s.contracts = shuffled(s, Object.keys(CONTRACTS)).slice(0, 3).map((id) => ({ id, by: [] }));
-  s.demand = shuffled(s, TYPE_IDS).slice(0, 2);
+  s.contracts = shuffled(() => next(s), Object.keys(CONTRACTS)).slice(0, 3).map((id) => ({ id, by: [] }));
+  s.demand = shuffled(() => next(s), TYPE_IDS).slice(0, 2);
   s.players = seats.map(({ name, bot = false }) => ({
     name, bot, coins: START_COINS, sealing: 0, contracts: 0, free: 0, tags: null,
     rooms: [{ id: HUB.id, x: 5, y: 5, r: 0, f: 0, airtight: false }],
   }));
   s.market = [];
-  s.first = s.opener = Math.floor(rnd(s) * seats.length);
+  s.first = s.opener = Math.floor(next(s) * seats.length);
   startRound(s);
   return s;
 }
@@ -328,7 +322,7 @@ function startRound(s) {
   s.did = newDid();
   // What nobody bought stays until someone does. dust: how many rounds it has waited, and the coins the bank has put on it.
   s.market = s.market.map((m) => ({ id: m.id, dust: m.dust + 1, tags: Array(n).fill(0) }));
-  while (s.market.length < n + 3) s.market.push({ id: s.deck ? s.deck.pop() : design(() => rnd(s), s.bags, ++s.made), dust: 0, tags: Array(n).fill(0) });
+  while (s.market.length < n + 3) s.market.push({ id: s.deck ? s.deck.pop() : design(() => next(s), s.bags, ++s.made), dust: 0, tags: Array(n).fill(0) });
   for (const p of s.players) p.tags = null;
   s.order = catchUp(s);
   s.turn = s.first = s.order[0];
@@ -457,8 +451,10 @@ export function apply(state, seat, action) {
 function clean(id, a) {
   const n = { x: a.x, y: a.y, r: a.r, f: a.f };
   if (!Object.values(n).every((v) => Number.isInteger(v) && Math.abs(v) < FAR / 2) || n.r < 0 || n.r > 3 || n.f < 0 || n.f > 1) throw new Error('That is not a place.');
-  return { id, ...n, airtight: false };
+  return placed(id, n);
 }
+/** A piece as it lies in a station, before anyone has looked at its hatches. */
+const placed = (id, { x, y, r, f }) => ({ id, x, y, r, f, airtight: false });
 
 /**
  * What a move leads to, without copying the whole game: for the computer, which looks at
@@ -477,23 +473,24 @@ export function preview(state, seat, action) {
     to.paid = due;
     to.acts--;
     to.slot = action.slot;
-    place = { id: m.id, x: action.x, y: action.y, r: action.r, f: action.f, airtight: false };
+    place = placed(m.id, action);
   }
   if (action.type === 'tube') {
     if (to.free) to.free--;
     else { to.coins -= TUBE_COST; to.tube = true; to.paid = TUBE_COST; }
-    place = { id: action.id, x: action.x, y: action.y, r: action.r, f: action.f, airtight: false };
+    place = placed(action.id, action);
   }
   if (place) to.rooms = [...p.rooms, place];
   to.info = readStation(to.rooms);
   if (place) {
     to.rooms.forEach((r, i) => {
       if (r.airtight || !to.info[i].airtight) return;
-      const { type, hatches } = piece(r.id);
-      to.sealing += sealPoints(to.rooms, to.info, i);
-      if (type === 'engine') to.coins += 2 * hatches.length;
-      if (type === 'tank') to.free++;
-      if (type === 'reactor') to.acts++;
+      const points = sealPoints(to.rooms, to.info, i);
+      const { coins, free, acts } = sealReward(piece(r.id), points);
+      to.sealing += points;
+      to.coins += coins;
+      to.free += free;
+      to.acts += acts;
     });
   }
   return to;
@@ -538,15 +535,14 @@ function add(s, seat, place) {
   p.rooms.forEach((r, i) => {
     if (r.airtight || !info[i].airtight) return;
     r.airtight = true;
-    const { type, hatches, name, flagship } = piece(r.id);
+    const def = piece(r.id);
+    const { type, name } = def;
     const n = sealPoints(p.rooms, info, i);
+    const { coins, free, acts, text: got } = sealReward(def, n);
     p.sealing += n;
-    let got = '';
-    if (type === 'quarters' || type === 'garden') got = `${n} ${n === 1 ? 'point' : 'points'}`;
-    if (type === 'engine') { p.coins += 2 * hatches.length; got = `${2 * hatches.length} coins`; }
-    if (type === 'tank') { p.free++; got = 'a free tube'; }
-    if (type === 'reactor') { s.did.acts++; got = 'one more action'; }
-    if (flagship && type !== 'quarters' && type !== 'garden') got = `${got} and ${n} points`;
+    p.coins += coins;
+    p.free += free;
+    s.did.acts += acts;
     const event = { type: 'seal', id: r.id, room: i, kind: type, got };
     if (got) say(s, seat, `made the ${name} airtight: ${got}.`, event);
     else s.events.push({ seat, ...event });
