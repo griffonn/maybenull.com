@@ -25,7 +25,7 @@ function scene(rooms, label, bad = false) {
   const last = bad ? stationArt([{ ...drawn.pop(), points: undefined, cls: 'bad' }]) : '';
   return `<svg class="scene" viewBox="${x} ${y} ${w} ${h}" style="--w:${w}" role="img" aria-label="${label}"><rect class="sky" x="${x}" y="${y}" width="${w}" height="${h}"/>${hullArt(rooms.slice(0, drawn.length), info)}${stationArt(drawn)}${last && `<g class="ghost bad">${last}</g>`}</svg>`;
 }
-const example = (title, pictures, text) => `<figure class="example"><h3>${title}</h3><div class="scenes">${pictures}</div><figcaption>${text}</figcaption></figure>`;
+const example = (title, pictures, text, cls = '') => `<figure class="example ${cls}"><h3>${title}</h3><div class="scenes">${pictures}</div><figcaption>${text}</figcaption></figure>`;
 
 const GARDEN = 'garden.0.0.xx.00W10E.3.3.quarters.2.1';
 const TALL = 'garden.4.0.x-x.00W01W.4.3..0.2';
@@ -94,8 +94,8 @@ ${example('Leftovers', `<div class="fading">${[1, 2, 3].map((n) => coin(`+${n}`)
 ${example('Friends and foes', ring(), '<p><span class="key friends"></span> Friends: some modules gain points for touching one. <span class="key foes"></span> Foes: some lose points. It is on the card.</p>')}
 ${example('Only in Airtight Classic', `${scene(dome, 'A round garden that touches a tank and two quarters')}`,
     `${equation(dome, 1)}<p>Every type counts once, so it wants a mixed crowd. A round room touches others only in the middles of its sides.</p>`)}
-${example('Flagships, in Classic too', scene(flagship, 'A long tank, the Flagship of its type, joined to the hub'),
-    `<p>Each type has one Flagship: big, with a door of two hatches and a third one. Close all three and it pays <b>${E.FLAGSHIP} points</b> on top of what its type pays.</p>`)}
+${example('Flagships <span class="tag" data-kind="warn">WIP</span>', scene(flagship, 'A long tank, the Flagship of its type, joined to the hub'),
+    `<p>Each type has one Flagship: big, with a door of two hatches and a third one. Close all three and it pays <b>${E.FLAGSHIP} points</b> on top of what its type pays. They are not in the game for now.</p>`, 'wip')}
 ${example('What is it worth to you?', `<div class="worthy">${[[9, 1, '★ best'], [6, 0.67, ''], [11, 1, 'too costly']].map(([n, w, word], i) => `<span class="fit ${['best', '', 'expensive'][i]}" style="--seat: var(--seat-1); --fit: ${w}"><span class="fit-bar"></span><b>+${n}</b><span class="fit-word">${word}</span></span>`).join('')}</div>`,
     '<p>On top of every card: the points it adds right now, on its best spot of the station you are looking at. The best one that its builder can pay for has a star. Tap a name to see what the others want, then pin your tag on it.</p>')}
 ${example('Then add it up', `<div class="endgame">

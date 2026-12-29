@@ -55,9 +55,10 @@ const FIXED = new Map([...TUBES, HUB, ...CLASSIC].map((p) => [p.id, p]));
 /**
  * The deck for a game of Airtight Classic: every module once, in random order, but dealt so that
  * each five in a row are of five types. `mix` shuffles a list.
+ * The Flagships are left out for now (work in progress): they are defined, but never drawn.
  */
 export function newDeck(mix) {
-  const piles = TYPE_IDS.map((type) => mix(CLASSIC.filter((m) => m.type === type).map((m) => m.id)));
+  const piles = TYPE_IDS.map((type) => mix(CLASSIC.filter((m) => m.type === type && !m.flagship).map((m) => m.id)));
   return piles[0].flatMap((_, i) => mix(piles.map((pile) => pile[i])));
 }
 

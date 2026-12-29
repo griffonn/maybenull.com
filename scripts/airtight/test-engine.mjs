@@ -78,8 +78,9 @@ for (const t of TYPE_IDS) {
   }
   const random = rng(3);
   const deck = M.newDeck((list) => list.map((v) => [random(), v]).sort((a, b) => a[0] - b[0]).map((q) => q[1]));
-  assert.equal(new Set(deck).size, 75);
-  for (let k = 0; k < 75; k += 5) assert.equal(new Set(deck.slice(k, k + 5).map((id) => M.piece(id).type)).size, 5);
+  assert.equal(new Set(deck).size, 70); // the Flagships are not drawn for now
+  assert(!deck.some((id) => M.piece(id).flagship));
+  for (let k = 0; k < 70; k += 5) assert.equal(new Set(deck.slice(k, k + 5).map((id) => M.piece(id).type)).size, 5);
   for (const bad of ['garden', 'garden.shed', '<b>', 'garden.0.99.xx.00W10E.3.3.quarters.2.1']) assert.throws(() => M.piece(bad), /no such module/);
 }
 assert.equal(E.turns('cross').length, 1);
