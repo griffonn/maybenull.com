@@ -20,7 +20,7 @@ export const tagValues = (state) => state.market.map((_, i) => state.market.leng
 export const RULES = 3;
 export const DEMAND = 4; // for the most modules of a type in demand
 /** Goes up when the modules of Airtight Classic are redrawn: a saved game holds only their names. */
-export const SET_VERSION = 3;
+export const SET_VERSION = 4;
 /** What a Flagship of Airtight Classic pays on top, when it becomes airtight. */
 export const FLAGSHIP = 6;
 export const ROUNDS = { 2: 9, 3: 9, 4: 8 };
