@@ -4,19 +4,18 @@
 
 import { bounds, orient } from './engine.js';
 import { furnish, ground } from './furnish.js';
+import { DX, DY, has as hasCell } from './grid.js';
+import { calm } from './motion.js';
 import { piece } from './modules.js';
 import { U } from './art.js';
 import SPRITES from './sprites.js';
 
-const DX = [0, 1, 0, -1];
-const DY = [-1, 0, 1, 0];
 const FINE = 8; // steps per cell
 const DOES = {
   quarters: ['zzz', 'shh', '…'], engine: ['clang', 'LOUDER', 'hm?'], tank: ['drip', '≈', 'brr'], reactor: ['phew', 'ooh', 'ow!'],
   garden: ['achoo', '✿', 'bzz'], tube: ['excuse me', '→', '←'], hub: ['hello!', 'shoes?'],
 };
 const PEOPLE = Object.keys(SPRITES).filter((n) => n.startsWith('crew-'));
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** Where people can walk: for each small square under the station what a step on it costs, or 0. */
 function groundPlan(rooms, info) {
@@ -34,7 +33,7 @@ function groundPlan(rooms, info) {
   rooms.forEach((p, k) => {
     const def = piece(p.id);
     const o = orient(p.id, p.r, p.f);
-    const has = (x, y) => o.cells.some((c) => c[0] === x && c[1] === y);
+    const has = (x, y) => hasCell(o.cells, x, y);
     for (const [cx, cy] of o.cells) {
       const [x, y] = [p.x + cx, p.y + cy];
       const wall = [0, 1, 2, 3].map((d) => !has(cx + DX[d], cy + DY[d]));
