@@ -63,10 +63,11 @@ export function newDeck(mix) {
 }
 
 const FORMAT = /^([a-z]+)\.([0-5])\.(\d+)\.([xo-]{1,24})\.((?:\d\d[NESW]){1,6})\.(\d+)\.(\d+)\.([a-z]*)\.(-?\d)\.(\d+)$/;
-let known = new Map();
+// The fixed pieces and the random ones met so far, in one Map: this is asked all the time.
+let known = new Map(FIXED);
 /** Everything about a piece, from its id. */
 export function piece(id) {
-  const p = FIXED.get(id) ?? known.get(id);
+  const p = known.get(id);
   if (p) return p;
   const m = FORMAT.exec(id);
   if (!m || !ADJECTIVES[m[3]] || !TYPE_IDS.includes(m[1]) || (m[8] && !TYPE_IDS.includes(m[8]))) throw new Error('There is no such module.');
@@ -76,7 +77,7 @@ export function piece(id) {
     id, type, line, look: Number(look), name: `${ADJECTIVES[adjective]} ${kind}`, value: Number(value), cost: Number(cost),
     effect: Number(n) ? { type: other, n: Number(n), reach: 'near' } : null, cells: shapeOf(shape), hatches: hatchesOf(hatches), form: `${shape}.${hatches}`,
   };
-  if (known.size > 5000) known = new Map();
+  if (known.size > 5000) known = new Map(FIXED);
   known.set(id, made);
   return made;
 }
