@@ -94,8 +94,8 @@ const CORNER = 16; // a cell of a round room where it touches nothing
 const cellAt = (x, y) => (y & (SIDE - 1)) * SIDE + (x & (SIDE - 1));
 const shapesOf = (rooms) => rooms.map((p) => orient(p.id, p.r, p.f)); // before laying, so that a bad id leaves the board clean
 
-function lay(rooms, shapes) {
-  for (let i = 0; i < rooms.length; i++) {
+function lay(rooms, shapes, from = 0) {
+  for (let i = from; i < rooms.length; i++) {
     const p = rooms[i];
     const { cells, hatches } = shapes[i];
     const def = piece(p.id);
@@ -227,6 +227,46 @@ export function readStation(rooms) {
   for (let i = 0; i < rooms.length; i++) info[i] = look(rooms[i], shapes[i], i);
   lift(rooms, shapes);
   for (let i = 0; i < rooms.length; i++) rate(rooms, info[i], i);
+  return info;
+}
+
+// The computer tries one piece after another on the same station, and a new piece only changes what the pieces beside it
+// touch (look() must keep to that; points are worked out afresh for every piece, and may depend on anything). So the last look at a station is kept, with where its pieces lay, in case the caller has changed them since.
+const looked = new WeakMap();
+function lookedAt(rooms) {
+  let was = looked.get(rooms);
+  if (was && was.at.length === rooms.length && was.at.every((q, i) => same(q, rooms[i]))) return was.info;
+  looked.set(rooms, (was = { at: rooms.map((p) => ({ ...p })), info: readStation(rooms) }));
+  return was.info;
+}
+const same = (a, b) => a.id === b.id && a.x === b.x && a.y === b.y && a.r === b.r && a.f === b.f;
+
+/** readStation([...rooms, place]), only quicker. The hatches and lists of pieces away from `place` are shared between calls. */
+export function readWith(rooms, place) {
+  const before = lookedAt(rooms);
+  const all = [...rooms, place];
+  const shapes = shapesOf(all);
+  const { cells } = shapes[rooms.length];
+  lay(rooms, shapes);
+  for (let k = 0; k < cells.length; k++) {
+    if (!owner[cellAt(place.x + cells[k][0], place.y + cells[k][1])]) continue;
+    lift(rooms, shapes);
+    return readStation(all); // on top of another piece, which nothing legal is
+  }
+  lay(all, shapes, rooms.length);
+  let beside = 0; // a bit for each piece beside the new one
+  for (let k = 0; k < cells.length; k++) for (let d = 0; d < 4; d++) {
+    const other = owner[cellAt(place.x + cells[k][0] + DX[d], place.y + cells[k][1] + DY[d])];
+    if (other) beside |= 1 << ((other - 1) & 31);
+  }
+  const info = new Array(all.length);
+  for (let i = 0; i < all.length; i++) {
+    const it = before[i];
+    info[i] = i === rooms.length || beside & (1 << (i & 31)) ? look(all[i], shapes[i], i)
+      : { hatches: it.hatches, near: it.near, linked: it.linked, empty: it.empty, airtight: it.airtight };
+  }
+  lift(all, shapes);
+  for (let i = 0; i < all.length; i++) rate(all, info[i], i);
   return info;
 }
 
@@ -582,8 +622,10 @@ export function preview(state, seat, action) {
     else { to.coins -= TUBE_COST; to.tube = true; to.paid = TUBE_COST; }
     place = placed(action.id, action);
   }
-  if (place) to.rooms = [...p.rooms, place];
-  to.info = readStation(to.rooms);
+  if (place) {
+    to.rooms = [...p.rooms, place];
+    to.info = readWith(p.rooms, place);
+  } else to.info = readStation(p.rooms);
   if (place) {
     to.rooms.forEach((r, i) => {
       if (r.airtight || !to.info[i].airtight) return;

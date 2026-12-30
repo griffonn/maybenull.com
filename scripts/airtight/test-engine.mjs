@@ -310,6 +310,7 @@ for (let g = shard[0]; g < games; g += shard[1]) {
       const list = moves(v, seat);
       for (const m of [a, list[Math.floor(random() * list.length)]]) {
         const to = E.preview(v, seat, m);
+        assert.deepEqual(to.info, E.readStation(to.rooms), 'the quick reading of a station is off');
         const x = new Float32Array(FEATURES);
         assert.equal(features(v, seat, to, x), FEATURES);
         assert(x.every(Number.isFinite));

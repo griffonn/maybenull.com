@@ -5,7 +5,7 @@
 //               network can't load.
 // Both only get view(state, seat): what a person in that seat could see.
 
-import { REST, orderOf, placements, preview, price, readStation, sealPoints, stationPoints, tagValues, tubeCost } from './engine.js';
+import { REST, orderOf, placements, preview, price, readStation, readWith, sealPoints, stationPoints, tagValues, tubeCost } from './engine.js';
 import { FEATURES, features, shown } from './features.js';
 import { TUBES, piece } from './modules.js';
 
@@ -15,8 +15,7 @@ const SEAL = { quarters: 2.5, garden: 3, tank: 1.5, engine: 2.2, reactor: 3, tub
 
 // ---------- rules of thumb ----------
 
-function worth(state, rooms) {
-  const info = readStation(rooms);
+function worth(state, rooms, info = readStation(rooms)) {
   let v = stationPoints(info);
   let open = 0;
   const left = state.rounds - state.round;
@@ -36,7 +35,8 @@ export function bestSpot(state, seat, id) {
   const before = worth(state, rooms);
   let best = null;
   for (const place of placements(rooms, id)) {
-    const gain = worth(state, [...rooms, { ...place, airtight: false }]) - before;
+    const added = { ...place, airtight: false };
+    const gain = worth(state, [...rooms, added], readWith(rooms, added)) - before;
     if (!best || gain > best.gain) best = { ...place, gain };
   }
   return best;
