@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Wordmark from '../components/Wordmark.astro';
-import { CARTS, GUILDS, PASSAGE_COST, RENT, TOLL, TURNS } from '../moat/data.js';
+import { CARTS, END_COINS, GUILDS, PASSAGE_COST, RENT, TOLL } from '../moat/data.js';
 import { DEFS, icon } from '../moat/art.js';
 import { GUIDE } from '../moat/guide.js';
 ---
@@ -16,7 +16,7 @@ import { GUIDE } from '../moat/guide.js';
     <Wordmark before="moat" punct="/" after="point" />
     <p class="lede">
       The Duchess has bought an island that is only there half the time. Build her a castle on it, one
-      awkward room at a time, before the spring tide. A game for one, about 15 minutes. It runs in this tab
+      awkward room at a time, before the spring tide. A game for one, about 20 minutes. It runs in this tab
       and sends nothing anywhere.
     </p>
 
@@ -46,14 +46,15 @@ import { GUIDE } from '../moat/guide.js';
   <section class="step" id="moat-rules">
     <h2><span class="m-lobby">2. </span>how to play</h2>
     <p>
-      You have {TURNS} turns. Each turn, <b>build a room</b> from one of the {CARTS} carts on the causeway,
-      or{' '}<b>collect {RENT} coins</b> of rent. Most points at the end is your record to beat.
+      Each turn, <b>build a room</b> from one of the {CARTS} carts on the causeway,
+      or{' '}<b>collect {RENT} coins</b> of rent. The game ends when no more rooms can be built, or as soon as you hold {END_COINS} coins.
+      Most points at the end is your record to beat.
     </p>
     <ul>
       <li><b>The first cart is free.</b> For any other, leave {TOLL} coins on each cart you walk past. Coins on a cart are yours when you take it.</li>
       <li><b>The sea takes the first cart</b> after every turn, coins and all, unless you just took it.</li>
       <li><b>Once a turn you may add a passage</b> for {PASSAGE_COST} coins before you build. Passages are no rooms: they score nothing and never flood.</li>
-      <li><b>Never shut your last open door</b>, except on the last turn.</li>
+      <li><b>Shut your last open door</b> and nothing more can be built, so the game ends there.</li>
     </ul>
     <div class="m-examples">
       {GUIDE.map((g) => (
@@ -80,7 +81,7 @@ import { GUIDE } from '../moat/guide.js';
     <h2>notes</h2>
     <ul class="notes">
       <li>The end score is the points of your dry rooms, the gifts, the wishes, and 1 point per 4 coins.</li>
-      <li>There are 42 rooms and you will see at most 34 of them, so the one you are waiting for may not come.</li>
+      <li>There are 42 rooms in a shuffled pile. One the sea takes does not come back.</li>
       <li>The game, your best score and nothing else are kept in this browser’s storage.</li>
     </ul>
     <h2>credits</h2>

@@ -3,7 +3,7 @@
 
 export const W = 11; // the island, in cells
 export const H = 12;
-export const TURNS = 14;
+export const END_COINS = 30; // holding this many ends the game
 export const CARTS = 6;
 export const TOLL = 2; // coins left on every cart you walk past
 export const RENT = 5;
@@ -141,9 +141,9 @@ export const WISHES = {
 /** What the Duchess says, by points. The numbers come from scripts/moat/test-engine.mjs. */
 export const RANKS = [
   [0, 'A shed with ambitions', 'The Duchess has asked which end is the front.'],
-  [45, 'A respectable ruin', 'The Duchess calls it “weathered”. It is a day old.'],
-  [60, 'A proper castle', 'The Duchess has stopped looking at brochures.'],
-  [75, 'A splendid castle', 'The Duchess is telling people it was her idea.'],
-  [90, 'The talk of the coast', 'Ships have begun to steer by it, and into it.'],
-  [105, 'A wonder of the wet world', 'The tide went out to get a better look.'],
+  [60, 'A respectable ruin', 'The Duchess calls it “weathered”. It is a day old.'],
+  [80, 'A proper castle', 'The Duchess has stopped looking at brochures.'],
+  [100, 'A splendid castle', 'The Duchess is telling people it was her idea.'],
+  [140, 'The talk of the coast', 'Ships have begun to steer by it, and into it.'],
+  [190, 'A wonder of the wet world', 'The tide went out to get a better look.'],
 ];

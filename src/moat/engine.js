@@ -3,8 +3,8 @@
 // shown to the player.
 
 import {
-  CARTS, COINS_PER_POINT, GATE, GUILD_IDS, GUILDS, H, PASSAGE_COST, PASSAGE_IDS, PIECES, RANKS, RENT, ROOM_IDS,
-  START_COINS, TOLL, TURNS, W, WISHES,
+  CARTS, COINS_PER_POINT, END_COINS, GATE, GUILD_IDS, GUILDS, H, PASSAGE_COST, PASSAGE_IDS, PIECES, RANKS, RENT, ROOM_IDS,
+  START_COINS, TOLL, W, WISHES,
 } from './data.js';
 
 export const DX = [0, 1, 0, -1];
@@ -67,8 +67,8 @@ function survey(rooms) {
   return { at, doors };
 }
 
-/** Why a piece can't go there, or null if it can. `last`: nothing gets built after this. */
-export function problem(rooms, place, last = false, map = survey(rooms)) {
+/** Why a piece can't go there, or null if it can. */
+export function problem(rooms, place, map = survey(rooms)) {
   const o = orient(place.id, place.r);
   const own = new Set();
   for (const [cx, cy] of o.cells) {
@@ -79,29 +79,17 @@ export function problem(rooms, place, last = false, map = survey(rooms)) {
     own.add(key(x, y));
   }
   let meets = false;
-  let open = false;
   for (const [cx, cy, d] of o.doors) {
     const x = place.x + cx + DX[d];
     const y = place.y + cy + DY[d];
     if (!inside(x, y)) continue;
-    if (!map.at.has(key(x, y))) open = true;
-    else if (map.doors.has(key(x, y) * 4 + ((d + 2) % 4))) meets = true;
+    if (map.doors.has(key(x, y) * 4 + ((d + 2) % 4))) meets = true;
   }
-  if (!meets) return 'One of its doors has to meet a door of the castle.';
-  if (!open && !last) {
-    for (const code of map.doors) {
-      const d = code % 4;
-      const x = (((code - d) / 4) % W) + DX[d];
-      const y = Math.floor((code - d) / 4 / W) + DY[d];
-      if (inside(x, y) && !map.at.has(key(x, y)) && !own.has(key(x, y))) return null;
-    }
-    return 'That would shut the last open door, and you still have to build.';
-  }
-  return null;
+  return meets ? null : 'One of its doors has to meet a door of the castle.';
 }
 
 /** Every place a piece can go. */
-export function placements(rooms, id, last = false) {
+export function placements(rooms, id) {
   const map = survey(rooms);
   const out = new Map();
   for (const code of map.doors) {
@@ -114,7 +102,7 @@ export function placements(rooms, id, last = false) {
       if (cd !== (d + 2) % 4) continue;
       const place = { id, r, x: x - cx, y: y - cy };
       const k = `${place.x},${place.y},${r}`;
-      if (!out.has(k) && !problem(rooms, place, last, map)) out.set(k, place);
+      if (!out.has(k) && !problem(rooms, place, map)) out.set(k, place);
     }
   }
   return [...out.values()];
@@ -251,7 +239,7 @@ function coast(s) {
 }
 
 export function newGame(seed) {
-  const s = { v: 1, seed, rng: seed | 0, turn: 1, coins: START_COINS, gifts: 0, digs: 0, tollFree: 0, dug: false, choices: [], events: [] };
+  const s = { v: 2, seed, rng: seed | 0, turn: 1, coins: START_COINS, gifts: 0, digs: 0, tollFree: 0, dug: false, end: null, choices: [], events: [] };
   s.sand = coast(s);
   s.rooms = [{ id: GATE, x: 4, y: 5, r: 0, finished: false }];
   s.deck = shuffled(s, ROOM_IDS);
@@ -263,11 +251,24 @@ export function newGame(seed) {
 }
 const refill = (s) => { while (s.carts.length < CARTS && s.deck.length) s.carts.push({ id: s.deck.pop(), coins: 0 }); };
 
-export const isOver = (s) => s.turn > TURNS && !s.choices.length;
-export const isLast = (s) => s.turn === TURNS;
+// Version 1 games stopped after 14 turns. A finished one that is still saved stays finished.
+export const isOver = (s) => (Boolean(s.end) || (s.v === 1 && s.turn > 14)) && !s.choices.length;
 /** What you leave on the carts in front of this one. The coins on the cart itself are yours after. */
 export const toll = (s, slot) => (s.tollFree ? 0 : TOLL * slot);
 export const passageCost = (s) => (s.digs ? 0 : PASSAGE_COST);
+
+/**
+ * Whether any room still to come, on a cart or behind them, can be built: as the castle
+ * stands, or after one more passage. Tolls never stop it: a cart moves up until it is free.
+ */
+export function canBuild(s) {
+  const left = [...s.carts, ...[...s.deck].reverse().map((id) => ({ id }))].map((c) => c.id);
+  const fits = (rooms, ids) => ids.some((id) => placements(rooms, id).length);
+  if (fits(s.rooms, left)) return true;
+  // A passage that has to wait for rent lets the sea take a room first.
+  const later = s.dug || passageCost(s) > s.coins ? left.slice(1) : left;
+  return PASSAGE_IDS.some((id) => placements(s.rooms, id).some((p) => fits([...s.rooms, p], later)));
+}
 
 export function apply(state, action) {
   const s = structuredClone(state);
@@ -288,7 +289,7 @@ export function apply(state, action) {
       const cost = toll(s, action.slot);
       if (cost > s.coins) throw new Error(`That costs ${cost} coins and you have ${s.coins}.`);
       const place = clean(cart.id, action);
-      const bad = problem(s.rooms, place, isLast(s));
+      const bad = problem(s.rooms, place);
       if (bad) throw new Error(bad);
       if (s.tollFree) { if (action.slot) s.tollFree--; } else for (const c of s.carts.slice(0, action.slot)) c.coins += TOLL;
       s.coins += cart.coins - cost;
@@ -320,6 +321,7 @@ export function apply(state, action) {
     default:
       throw new Error('That is not a move.');
   }
+  s.end = s.coins >= END_COINS ? 'coins' : canBuild(s) ? null : 'full';
   return s;
 }
 
@@ -330,10 +332,10 @@ function clean(id, { x, y, r }) {
 
 /** The turn ends: the sea takes the first cart, unless you did, and new ones arrive. */
 function ebb(s, takes) {
-  if (takes && s.turn < TURNS) s.events.push({ type: 'tide', ...s.carts.shift() });
+  if (takes && s.carts.length) s.events.push({ type: 'tide', ...s.carts.shift() });
   s.turn++;
   s.dug = false;
-  if (s.turn <= TURNS) refill(s);
+  refill(s);
 }
 
 function add(s, place) {

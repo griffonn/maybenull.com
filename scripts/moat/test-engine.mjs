@@ -1,14 +1,13 @@
 // Rules tests for /moat/, and whole games by a simple player.
 // Run: node scripts/moat/test-engine.mjs [games]. With a number of games it prints balance figures.
 import assert from 'node:assert/strict';
-import { CARTS, GATE, GUILD_IDS, H, PASSAGE_IDS, PIECES, RANKS, ROOM_IDS, TOLL, TURNS, W, WISHES } from '../../src/moat/data.js';
+import { CARTS, END_COINS, GATE, GUILD_IDS, H, PASSAGE_IDS, PIECES, RANKS, ROOM_IDS, TOLL, W, WISHES } from '../../src/moat/data.js';
 import * as E from '../../src/moat/engine.js';
 
 const { DX, DY } = E;
 
 // ---------- the pieces ----------
 assert.equal(ROOM_IDS.length, 42);
-assert(ROOM_IDS.length >= CARTS + 2 * TURNS, 'enough rooms for a whole game');
 assert.equal(new Set(ROOM_IDS.map((id) => PIECES[id].name)).size, 42);
 for (const g of GUILD_IDS) assert.equal(ROOM_IDS.filter((id) => PIECES[id].guild === g).length, 7);
 for (const [id, p] of Object.entries(PIECES)) {
@@ -72,11 +71,31 @@ const room = (name) => ROOM_IDS.find((id) => PIECES[id].name === name);
   assert.equal(E.courtyards(ring.filter((p) => !(p.x === 5 && p.y === 4))), 0);
 }
 {
-  // Never the last open door, unless nothing is built after it.
-  const rooms = [{ id: 'p-cupboard', x: 5, y: 5, r: 0 }];
+  // The last open door may be shut, and that ends the game: nothing can be built after it.
+  const rooms = [{ id: 'p-cupboard', x: 5, y: 5, r: 0, finished: false }];
   const cap = { id: 'p-cupboard', x: 5, y: 6, r: 2 };
-  assert.match(E.problem(rooms, cap), /last open door/);
-  assert.equal(E.problem(rooms, cap, true), null);
+  assert.equal(E.problem(rooms, cap), null);
+  const a = E.apply(table({ rooms, coins: 9 }), { type: 'passage', ...cap });
+  assert.equal(a.end, 'full');
+  assert(E.isOver(a));
+}
+{
+  // Reaching the coin limit ends the game; one short of it does not.
+  assert.equal(E.apply(table({ coins: END_COINS - 6 }), { type: 'rent' }).end, null);
+  const a = E.apply(table({ coins: END_COINS - 5 }), { type: 'rent' });
+  assert.equal(a.end, 'coins');
+  assert.throws(() => E.apply(a, { type: 'rent' }), /over/);
+}
+{
+  // The game goes on past turn 14, and ends when the rooms run out.
+  let s = table({ coins: 0 });
+  const on = E.apply({ ...s, turn: 14 }, { type: 'rent' });
+  assert.equal(on.turn, 15);
+  assert(!E.isOver(on));
+  assert(E.isOver({ ...on, v: 1 }), 'a finished game from the 14-turn rules stays finished');
+  const [last] = s.carts;
+  s = E.apply({ ...s, carts: [last], deck: [] }, { type: 'rent' });
+  assert.equal(s.end, 'full');
 }
 
 // ---------- whole games ----------
@@ -90,7 +109,7 @@ const rng = (seed) => () => {
 function worth(s, care) {
   const info = E.readCastle(s.rooms, s.sand);
   const p = E.score(s, info);
-  const left = Math.max(0, TURNS + 1 - s.turn) / TURNS;
+  const left = (s.carts.length + s.deck.length) / ROOM_IDS.length;
   const open = info.reduce((a, it) => a + it.doors.filter((d) => d.state === 'open').length, 0);
   let v = p.total + care * left * (0.35 * s.coins + 2 * s.digs + 2 * s.tollFree + 6 * s.choices.length + Math.min(open, 4));
   info.forEach((it) => {
@@ -104,10 +123,9 @@ function worth(s, care) {
 }
 function moves(s) {
   if (s.choices.length) return s.choices[0].map((id) => ({ type: 'wish', id }));
-  const last = E.isLast(s);
   const out = [{ type: 'rent' }];
   s.carts.forEach((c, slot) => {
-    if (E.toll(s, slot) <= s.coins) for (const p of E.placements(s.rooms, c.id, last)) out.push({ type: 'build', slot, ...p });
+    if (E.toll(s, slot) <= s.coins) for (const p of E.placements(s.rooms, c.id)) out.push({ type: 'build', slot, ...p });
   });
   if (!s.dug && E.passageCost(s) <= s.coins) for (const id of PASSAGE_IDS) for (const p of E.placements(s.rooms, id)) out.push({ type: 'passage', ...p });
   return out;
@@ -129,7 +147,7 @@ function play(seed, care, wild) {
         const now = m.type === 'passage' ? worth(s, care) : -Infinity;
         if (v > now && v > top) { top = v; best = m; }
       }
-      if (best.type === 'passage' && E.isLast(s) === false && s.coins < 4 && !s.digs) best = all.filter((m) => m.type !== 'passage').reduce((a, m) => { const v = worth(E.apply(s, m), care); return v > a[0] ? [v, m] : a; }, [-Infinity])[1];
+      if (best.type === 'passage' && s.coins < 4 && !s.digs) best = all.filter((m) => m.type !== 'passage').reduce((a, m) => { const v = worth(E.apply(s, m), care); return v > a[0] ? [v, m] : a; }, [-Infinity])[1];
     }
     if (best.type === 'passage') stats.passages++;
     if (best.type === 'rent') stats.rents++;
@@ -145,6 +163,7 @@ function play(seed, care, wild) {
   assert(E.distances(info).every((d) => d >= 0));
   s.rooms.forEach((r, i) => assert.equal(r.finished, info[i].finished));
   assert.throws(() => E.apply(s, { type: 'rent' }), /over/);
+  assert(s.end === 'coins' || !E.canBuild(s));
   return { s, stats, p: E.score(s, info), info };
 }
 
@@ -156,7 +175,7 @@ for (const [name, care, wild, n] of [['random', 0, 1, games], ['short-sighted', 
   const totals = runs.map((r) => r.p.total);
   console.log(`${name.padEnd(14)} points ${avg((r) => r.p.total)} (10–50–90%: ${share(totals, 0.1)} ${share(totals, 0.5)} ${share(totals, 0.9)}, best ${Math.max(...totals)})`
     + ` = rooms ${avg((r) => r.p.rooms)} + gifts ${avg((r) => r.p.gifts)} + wishes ${avg((r) => r.p.wishes.reduce((a, x) => a + x, 0))} + coins ${avg((r) => r.p.coins)}`
-    + ` | built ${avg((r) => r.stats.builds)}, rents ${avg((r) => r.stats.rents)}, passages ${avg((r) => r.stats.passages)}, finished ${avg((r) => r.info.filter((it, i) => i && it.finished && E.isRoom(r.s.rooms[i].id)).length)}, flooded ${avg((r) => r.p.flooded)}`);
+    + ` | built ${avg((r) => r.stats.builds)}, rents ${avg((r) => r.stats.rents)}, passages ${avg((r) => r.stats.passages)}, turns ${avg((r) => r.s.turn - 1)}, ended by coins ${runs.filter((r) => r.s.end === 'coins').length}, finished ${avg((r) => r.info.filter((it, i) => i && it.finished && E.isRoom(r.s.rooms[i].id)).length)}, flooded ${avg((r) => r.p.flooded)}`);
   if (process.argv[2] && care) {
     const line = (label, ids, f) => console.log(`  ${label}: ${ids.map((id) => `${id} ${f(id)}`).join(', ')}`);
     line('rooms per game', GUILD_IDS, (g) => avg((r) => r.s.rooms.filter((x) => PIECES[x.id].guild === g).length));

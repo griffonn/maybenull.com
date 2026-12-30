@@ -1,7 +1,7 @@
 // The table of Moat Point: shows the game, and turns taps into moves for engine.js.
 
-import { COINS_PER_POINT, GUILDS, PASSAGE_IDS, PIECES, RENT, TURNS, WISHES } from './data.js';
-import { apply, isLast, isOver, isRoom, newGame, orient, passageCost, placements, rank, readCastle, score, toll, wishPoints } from './engine.js';
+import { COINS_PER_POINT, END_COINS, GUILDS, PASSAGE_IDS, PIECES, RENT, WISHES } from './data.js';
+import { apply, isOver, isRoom, newGame, orient, passageCost, placements, rank, readCastle, score, toll, wishPoints } from './engine.js';
 import { U, VIEW, icon, island, middle, plan } from './art.js';
 
 const $ = (id) => document.getElementById(id);
@@ -60,7 +60,7 @@ function reset() {
 function lobby() {
   const saved = load(SAVE);
   $('resume').hidden = !saved || isOver(saved.game);
-  if (saved) $('resume').textContent = `Go on with turn ${Math.min(TURNS, saved.game.turn)} of ${TURNS}`;
+  if (saved) $('resume').textContent = `Go on with turn ${saved.game.turn}`;
   $('daily').classList.toggle('primary', $('resume').hidden);
   const b = load(BEST);
   const daily = b?.daily?.date === today() ? ` Today’s island: ${points(b.daily.points)}.` : '';
@@ -105,7 +105,7 @@ function finish() {
 
 function attempt(kind, id, slot) {
   if (trying && trying.id === id) { trying = null; render(); return; }
-  const spots = placements(game.rooms, id, kind === 'room' && isLast(game));
+  const spots = placements(game.rooms, id);
   looked = null;
   isError = false;
   if (!spots.length) {
@@ -172,6 +172,7 @@ function forecast() {
   const shut = it.doors.filter((d) => d.state === 'bricked').length;
   if (it.floods) parts.push(shut ? 'It stands on the sand and can never be finished, so it will flood.' : 'It stands on the sand: finish it or it floods.');
   else if (shut && def.guild) parts.push('One of its doors is bricked up, so it can never be finished.');
+  if (next.end) parts.push(next.end === 'coins' ? `<b>That makes ${END_COINS} coins, which ends the game.</b>` : '<b>Nothing could be built after this, so it ends the game.</b>');
   return parts.join(' ');
 }
 function describe(i, info) {
@@ -192,7 +193,7 @@ function render() {
   const info = readCastle(rooms, game.sand);
   const now = score(game);
 
-  $('stats').innerHTML = `<span><b>${over ? 'spring tide' : `turn ${game.turn > TURNS ? TURNS : game.turn}/${TURNS}`}</b></span><span>${icon('coin')}<b>${game.coins}</b> ${game.coins === 1 ? 'coin' : 'coins'}</span><span><b>${now.total}</b> ${now.total === 1 ? 'point' : 'points'}</span>`
+  $('stats').innerHTML = `<span><b>${over ? 'spring tide' : `turn ${game.turn}`}</b></span><span>${icon('coin')}<b>${game.coins}</b>/${END_COINS} coins</span><span><b>${now.total}</b> ${now.total === 1 ? 'point' : 'points'}</span>`
     + (game.digs ? `<span class="tag" data-kind="success">${game.digs} free ${game.digs === 1 ? 'passage' : 'passages'}</span>` : '')
     + (game.tollFree ? `<span class="tag" data-kind="success">${game.tollFree} without toll</span>` : '');
 
@@ -222,7 +223,7 @@ function carts() {
     const pressed = trying?.kind === 'room' && trying.slot === slot;
     return `<li><button class="m-cart ${def.guild}" data-key="cart-${c.id}" data-do="cart" data-slot="${slot}" aria-pressed="${pressed}" ${price > game.coins ? 'disabled' : ''}>`
       + `<span class="m-pic"><b class="m-price">${price ? coins(price) : 'free'}</b>${plan(c.id)}</span><span class="m-about"><span class="m-title">${def.name}</span>`
-      + `<span class="m-guild">${icon(def.guild)} ${GUILDS[def.guild].name}</span><span><b>${points(def.value)}</b></span><span class="${def.taste.n < 0 ? 'm-minus' : ''}">${taste(def)}</span>${c.coins || (slot === 0 && !isLast(game)) ? `<span class="m-tags">${c.coins ? `<span class="tag" data-kind="success">${signed(c.coins)} on it</span>` : ''}${slot === 0 && !isLast(game) ? '<span class="tag" data-kind="info">sea next</span>' : ''}</span>` : ''}</span></button></li>`;
+      + `<span class="m-guild">${icon(def.guild)} ${GUILDS[def.guild].name}</span><span><b>${points(def.value)}</b></span><span class="${def.taste.n < 0 ? 'm-minus' : ''}">${taste(def)}</span>${c.coins || slot === 0 ? `<span class="m-tags">${c.coins ? `<span class="tag" data-kind="success">${signed(c.coins)} on it</span>` : ''}${slot === 0 ? '<span class="tag" data-kind="info">sea next</span>' : ''}</span>` : ''}</span></button></li>`;
   }).join('');
 }
 function passages() {
@@ -241,13 +242,14 @@ function bar(over) {
   }
   if (digging) return '<span class="m-ask">Pick a passage. It does not end your turn.</span><button data-key="cancel" data-do="cancel">Back</button>';
   const price = passageCost(game);
-  return `${undo}<span class="m-gap"></span><button data-key="dig" data-do="dig" ${game.dug || price > game.coins ? 'disabled' : ''}>${game.dug ? 'Passage built' : `Passage, ${price ? coins(price) : 'free'}`}</button><button data-key="rent" data-do="rent">Collect rent, +${RENT}</button>`;
+  return `${undo}<span class="m-gap"></span><button data-key="dig" data-do="dig" ${game.dug || price > game.coins ? 'disabled' : ''}>${game.dug ? 'Passage built' : `Passage, ${price ? coins(price) : 'free'}`}</button><button data-key="rent" data-do="rent">Collect rent, +${RENT}${game.coins + RENT >= END_COINS ? ' and end' : ''}</button>`;
 }
 function ending(p) {
   const [, title, line] = rank(p.total);
   const b = load(BEST);
   const rows = [['rooms', p.rooms], ['gifts of finished rooms', p.gifts], ...game.wishes.map((id, i) => [`wish: ${WISHES[id].name}`, p.wishes[i]]), [`coins left (1 per ${COINS_PER_POINT})`, p.coins]];
-  return `<h2>${points(p.total)}: ${title.toLowerCase()}</h2><p>${line}${p.flooded ? ` The sea took ${p.flooded} ${p.flooded === 1 ? 'room' : 'rooms'}.` : ' Every room stayed dry.'}</p>`
+  const why = game.end === 'coins' ? `You reached ${END_COINS} coins. ` : game.end === 'full' ? 'No more rooms can be built. ' : '';
+  return `<h2>${points(p.total)}: ${title.toLowerCase()}</h2><p>${why}${line}${p.flooded ? ` The sea took ${p.flooded} ${p.flooded === 1 ? 'room' : 'rooms'}.` : ' Every room stayed dry.'}</p>`
     + `<table><tbody>${rows.map(([k, n]) => `<tr><td>${k}</td><td>${n}</td></tr>`).join('')}<tr><th>total</th><th>${p.total}</th></tr></tbody></table>`
     + `<p class="note">${island0}. ${b ? `Your best: ${points(b.best)}.` : ''}</p>`;
 }
