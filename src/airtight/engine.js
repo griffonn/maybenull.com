@@ -26,8 +26,8 @@ export const FLAGSHIP = 6;
 export const ROUNDS = { 2: 9, 3: 9, 4: 8 };
 export const FIRST = 5; // contract points
 export const LATER = 2;
-// Space has no edge. A cell is one number, so that sets of them are quick. Everything has to be connected to the hub, so
-// no station gets anywhere near FAR cells away from it.
+// Space has no edge. Everything has to be connected to the hub, so no station gets anywhere near FAR cells away from it.
+// key() is a cell as one number.
 const FAR = 2000;
 const ROW = 2 * FAR;
 export const key = (x, y) => (y + FAR) * ROW + x + FAR;
