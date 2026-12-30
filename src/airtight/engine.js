@@ -83,61 +83,137 @@ export function turns(id) {
   return turnsOf.get(form);
 }
 
-/** Which piece covers each cell, and which cells have a hatch on which side. */
-function survey(rooms) {
-  const at = new Map();
-  const hatches = new Set();
-  const corners = new Set(); // cells of round rooms where they touch nothing
-  rooms.forEach((p, i) => {
-    const o = orient(p.id, p.r, p.f);
+// ---------- the board ----------
+
+// The computer asks about hundreds of stations for every move, so they are not kept in Maps: there is one board, and a
+// station is laid on it, read and lifted off again. It wraps around at SIDE, further than any station can reach.
+const SIDE = 512;
+const owner = new Int16Array(SIDE * SIDE); // which piece covers a cell, counted from 1
+const doors = new Uint8Array(SIDE * SIDE); // a bit for each side with a hatch, and CORNER
+const CORNER = 16; // a cell of a round room where it touches nothing
+const cellAt = (x, y) => (y & (SIDE - 1)) * SIDE + (x & (SIDE - 1));
+const shapesOf = (rooms) => rooms.map((p) => orient(p.id, p.r, p.f)); // before laying, so that a bad id leaves the board clean
+
+function lay(rooms, shapes) {
+  for (let i = 0; i < rooms.length; i++) {
+    const p = rooms[i];
+    const { cells, hatches } = shapes[i];
     const def = piece(p.id);
-    for (const [x, y] of o.cells) {
-      at.set(key(p.x + x, p.y + y), i);
-      if (isCorner(def, x, y)) corners.add(key(p.x + x, p.y + y));
+    for (let k = 0; k < cells.length; k++) {
+      const c = cellAt(p.x + cells[k][0], p.y + cells[k][1]);
+      owner[c] = i + 1;
+      if (isCorner(def, cells[k][0], cells[k][1])) doors[c] |= CORNER;
     }
-    for (const [x, y, d] of o.hatches) hatches.add(key(p.x + x, p.y + y) * 4 + d);
-  });
-  return { at, hatches, corners };
+    for (let k = 0; k < hatches.length; k++) doors[cellAt(p.x + hatches[k][0], p.y + hatches[k][1])] |= 1 << hatches[k][2];
+  }
 }
 
-/** Why this placement is illegal, or null if it is fine. */
-export function problem(rooms, place, map = survey(rooms)) {
-  const o = orient(place.id, place.r, place.f);
-  for (const [cx, cy] of o.cells) {
-    const x = place.x + cx;
-    const y = place.y + cy;
-    if (map.at.has(key(x, y))) return 'There is already something there.';
+function lift(rooms, shapes) {
+  for (let i = 0; i < rooms.length; i++) {
+    const { cells } = shapes[i];
+    for (let k = 0; k < cells.length; k++) {
+      const c = cellAt(rooms[i].x + cells[k][0], rooms[i].y + cells[k][1]);
+      owner[c] = doors[c] = 0;
+    }
   }
-  for (const [cx, cy, d] of o.hatches) {
-    const x = place.x + cx + DX[d];
-    const y = place.y + cy + DY[d];
-    if (map.hatches.has(key(x, y) * 4 + ((d + 2) % 4))) return null;
+}
+
+/** Why a piece of this shape can't go at x, y of the station on the board, or null if it can. */
+function refusal({ cells, hatches }, x, y) {
+  for (let k = 0; k < cells.length; k++) if (owner[cellAt(x + cells[k][0], y + cells[k][1])]) return 'There is already something there.';
+  for (let k = 0; k < hatches.length; k++) {
+    const d = hatches[k][2];
+    if (doors[cellAt(x + hatches[k][0] + DX[d], y + hatches[k][1] + DY[d])] & (1 << ((d + 2) % 4))) return null;
   }
   return 'One of its hatches has to meet a hatch of your station.';
 }
 
+/** Why this placement is illegal, or null if it is fine. */
+export function problem(rooms, place) {
+  const o = orient(place.id, place.r, place.f);
+  // Far out, the board would wrap around to the station.
+  if (rooms.length && Math.max(Math.abs(place.x - rooms[0].x), Math.abs(place.y - rooms[0].y)) >= SIDE / 2) return 'One of its hatches has to meet a hatch of your station.';
+  const shapes = shapesOf(rooms);
+  lay(rooms, shapes);
+  const why = refusal(o, place.x, place.y);
+  lift(rooms, shapes);
+  return why;
+}
+
 /** Every legal placement of a piece. */
 export function placements(rooms, id) {
-  const map = survey(rooms);
-  const open = [];
-  for (const code of map.hatches) {
-    const d = code % 4;
-    const cell = (code - d) / 4;
-    const x = (cell % ROW) - FAR + DX[d];
-    const y = Math.floor(cell / ROW) - FAR + DY[d];
-    if (!map.at.has(key(x, y))) open.push([x, y, (d + 2) % 4]);
-  }
-  const out = new Map();
-  for (const [r, f] of turns(id)) {
-    const o = orient(id, r, f);
-    for (const [x, y, d] of open) for (const [cx, cy, cd] of o.hatches) {
-      if (cd !== d) continue;
-      const place = { id, r, f, x: x - cx, y: y - cy };
-      const k = `${place.x},${place.y},${r},${f}`;
-      if (!out.has(k) && !problem(rooms, place, map)) out.set(k, place);
+  const all = turns(id);
+  const shapes = shapesOf(rooms);
+  lay(rooms, shapes);
+  const open = []; // x, y and the side a new hatch has to be on, for every hatch with nothing in front
+  for (let i = 0; i < rooms.length; i++) {
+    const { hatches } = shapes[i];
+    for (let k = 0; k < hatches.length; k++) {
+      const d = hatches[k][2];
+      const x = rooms[i].x + hatches[k][0] + DX[d];
+      const y = rooms[i].y + hatches[k][1] + DY[d];
+      if (!owner[cellAt(x, y)]) open.push(x, y, (d + 2) % 4);
     }
   }
-  return [...out.values()];
+  const out = [];
+  const seen = new Set();
+  for (const [r, f] of all) {
+    const o = orient(id, r, f);
+    seen.clear();
+    for (let i = 0; i < open.length; i += 3) for (let k = 0; k < o.hatches.length; k++) {
+      const hatch = o.hatches[k];
+      if (hatch[2] !== open[i + 2]) continue;
+      const x = open[i] - hatch[0];
+      const y = open[i + 1] - hatch[1];
+      const at = cellAt(x, y);
+      if (seen.has(at) || refusal(o, x, y)) continue;
+      seen.add(at);
+      out.push({ id, r, f, x, y });
+    }
+  }
+  lift(rooms, shapes);
+  return out;
+}
+
+// ---------- reading a station ----------
+
+const mark = new Int32Array(SIDE * SIDE); // to count each empty cell once
+let marks = 0;
+/** What piece `self` of the station on the board touches, and the state of its hatches. */
+function look(p, { cells, hatches }, self) {
+  const near = [];
+  const linked = [];
+  let empty = 0;
+  marks++;
+  for (let k = 0; k < cells.length; k++) {
+    const cx = p.x + cells[k][0];
+    const cy = p.y + cells[k][1];
+    if (doors[cellAt(cx, cy)] & CORNER) continue;
+    for (let d = 0; d < 4; d++) {
+      const c = cellAt(cx + DX[d], cy + DY[d]);
+      if (doors[c] & CORNER) continue;
+      const other = owner[c] - 1;
+      if (other < 0) {
+        if (mark[c] !== marks) { mark[c] = marks; empty++; }
+      } else if (other !== self && !near.includes(other)) near.push(other);
+    }
+  }
+  let airtight = true;
+  const states = new Array(hatches.length);
+  for (let k = 0; k < hatches.length; k++) {
+    const d = hatches[k][2];
+    const x = p.x + hatches[k][0];
+    const y = p.y + hatches[k][1];
+    const c = cellAt(x + DX[d], y + DY[d]);
+    let state = 'open';
+    if (owner[c]) {
+      state = doors[c] & (1 << ((d + 2) % 4)) ? 'link' : 'blocked';
+      if (state === 'link' && !linked.includes(owner[c] - 1)) linked.push(owner[c] - 1);
+    }
+    if (state !== 'link') airtight = false;
+    states[k] = { x, y, d, state };
+  }
+  return { hatches: states, near, linked, empty, airtight };
 }
 
 /**
@@ -145,55 +221,47 @@ export function placements(rooms, id) {
  * what it leads to, whether it is airtight, and its points with the reasons.
  */
 export function readStation(rooms) {
-  const map = survey(rooms);
-  const info = rooms.map((p, self) => {
-    const o = orient(p.id, p.r, p.f);
-    const near = new Set();
-    const linked = new Set();
-    const beside = new Set();
-    for (const [cx, cy] of o.cells) for (let d = 0; d < 4; d++) {
-      const x = p.x + cx + DX[d];
-      const y = p.y + cy + DY[d];
-      if (map.corners.has(key(p.x + cx, p.y + cy)) || map.corners.has(key(x, y))) continue;
-      const other = map.at.get(key(x, y));
-      if (other === undefined) beside.add(key(x, y));
-      else if (other !== self) near.add(other);
-    }
-    const hatches = o.hatches.map(([cx, cy, d]) => {
-      const x = p.x + cx + DX[d];
-      const y = p.y + cy + DY[d];
-      let state = 'open';
-      if (map.at.has(key(x, y))) {
-        state = map.hatches.has(key(x, y) * 4 + ((d + 2) % 4)) ? 'link' : 'blocked';
-        if (state === 'link') linked.add(map.at.get(key(x, y)));
-      }
-      return { x: p.x + cx, y: p.y + cy, d, state };
-    });
-    return { hatches, near: [...near], linked: [...linked], empty: beside.size, airtight: hatches.every((d) => d.state === 'link') };
-  });
-  info.forEach((it, i) => {
-    const { value, effect } = piece(rooms[i].id);
-    const why = [];
-    if (value) why.push([value, 'on the card']);
-    if (effect?.reach === 'kinds') {
-      const count = kindsNear(rooms, it).size;
-      if (count) why.push([effect.n * count, `for ${count} ${count > 1 ? 'types' : 'type'} touching it`]);
-    } else if (effect) {
-      const count = (effect.reach === 'station' ? rooms : it.near.map((j) => rooms[j])).filter((r) => piece(r.id).type === effect.type).length;
-      if (count) why.push([effect.n * count, `for ${count} ${effect.type}${count > 1 && effect.type !== 'quarters' ? 's' : ''} ${effect.reach === 'station' ? 'in the station' : 'touching it'}`]);
-    }
-    it.blocked = it.hatches.filter((d) => d.state === 'blocked').length;
-    if (it.blocked) why.push([-it.blocked, it.blocked > 1 ? `for ${it.blocked} blocked hatches` : 'for a blocked hatch']);
-    it.why = why;
-    it.points = why.reduce((a, w) => a + w[0], 0);
-  });
+  const shapes = shapesOf(rooms);
+  lay(rooms, shapes);
+  const info = new Array(rooms.length);
+  for (let i = 0; i < rooms.length; i++) info[i] = look(rooms[i], shapes[i], i);
+  lift(rooms, shapes);
+  for (let i = 0; i < rooms.length; i++) rate(rooms, info[i], i);
   return info;
+}
+
+/** Adds the points of piece i, with the reasons, to what look() found. */
+function rate(rooms, it, i) {
+  const { value, effect } = piece(rooms[i].id);
+  const why = [];
+  if (value) why.push([value, 'on the card']);
+  if (effect?.reach === 'kinds') {
+    const count = kindsNear(rooms, it).size;
+    if (count) why.push([effect.n * count, `for ${count} ${count > 1 ? 'types' : 'type'} touching it`]);
+  } else if (effect) {
+    const all = effect.reach === 'station';
+    let count = 0;
+    for (let k = 0, end = all ? rooms.length : it.near.length; k < end; k++) if (piece(rooms[all ? k : it.near[k]].id).type === effect.type) count++;
+    if (count) why.push([effect.n * count, `for ${count} ${effect.type}${count > 1 && effect.type !== 'quarters' ? 's' : ''} ${all ? 'in the station' : 'touching it'}`]);
+  }
+  let blocked = 0;
+  for (let k = 0; k < it.hatches.length; k++) if (it.hatches[k].state === 'blocked') blocked++;
+  it.blocked = blocked;
+  if (blocked) why.push([-blocked, blocked > 1 ? `for ${blocked} blocked hatches` : 'for a blocked hatch']);
+  it.why = why;
+  let points = 0;
+  for (let k = 0; k < why.length; k++) points += why[k][0];
+  it.points = points;
 }
 
 /** The different types of module that touch a piece. */
 export const kindsNear = (rooms, it) => new Set(it.near.filter((j) => isModule(rooms[j].id)).map((j) => piece(rooms[j].id).type));
 
-export const stationPoints = (info) => info.reduce((a, r) => a + r.points, 0);
+export function stationPoints(info) {
+  let sum = 0;
+  for (let i = 0; i < info.length; i++) sum += info[i].points;
+  return sum;
+}
 
 /** The points a piece pays at the moment it becomes airtight. */
 export function sealPoints(rooms, info, i) {
@@ -238,36 +306,70 @@ export function distances(info) {
   return dist;
 }
 
+const group = []; // reused: the computer counts contracts for every move it looks at
 /** How far a station is on each contract: [now, needed]. */
 export function progress(id, rooms, info) {
-  const real = rooms.map((r) => isModule(r.id));
-  const types = rooms.map((r) => piece(r.id).type);
+  const n = rooms.length;
   switch (id) {
-    case 'rainbow': return [new Set(types.filter((_, i) => real[i])).size, 5];
+    case 'rainbow': {
+      const seen = [];
+      for (let i = 0; i < n; i++) if (isModule(rooms[i].id)) { const { type } = piece(rooms[i].id); if (!seen.includes(type)) seen.push(type); }
+      return [seen.length, 5];
+    }
     case 'cluster': {
       let most = 0;
-      const done = new Set();
-      rooms.forEach((_, i) => {
-        if (!real[i] || done.has(i)) return;
-        const group = [i];
-        done.add(i);
-        for (const a of group) for (const b of info[a].near) if (!done.has(b) && types[b] === types[i]) { done.add(b); group.push(b); }
+      const counted = new Uint8Array(n);
+      for (let i = 0; i < n; i++) {
+        if (counted[i] || !isModule(rooms[i].id)) continue;
+        const { type } = piece(rooms[i].id);
+        group.length = 1;
+        group[0] = i;
+        counted[i] = 1;
+        for (let done = 0; done < group.length; done++) {
+          const { near } = info[group[done]];
+          for (let k = 0; k < near.length; k++) {
+            const b = near[k];
+            if (!counted[b] && piece(rooms[b].id).type === type) { counted[b] = 1; group.push(b); }
+          }
+        }
         most = Math.max(most, group.length);
-      });
+      }
       return [most, 3];
     }
-    case 'tight': return [info.filter((r, i) => real[i] && r.airtight).length, 6];
+    case 'tight': {
+      let tight = 0;
+      for (let i = 0; i < info.length; i++) if (info[i].airtight && isModule(rooms[i].id)) tight++;
+      return [tight, 6];
+    }
     case 'span': {
       const b = bounds(rooms);
       return [Math.max(b.x1 - b.x0, b.y1 - b.y0) + 1, 11];
     }
-    case 'ring': return [info.reduce((a, r) => a + r.linked.length, 0) / 2 - info.length + 1, 2]; // everything is connected, so every link beyond a tree closes a ring
-    case 'hug': return [Math.max(...info.map((r, i) => (real[i] ? r.near.filter((j) => real[j]).length : 0))), 4];
+    case 'ring': { // everything is connected, so every link beyond a tree closes a ring
+      let links = 0;
+      for (let i = 0; i < info.length; i++) links += info[i].linked.length;
+      return [links / 2 - info.length + 1, 2];
+    }
+    case 'hug': {
+      let most = 0;
+      for (let i = 0; i < info.length; i++) {
+        if (!isModule(rooms[i].id)) continue;
+        const { near } = info[i];
+        let touching = 0;
+        for (let k = 0; k < near.length; k++) if (isModule(rooms[near[k]].id)) touching++;
+        most = Math.max(most, touching);
+      }
+      return [most, 4];
+    }
     default: return [0, 1];
   }
 }
 
-export const countType = (player, type) => player.rooms.filter((r) => piece(r.id).type === type).length;
+export function countType(player, type) {
+  let count = 0;
+  for (let i = 0; i < player.rooms.length; i++) if (piece(player.rooms[i].id).type === type) count++;
+  return count;
+}
 /** Points for the types in demand: to everyone who has the most modules of one. `rooms`: if this seat had these. */
 export function demandPoints(state, seat, rooms = state.players[seat].rooms) {
   return state.demand.reduce((a, type) => {
