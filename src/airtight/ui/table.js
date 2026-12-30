@@ -1,6 +1,6 @@
 // The game on screen: takes each new view, draws it, and does what the buttons say.
 
-import { RIVALS } from '../data.js';
+import { rivalsIn } from '../data.js';
 import * as E from '../engine.js';
 import { SHOUTS } from '../flavour.js';
 import { still } from '../motion.js';
@@ -145,7 +145,7 @@ $('again').addEventListener('click', () => {
   resetBoard();
   resetEnd();
   putAway();
-  if (canRate(table) && table.seats[1].auto) table.seats[1].name = closest(rating.me.rating, RIVALS.filter((r) => !table.seats.some((s, i) => i > 1 && s.name === r.name))).name;
+  if (canRate(table) && table.seats[1].auto) table.seats[1].name = closest(rating.me.rating, rivalsIn(table.mode).filter((r) => !table.seats.some((s, i) => i > 1 && s.name === r.name))).name;
   sendRound();
   renderLobby();
   drawRating();
