@@ -63,9 +63,11 @@ export function moves(state, seat) {
 
 // ---------- price tags ----------
 
-/** Every order of the numbers 0 … n-1. */
+/** Every order of the numbers 0 … n-1, one after the other. */
 const orders = [];
-const ordersOf = (n) => (orders[n] ??= n === 1 ? [[0]] : ordersOf(n - 1).flatMap((o) => Array.from({ length: n }, (_, at) => [...o.slice(0, at), n - 1, ...o.slice(at)])));
+const flat = [];
+const listOrders = (n) => (orders[n] ??= n === 1 ? [[0]] : listOrders(n - 1).flatMap((o) => Array.from({ length: n }, (_, at) => [...o.slice(0, at), n - 1, ...o.slice(at)])));
+const ordersOf = (n) => (flat[n] ??= Uint8Array.from(listOrders(n).flat()));
 
 /**
  * Where to pin the tags, one on every module and each value once. want[i][slot] is how much better player i does with that
@@ -87,27 +89,50 @@ function pinTags(state, seat, want, rate, random) {
       return tags;
     }),
   }));
-  let best = null;
-  const mine = Array(count);
-  const coins = Array(n);
-  for (const slots of ordersOf(count)) {
-    slots.forEach((s, t) => { mine[s] = values[t]; });
+
+  // Thousands of ways times a few guesses times every buyer: from here on it is all flat arrays of numbers.
+  // At guess g, buyer i, slot s: what they would give for it, and the tags on it that are neither theirs nor this seat's.
+  const size = n * count;
+  const wants = new Float64Array(guesses.length * size);
+  const theirs = new Int32Array(guesses.length * size);
+  const tagged = new Int32Array(guesses.length * size); // the guessed tags of player i
+  guesses.forEach((guess, g) => {
+    for (let i = 0; i < n; i++) for (let s = 0; s < count; s++) {
+      const at = g * size + i * count + s;
+      wants[at] = guess.want[i][s];
+      tagged[at] = guess.tags[i][s];
+      for (let k = 0; k < n; k++) if (k !== i && k !== seat) theirs[at] += guess.tags[k][s];
+    }
+  });
+  const dust = Int32Array.from(state.market, (m) => m.dust); // the bank's coins on it, which want already counts
+  const purse = Int32Array.from(state.players, (p) => p.coins);
+  const rates = Float64Array.from(rate);
+  const buyers = Int32Array.from(order);
+
+  const all = ordersOf(count);
+  const mine = new Int32Array(count);
+  const coins = new Int32Array(n);
+  let bestTotal = 0;
+  let best = -1;
+  for (let way = 0; way < all.length; way += count) {
+    for (let t = 0; t < count; t++) mine[all[way + t]] = values[t];
     let total = 0;
-    for (const g of guesses) {
-      state.players.forEach((p, i) => { coins[i] = p.coins; });
+    for (let g = 0; g < guesses.length; g++) {
+      for (let i = 0; i < n; i++) coins[i] = purse[i];
       let gone = 0;
-      for (const i of order) {
+      for (let turn = 0; turn < buyers.length; turn++) {
+        const i = buyers[turn];
+        const row = g * size + i * count;
+        const own = i === seat ? 0 : 1; // whether this seat's tag is to be paid
         let pick = -1;
         let most = 0;
         let cost = 0;
         for (let s = 0; s < count; s++) {
           if (gone & (1 << s)) continue;
-          let price = i === seat ? 0 : mine[s];
-          for (let k = 0; k < n; k++) if (k !== i && k !== seat) price += g.tags[k][s];
-          const { dust } = state.market[s]; // the bank's coins on it, which want already counts
-          if (price > coins[i] + dust) continue;
-          const v = g.want[i][s] - rate[i] * price;
-          if (v > most) { most = v; pick = s; cost = price - dust; }
+          const price = theirs[row + s] + own * mine[s];
+          if (price > coins[i] + dust[s]) continue;
+          const v = wants[row + s] - rates[i] * price;
+          if (v > most) { most = v; pick = s; cost = price - dust[s]; }
         }
         if (i === seat) total += most;
         else total -= (0.3 * most) / (n - 1);
@@ -116,15 +141,15 @@ function pinTags(state, seat, want, rate, random) {
         coins[i] -= cost;
         for (let k = 0; k < n; k++) {
           if (k === i) continue;
-          const t = k === seat ? mine[pick] : g.tags[k][pick];
+          const t = k === seat ? mine[pick] : tagged[g * size + k * count + pick];
           coins[k] += t;
-          if (k === seat) total += t * rate[seat];
+          if (k === seat) total += t * rates[seat];
         }
       }
     }
-    if (!best || total > best.total) best = { total, slots };
+    if (best < 0 || total > bestTotal) { bestTotal = total; best = way; }
   }
-  return { type: 'tag', slots: best.slots };
+  return { type: 'tag', slots: Array.from(all.subarray(best, best + count)) };
 }
 
 // ---------- playing ----------
