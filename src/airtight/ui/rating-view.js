@@ -1,13 +1,14 @@
 // Your rating, in words and as a chart.
 
-import { RIVALS } from '../data.js';
+import { rivalsIn } from '../data.js';
 import { closest, expected, settling, START } from '../rating.js';
 import { $, esc, plural } from './dom.js';
 import { rating } from './record.js';
+import { table } from './state.js';
 
 export function renderRating() {
   const { me } = rating;
-  const match = closest(me.rating, RIVALS);
+  const match = closest(me.rating, rivalsIn(table.mode));
   const odds = Math.round(expected(me.rating, match.rating) * 100);
   $('rating-now').innerHTML = me.count
     ? `<b class="big">${me.rating}</b> <span class="note">after ${plural(me.count, 'game')}.${settling(me) ? ' It still moves a lot, until it knows you better.' : ''} Your closest match is ${esc(match.name)} (${match.rating}): you should win about ${odds}% of your games.</span>`
@@ -31,7 +32,7 @@ export function drawRating() {
   const peak = Math.max(...all) + 40;
   const x = (i) => 5 + (i / (all.length - 1)) * (wide - right - 5);
   const y = (r) => top + ((peak - r) / (peak - low)) * (high - top - bottom);
-  const lines = RIVALS.filter((r) => r.rating > low && r.rating < peak);
+  const lines = rivalsIn(table.mode).filter((r) => r.rating > low && r.rating < peak);
   box.innerHTML = `<svg width="${wide}" height="${high}" role="img" aria-label="Your rating over ${plural(me.games.length, 'game')}, from ${all[0]} to ${me.rating}.">
     ${lines.map((r) => `<line class="level" x1="0" x2="${wide}" y1="${y(r.rating)}" y2="${y(r.rating)}"/><text x="0" y="${y(r.rating) - 4}">${esc(r.name)} ${r.rating}</text>`).join('')}
     <line class="cross" y1="0" y2="${high}" visibility="hidden"/>

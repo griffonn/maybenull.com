@@ -1,6 +1,6 @@
 // Before the game: who sits at the table, and how others get to it.
 
-import { RIVALS } from '../data.js';
+import { rivalsIn } from '../data.js';
 import { closest, fromCode, toCode } from '../rating.js';
 import { play, setSound, soundOn } from '../sound.js';
 import { $, copy, esc, plural, store } from './dom.js';
@@ -30,7 +30,7 @@ export function renderLobby() {
   $('seats').innerHTML = table.seats.map((s, i) => `<li>
     <span class="meta">${i + 1}</span>
     ${mine && s.kind === 'here' && i ? `<input type="text" maxlength="18" data-name="${i}" aria-label="Name of player ${i + 1}" value="${esc(s.name)}" autocomplete="off">` : mine && s.kind === 'bot' ? '' : `<b>${esc(i || !mine ? s.name : myName())}</b>`}
-    ${mine && s.kind === 'bot' ? `<select data-rival="${i}" aria-label="Computer player ${i}">${RIVALS.map((r) => `<option ${r.name === s.name ? 'selected' : ''} ${r.name !== s.name && table.seats.some((o) => o.name === r.name) ? 'disabled' : ''} value="${esc(r.name)}">${esc(r.name)}, ${r.rating}</option>`).join('')}</select>` : ''}
+    ${mine && s.kind === 'bot' ? `<select data-rival="${i}" aria-label="Computer player ${i}">${rivalsIn(table.mode).map((r) => `<option ${r.name === s.name ? 'selected' : ''} ${r.name !== s.name && table.seats.some((o) => o.name === r.name) ? 'disabled' : ''} value="${esc(r.name)}">${esc(r.name)}, ${r.rating}</option>`).join('')}</select>` : ''}
     ${mine && s.kind === 'bot' ? '' : `<span class="tag" ${s.kind === 'net' ? 'data-kind="info"' : ''}>${{ here: mine ? (i ? 'on this device' : 'you') : 'host', bot: 'computer', net: 'online' }[s.kind]}</span>`}
     ${mine && i ? `<button class="link" data-remove="${i}" aria-label="Remove ${esc(s.name)}">Remove</button>` : ''}</li>`).join('');
   const full = table.seats.length >= 4;
@@ -55,7 +55,7 @@ export function setup() {
   // Guests hear of a new name once it is typed, not at every letter.
   $('name').addEventListener('change', () => { if (table.host) sendRound(); });
   for (const el of document.querySelectorAll('[name="mode"]')) {
-    el.addEventListener('change', () => { table.mode = el.value; store.set('airtight-mode', el.value); sendRound(); });
+    el.addEventListener('change', () => { table.mode = el.value; store.set('airtight-mode', el.value); sendRound(); renderLobby(); renderRating(); });
     if (el.value === (hash.has('classic') ? 'classic' : store.get('airtight-mode') ?? 'random')) { el.checked = true; table.mode = el.value; }
   }
   $('hints').value = prefs.hints;
@@ -78,7 +78,7 @@ export function setup() {
     return;
   }
 
-  const rival = () => closest(rating.me.rating, RIVALS.filter((r) => !table.seats.some((s) => s.name === r.name)));
+  const rival = () => closest(rating.me.rating, rivalsIn(table.mode).filter((r) => !table.seats.some((s) => s.name === r.name)));
   table.seats = [{ name: myName(), kind: 'here' }];
   table.seats.push({ name: rival().name, kind: 'bot', auto: true }); // auto: nobody chose this one, so it may follow the rating
   renderRating();
