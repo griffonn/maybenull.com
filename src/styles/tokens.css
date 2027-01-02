@@ -54,35 +54,6 @@
   --chart-8: #d8473f;       /* red */
   --chart-ref: #8f8d87;     /* baselines, reference lines ("AdamW", "chance") */
 
-  /* ---------- Color: modules in /airtight/ (floors; --fg is drawn on them, never color alone) ---------- */
-  --module-quarters: #cfdff2;
-  --module-garden: #cfe6bd;
-  --module-tank: #b4e3dc;
-  --module-engine: #f6cfdc;
-  --module-reactor: #fbd3b0;
-  --module-tube: #e9e6df;   /* tubes and the hub */
-  --wall-top: #d3d8de;      /* the walls of tubes and the hub; render.py walls tints their material */
-  --wall-quarters: #5b8fd9; /* the same for a module, by type */
-  --wall-garden: #74ad3f;
-  --wall-tank: #25aa9d;
-  --wall-engine: #d8628f;
-  --wall-reactor: #e8802f;
-  --lamplight: #ffd98a;     /* the light in an airtight module, its windows */
-  --hull: #a9adb8;          /* the outside of a station */
-  --lamp: #ffd24a;          /* the same, around airtight modules */
-  --sky: #1b2440;           /* space */
-  --sky-2: #2a3556;         /* the grid on it */
-  --sky-ink: #e6eaf5;       /* stars */
-
-  /* ---------- Color: players in /airtight/ (always with the player's letter) ---------- */
-  --seat-1: #2a64b0;        /* blue */
-  --seat-2: #a8326e;        /* berry */
-  --seat-3: #7a5c00;        /* ochre */
-  --seat-4: #07493f;        /* dark teal */
-  --on-seat: #ffffff;       /* text on them */
-  --coin: #ffd24a;          /* money */
-  --on-coin: #1c1c1a;
-
   /* ---------- Color: the island in /moat/ (floors; --fg is drawn on them, never color alone) ---------- */
   --guild-cooks: #f6c6a4;
   --guild-ghosts: #c4e4e0;
@@ -213,26 +184,7 @@
     --chart-8: #e8615a;
     --chart-ref: #7d7b75;
 
-    --module-quarters: #22364f;
-    --module-garden: #2d4a21;
-    --module-tank: #15453f;
-    --module-engine: #55283c;
-    --module-reactor: #5e3519;
-    --module-tube: #3a3a40;
-    --lamplight: #ffd98a;
-    --hull: #666b78;
-    --lamp: #a87b12;
-    --sky: #0c1020;
-    --sky-2: #1a2138;
-    --sky-ink: #c3c9da;
 
-    --seat-1: #7cb0ec;
-    --seat-2: #ee7fb4;
-    --seat-3: #e0bd4f;
-    --seat-4: #a5ecdc;
-    --on-seat: #141413;
-    --coin: #e0a92a;
-    --on-coin: #141413;
 
     --guild-cooks: #70402a;
     --guild-ghosts: #1d5350;

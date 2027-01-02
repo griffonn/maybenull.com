@@ -6,13 +6,16 @@ draft: false
 building: workshop
 ---
 
-[Airtight](/airtight/) is a board game I made for this site: you buy second-hand modules, bolt
+Airtight is a board game I made for this site: you buy second-hand modules, bolt
 them onto a space station, and score for how well they get along. It needed
 someone to play against. There is no server, so that someone has to
 fit in the page. This is how it works, how good it is, whether it cheats, and what else it turned out to be good for.
 
 *Updated 30 December. The game no longer has printed prices: the players set every price. I rewrote this post for that, trained
 new networks and measured everything again.*
+
+*Updated 2 January. This post is about the first version of Airtight, which is no longer on this site. A new version, with different
+rules and computer players, is at [airtight.maybenull.com](https://airtight.maybenull.com/).*
 
 ## Context
 
@@ -26,7 +29,7 @@ Most of a station's value is in what it will become, and that's hard to write do
 The first round goes clockwise from a random seat. After that, whoever has the fewest points builds first.
 
 I wrote it down anyway. The first computer player is a page of
-[rules of thumb](https://github.com/griffonn/maybenull.com/blob/main/src/airtight/bot.js):
+[rules of thumb](https://github.com/griffonn/maybenull.com/blob/8798058d1002d3a308ad259a63d11f45091b613c/src/airtight/bot.js):
 points now, plus a guess for each unfinished hatch, with a coin counted as 0.45 points.
 It's the teacher, the baseline and the backup in everything below.
 
@@ -203,7 +206,7 @@ The first batch played Folly Hill, the earlier game about houses, on 24 December
 
 I cut the visitors, the hidden goals behind that ending, and the weather with them. What was left became Airtight.
 
-The second batch, from a smaller model, played [Airtight Classic](/airtight/#classic), the version with a fixed set of
+The second batch, from a smaller model, played Airtight Classic, the version with a fixed set of
 modules, on 27 December. That was before the player behind went first.
 
 > "Airtight bonuses are satisfying to set up." (Ben)
@@ -232,8 +235,8 @@ turn out to be stronger than it looks.
 
 **The held-out games picked the best training epoch**, so I don't quote their error here. The win rates and the 600 fresh games don't have that problem.
 
-The code is in [the site's repo](https://github.com/griffonn/maybenull.com): `src/airtight/features.js` turns a position into the 74 numbers,
-`scripts/airtight/train.sh` does the training and `scripts/airtight/calibrate.mjs` measures the modules. Or [go and lose to it](/airtight/).
+The code is in [an older version of the site's repo](https://github.com/griffonn/maybenull.com/tree/8798058d1002d3a308ad259a63d11f45091b613c): `src/airtight/features.js` turns a position into the 74 numbers,
+`scripts/airtight/train.sh` does the training and `scripts/airtight/calibrate.mjs` measures the modules.
 
 ## Appendix: how to win at it
 
