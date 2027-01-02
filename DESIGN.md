@@ -105,24 +105,6 @@ JS reads them with `getComputedStyle(document.documentElement).getPropertyValue(
 (see `src/gmr/viewer.js`). Light colors in a three.js scene and fills used only for
 image processing (padding a crop with black) are not design colors and stay in code.
 
-### Modules (`/airtight/` only)
-
-`--module-quarters`, `--module-garden`, `--module-tank`, `--module-engine`, `--module-reactor` and
-`--module-tube` (tubes and the hub): the color of a type on cards, plans and labels, pale in light mode
-and deep in dark mode, with text on it in `--fg`. Each type also has its own floor, light and icon, and its name
-is written on every card, so the color is never needed to play. Rooms in Airtight Classic are
-squares, rectangles, circles and corners only; a circle is always 3 × 3 cells with
-its hatches in the middles of its sides, and the hull follows it, so space shows in the corners. `--sky`, `--sky-2` and
-`--sky-ink` are space, its grid, and stars: dark in both modes. `--hull` is the edge of a station
-against it, `--lamp` the same edge around airtight modules. The walls of tubes and the hub are tinted `--wall-top`, those of a module
-`--wall-quarters`, `--wall-garden`, `--wall-tank`, `--wall-engine` or `--wall-reactor`. The walls are pictures, so
-run `render.py walls` after changing one of these. `--lamplight` the light in an airtight module. The colors of the
-sprites, and of the shade and lamp light on a floor that go with them, are the same in both modes and stay in code.
-
-`--seat-1` … `--seat-4` are the players, in the order of the table, with `--on-seat` for text on them: on their badge, their
-price tags, and what modules are worth to them. They are checked for colorblind safety against each other (protan/deutan ΔE ≥ 8, both
-modes), and always come with the player's letter. `--coin` and `--on-coin` are money.
-
 ### The island (`/moat/` only)
 
 `--guild-cooks`, `--guild-ghosts`, `--guild-knights`, `--guild-scholars`, `--guild-beasts` and `--guild-gardeners`
@@ -207,8 +189,7 @@ the self-hosted family has a hashed name, so the literal `'Inter'` won't match i
   10, 12, 16, 18. Don't use values off the scale. Common ones: 8 between controls,
   16 after a paragraph, 40 between sections, 64 before the footer.
 - **Layout**: one centered column, `--measure` (40rem / 640px) wide, padded 72px top
-  and 16px sides. Nothing breaks out of it, charts included. The one exception is the board of `/airtight/`, which is as
-  wide as the window (§6).
+  and 16px sides. Nothing breaks out of it, charts included.
 - **Radius**: `--radius-sm` 4px (thumbnails, inline code, tags), `--radius` 6px
   (controls), `--radius-md` 8px (panels, code blocks, drop zones), `--radius-lg`
   12px (dialogs), `--radius-full` (avatars, progress).
@@ -265,59 +246,14 @@ panel, then index lists. New sections are another `index-heading` + `index-list`
 an accent `#` before each h2. Tables, code, quotes and lists are styled by element,
 so plain Markdown needs no classes.
 
-**In-browser tools** (`gmr.astro`, `room.astro`, `dory.astro`, `airtight.astro`, `moat.astro`): wordmark with a `/`, a lede
+**In-browser tools** (`gmr.astro`, `room.astro`, `dory.astro`, `moat.astro`): wordmark with a `/`, a lede
 that says the data stays in the tab, then numbered steps as lowercase h2s
 ("1. your photos"), each a `<section class="step">`. The flow is: primary
 action → `note` with what will happen (download size, where things are stored) →
 `progress` + `status` while it runs → results. End with "notes" (a `notes` list)
 and "credits" (a `note` paragraph with licenses).
 
-**The game** (`airtight.astro`) starts as a tool page (its two steps are the lobby) and turns into a
-board: players, the station, modules in a strip that scrolls sideways, and one action bar stuck to the
-bottom of the window with the one primary button. It is the exception to "quiet motion": the crew
-walks about, confetti flies, and new things pop. Nothing there moves on any other page, and
-`prefers-reduced-motion` keeps everyone in place.
-
-Stations are pictures of one place seen through one camera: from above and a little from the front, so a floor cell
-stays square and height goes up the screen, with the light from the upper left. Everything in them follows that:
-
-- Furniture, plants, hatches and crew are 3D models in `scripts/airtight/props.py`, rendered in four directions by
-  `render.py`, so shadows and fronts stay right however a room is turned. Never turn or mirror a sprite in the page.
-- It is a space station first: metal decks, plants in trays and pods under pink grow lights, things strapped or
-  bolted down. A garden has no lawn, and nothing grows out of the floor.
-- Walls and door frames are models too (`scripts/airtight/walls.py`): a kit of sides, doorways, inner corners and
-  halves of round walls, put together by `src/airtight/art.js`, which draws the hull and windows from the tokens. A
-  room's walls stand inside its own cells, so neighbours never overlap. `rooms.js` says what belongs in each
-  room, and `furnish.js` finds places for it that keep every hatch free and a way between them.
-- A hatch is flush with its wall, inside its own room's doorway: striped under cyan lamps when open to space, plain
-  under green when it goes through to a neighbour, a red door under red lamps when blocked. and the hull lights up when a module is airtight.
-- A new thing gets a model, a place in `rooms.js`, and a run of `scripts/airtight/test-rooms.mjs`.
-
-The board is as wide as the window and 72% of its height, outside the column; everything around it stays in the column.
-
-Readers can zoom with the `+`, `−` and `fit` buttons in its corner, the same keys, or Ctrl + wheel (a trackpad pinch), and
-drag the board to move around. A plain wheel still scrolls the page.
-
-Space has no edge. The board is a camera (`camera.js`) that steps back when a station grows or a module could go somewhere
-out of sight, and never comes closer than 10 cells.
-
-Movement on the table says what happened, and nothing else moves. It is all in `motion.js`:
-
-- **Things come from somewhere and go somewhere.** A price tag flies from the hand or the badge of its owner to the card, and when the
-  card is bought, to the purse of whoever gets paid. A module flies from its card to the station. What nobody wants falls off.
-- **Stations lie next to each other** in the order of the table. Changing between them is a flight sideways, and the plate in the corner says whose it is.
-- **Numbers count** to their new value, when the thing that changes them arrives. A price that drops shows the old one struck through and a green −1.
-- 0.3 to 0.7 seconds each; one after the other when they have to be read. Copies fly in a layer over the page (`.air`), so the page
-  itself is always right and a movement can be cut short. With `prefers-reduced-motion` or in a hidden tab, everything is just there.
-
-The strip on top of a card (`.fit`) is what the module adds to the score of the station on show, right now, on its best spot (`E.spots`): a
-bar in the color of that player, full for the most points. The best one they can pay for is filled, starred and named above the cards. Too
-expensive ones are gray and say so. The lobby has a choice to hide the star, or the whole strip. Pointing at a card shows that spot on the station.
-
-The rules on the page are pictures from the same code
-(`guide.js`): show a rule as a small station with one line under it, not as a paragraph.
-
-**The castle game** (`moat.astro`) works the same way: a tool page that turns into a table, with one sticky action bar.
+**The castle game** (`moat.astro`) starts as a tool page and turns into a table, with one sticky action bar.
 It is made for a phone held upright: the island, the carts and the bar fit one screen of 390 × 844, and
 buttons in the bar are at least 44px high. The drawings are flat plans in SVG (`src/moat/art.js`), with no picture files. The
 only motion is a gift floating up from a finished room and the tide at the end.
